@@ -2,14 +2,12 @@ package indevo.dialogue.research.dialogue;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
-import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.rules.MemKeys;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.combat.EngagementResultAPI;
 import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
 import com.fs.starfarer.api.impl.campaign.rulecmd.BaseCommandPlugin;
 import com.fs.starfarer.api.impl.campaign.rulecmd.FireAll;
-import com.fs.starfarer.api.loading.WeaponSpecAPI;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
@@ -164,36 +162,16 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
 
                     ModPlugin.log("count " + item.type + " " + item.id + " " + count);
 
-                    if (item.type.equals(CargoAPI.CargoItemType.WEAPONS)) {
-                        WeaponSpecAPI spec = Global.getSettings().getWeaponSpec(item.id);
-                        TooltipMakerAPI imageWithText = tt.beginImageWithText(spec.getTurretSpriteName(), 30f);
-                        imageWithText.addPara("%s  -  Progress: %s  -  Available: %s - To complete project: %s",
-                                5f,
-                                Misc.getHighlightColor(),
-                                new String[]{spec.getWeaponName(), progress, (int) Math.round(count) + "", requiredToComplete});
+                    String name = item.getName();
+                    String icon = item.getIconName();
+                    if (name == null || icon == null) continue;
 
-                        tt.addImageWithText(2f);
-
-                    } else if (item.type.equals(CargoAPI.CargoItemType.RESOURCES)) {
-                        CommoditySpecAPI spec = Global.getSettings().getCommoditySpec(item.id);
-
-                        TooltipMakerAPI imageWithText = tt.beginImageWithText(spec.getIconName(), 30f);
-                        imageWithText.addPara("%s  -  Progress: %s  -  Available: %s - To complete project: %s",
-                                5f,
-                                Misc.getHighlightColor(),
-                                new String[]{spec.getName(), progress, (int) Math.round(count) + "", requiredToComplete});
-                        tt.addImageWithText(2f);
-
-                    } else if (item.type.equals(CargoAPI.CargoItemType.SPECIAL)) {
-                        SpecialItemSpecAPI spec = Global.getSettings().getSpecialItemSpec(item.id);
-
-                        TooltipMakerAPI imageWithText = tt.beginImageWithText(spec.getIconName(), 30f);
-                        imageWithText.addPara("%s  -  Progress: %s  -  Available: %s - To complete project: %s",
-                                5f,
-                                Misc.getHighlightColor(),
-                                new String[]{spec.getName(), progress, (int) Math.round(count) + "", requiredToComplete});
-                        tt.addImageWithText(2f);
-                    }
+                    TooltipMakerAPI imageWithText = tt.beginImageWithText(icon, 30f);
+                    imageWithText.addPara("%s  -  Progress: %s  -  Available: %s - To complete project: %s",
+                            5f,
+                            Misc.getHighlightColor(),
+                            new String[]{name, progress, (int) Math.round(count) + "", requiredToComplete});
+                    tt.addImageWithText(2f);
                 }
 
                 panel.addTooltip();
@@ -203,27 +181,7 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
 
     public static float getQuantity(CargoAPI cargo, RequiredItem item){
         float total = 0f;
-
-        for (CargoStackAPI stack : cargo.getStacksCopy()) if (stack.getType().toString().equals(item.type.toString())) {
-            String id = null;
-
-            switch (stack.getType()){
-                case RESOURCES:
-                    id = stack.getCommodityId();
-                    break;
-                case WEAPONS:
-                    id = stack.getWeaponSpecIfWeapon().getWeaponId();
-                    break;
-                case FIGHTER_CHIP:
-                    id = stack.getFighterWingSpecIfWing().getId();
-                    break;
-                case SPECIAL:
-                    id = stack.getSpecialDataIfSpecial().getId();
-                    break;
-            }
-
-            if (item.id.equals(id)) total += stack.getSize();
-        }
+        for (CargoStackAPI stack : cargo.getStacksCopy()) total += item.getQuantity(stack);
 
         return total;
     }
