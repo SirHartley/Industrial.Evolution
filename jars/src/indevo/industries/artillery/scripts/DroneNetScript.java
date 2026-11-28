@@ -148,6 +148,9 @@ public class DroneNetScript implements EveryFrameScript {
     public static final float ROAM_RADIUS = 4000f;
     public static final float WAYPOINT_REACHED = 250f;
     public static final float DECOY_STANDOFF = 300f;
+    public static final float MIN_ZOOM = 0.5f;
+    public static final float MAX_ZOOM = 3f;
+    public static final float MIN_ZOOM_SCALE = 0.3f;
     public static final float ENGINE_BACK = 6f;
     public static final float ENGINE_SIDE = 6f;
     public static final float TRAIL_WIDTH = 2.5f;
@@ -788,12 +791,21 @@ public class DroneNetScript implements EveryFrameScript {
         if (spotter.trailIds == null) spotter.trailIds = new float[]{MagicCampaignTrailPlugin.getUniqueID(), MagicCampaignTrailPlugin.getUniqueID()};
         for (int i = 0; i < 2; i++) {
             MagicCampaignTrailPlugin.AddTrailMemberSimple(drone, spotter.trailIds[i], Global.getSettings().getSprite("fx", "IndEvo_stream_core"),
-                    getEnginePoint(spotter, ENGINE_BACK, i == 0 ? ENGINE_SIDE : -ENGINE_SIDE), 0f, spotter.heading, TRAIL_WIDTH, 0.5f, ENGINE_COLOR, 0.5f, TRAIL_SECONDS, true, new Vector2f(0f, 0f));
+                    getEnginePoint(spotter, ENGINE_BACK, i == 0 ? ENGINE_SIDE : -ENGINE_SIDE), 0f, spotter.heading, TRAIL_WIDTH * getZoomScale(), 0.5f, ENGINE_COLOR, 0.5f, TRAIL_SECONDS, true, new Vector2f(0f, 0f));
         }
     }
 
-    // selkie_gazer sprite px from its center at the entity's 0.4 sprite scale, rear pods 15 px back and 15 px to each side
+    // vanilla minCampaignZoom and maxCampaignZoom, fixed so a mod that raises the limit keeps full size past 3
+    public static float getZoomScale() {
+        float zoom = Global.getSector().getCampaignUI().getZoomFactor();
+        return MIN_ZOOM_SCALE + (1f - MIN_ZOOM_SCALE) * MathUtils.clamp((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM), 0f, 1f);
+    }
+
+    // selkie_gazer sprite px from its center at 0.4 sprite scale, rear pods 15 px back and 15 px to each side; scaled by getZoomScale
     public static Vector2f getEnginePoint(Spotter spotter, float back, float side) {
+        float scale = getZoomScale();
+        back *= scale;
+        side *= scale;
         Vector2f loc = spotter.entity.getLocation();
         double rad = Math.toRadians(spotter.heading);
         float cos = (float) Math.cos(rad);

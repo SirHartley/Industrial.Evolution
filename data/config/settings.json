@@ -165,6 +165,7 @@
           "IndEvo_target_cone": "graphics/fx/IndEvo_target_cone.png",
           "IndEvo_missile_target": "graphics/fx/IndEvo_missileTarget.png",
           "IndEvo_carrier_missile": "graphics/mines/campaign_missile_carrier.png",
+          "IndEvo_spotter_drone": "graphics/ships/selkie_gazer.png",
           "IndEvo_sub_missile": "graphics/mines/campaign_missile_submunition.png",
           "IndEvo_sub_missile_explosion": "graphics/fx/missile_explosion.png",
           "IndEvo_mortar_burn": "graphics/fx/IndEvo_mortar_burn.png",

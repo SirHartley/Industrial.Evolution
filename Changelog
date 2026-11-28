@@ -26,7 +26,7 @@ Adjusted - Only fleets of the artillery's own faction now report targets to it
 Adjusted - Fleets that see you now fill the artillery eye over 2.5 to 5s instead of locking at once
 Adjusted - Missile Artillery: interdicts no longer stack, each further hit 0.5s shorter
 Note - First hit 5s, at least 1s, resets once the interdict wears off
-Adjusted - Spotter drones have their own sprite
+Adjusted - Spotter drones have their own sprite, which shrinks to 30% as you zoom in
 Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base
 Note - It turns back on your next jump into the system
 Removed - Watchtower range ping (the range edge shows it now)
