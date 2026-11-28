@@ -5,6 +5,7 @@ Adjusted - Brought all mentions of solar units in line with vanilla by renaming 
 Fixed - Super weird crash for an industry with a null spec (https://fractalsoftworks.com/forum/index.php?topic=18011.msg511623#msg511623)
 
 Research Projects
+Added - Project Prospector accepts Catch.Release fish, rarer fish give more progress
 Fixed - Now sorts highest to lowest progress like intended
 
 Minefields

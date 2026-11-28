@@ -32,6 +32,13 @@ public class ResearchProjectDonationCargoPicker {
         return null;
     }
 
+    public static float getPointsPerItem(ResearchProject project, CargoStackAPI stack) {
+        float points = 0f;
+        for (RequiredItem item : project.getRequiredItems()) points += item.getPoints(stack);
+
+        return points;
+    }
+
     public static void init(ResearchProjectDialoguePlugin plugin, String id) {
         final float width = 310;
         InteractionDialogAPI dialog = plugin.dialog;
@@ -40,11 +47,7 @@ public class ResearchProjectDonationCargoPicker {
         final CargoAPI allowedItemsInPlayerCargo = Global.getFactory().createCargo(false);
 
         for (CargoStackAPI stack : Global.getSector().getPlayerFleet().getCargo().createCopy().getStacksCopy()) {
-            String stackId = getStackId(stack);
-
-            for (RequiredItem item : project.getRequiredItems()) {
-                if (item.id.equals(stackId)) allowedItemsInPlayerCargo.addFromStack(stack);
-            }
+            if (getPointsPerItem(project, stack) > 0f) allowedItemsInPlayerCargo.addFromStack(stack);
         }
 
         dialog.showCargoPickerDialog("Select items to hand in", "Confirm", "Cancel", false, width, allowedItemsInPlayerCargo, new CargoPickerListener() {
@@ -53,17 +56,12 @@ public class ResearchProjectDonationCargoPicker {
                 if (!cargo.isEmpty()) {
                     ResearchProject.Progress progress = project.getProgress();
 
-                    for (CargoStackAPI stack : cargo.getStacksCopy()) {
-                        String stackId = getStackId(stack);
-                        float num = stack.getSize();
-                        float pointsPerItem = 0f;
+                    CargoAPI playerCargo = Global.getSector().getPlayerFleet().getCargo();
 
-                        for (RequiredItem item : project.getRequiredItems()) {
-                            if (item.id.equals(stackId)) {
-                                pointsPerItem = item.points;
-                                break;
-                            }
-                        }
+                    for (CargoStackAPI stack : cargo.getStacksCopy()) {
+                        float num = stack.getSize();
+                        float pointsPerItem = getPointsPerItem(project, stack);
+                        if (pointsPerItem <= 0f) continue;
 
                         float totalPointsFromStack = num * pointsPerItem;
                         float requiredPointsToFinish = project.getRequiredPoints() - progress.points;
@@ -72,12 +70,20 @@ public class ResearchProjectDonationCargoPicker {
 
                         //lower or equal
                         if (requiredPointsToFinish >= totalPointsFromStack) {
-                            Global.getSector().getPlayerFleet().getCargo().removeItems(stack.getType(), stack.getData(), stack.getSize());
+                            playerCargo.removeItems(stack.getType(), stack.getData(), stack.getSize());
                             progress.points += totalPointsFromStack;
+
+                        } else if (FishRequiredItem.isContainer(stack)) {
+                            float wholeContainers = (float) Math.floor(requiredPointsToFinish / pointsPerItem);
+                            playerCargo.removeItems(stack.getType(), stack.getData(), wholeContainers);
+                            progress.points += wholeContainers * pointsPerItem;
+
+                            float rest = requiredPointsToFinish - wholeContainers * pointsPerItem;
+                            if (rest > 0f) progress.points += FishRequiredItem.takeFromContainer(playerCargo, stack, rest);
 
                             //higher, remove only what is needed
                         } else {
-                            Global.getSector().getPlayerFleet().getCargo().removeItems(stack.getType(), stack.getData(), neededWeaponsToFinish);
+                            playerCargo.removeItems(stack.getType(), stack.getData(), neededWeaponsToFinish);
                             progress.points += neededWeaponsToFinish * pointsPerItem;
                         }
 
@@ -110,15 +116,7 @@ public class ResearchProjectDonationCargoPicker {
                 for (CargoStackAPI stack : cargo.getStacksCopy()) {
                     if (stack.getSize() < 1) continue;
 
-                    String stackId = getStackId(stack);
-                    float points = 0f;
-
-                    for (RequiredItem item : project.getRequiredItems()) {
-                        if (item.id.equals(stackId)) {
-                            points = item.points;
-                            break;
-                        }
-                    }
+                    float points = getPointsPerItem(project, stack);
                     float progress = (points / project.getRequiredPoints()) * stack.getSize();
                     total += progress;
 

@@ -14,6 +14,7 @@ import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.SalvageEntity;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import indevo.dialogue.research.dialogue.DropDataCreator;
+import indevo.dialogue.research.dialogue.FishRequiredItem;
 import indevo.dialogue.research.dialogue.RequiredItem;
 import indevo.dialogue.research.dialogue.ResearchProject;
 import indevo.dialogue.research.dialogue.ResearchProjectDialoguePlugin;
@@ -198,6 +199,7 @@ public class ResearchProjectTemplateRepo {
                 list.add(new RequiredItem(Commodities.SURVEY_DATA_5, CargoAPI.CargoItemType.RESOURCES, 30f));
 
                 if (Global.getSettings().getModManager().isModEnabled("sun_perilous_expanse")) list.add(new RequiredItem("sun_data", CargoAPI.CargoItemType.RESOURCES, 1f));
+                list.addAll(FishRequiredItem.getAll());
 
                 return list;
             }
