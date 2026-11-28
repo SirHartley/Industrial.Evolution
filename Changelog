@@ -31,6 +31,9 @@ Fixed - Derelict artillery no longer keeps the faction of a destroyed station or
 Note - It turns back on your next jump into the system
 Removed - Watchtower range ping (the range edge shows it now)
 
+Privateer Base
+Removed - Colony fleet size bonuses on raid strength (raids got far too big)
+
 Shuttle Traffic
 Adjusted - Traffic stays visible at full zoom out, craft and trails slightly larger there
 Adjusted - Local traffic now follows what is on screen at any zoom
