@@ -156,34 +156,49 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
             return;
         }
 
-        for (MarketAPI m : Misc.getMarketsInLocation(primaryEntity.getContainingLocation())) {
-            if (m.isPlayerOwned() || m.getFaction().isPlayerFaction() || m.hasTag("epta_tradebase_market")) continue;
-
-            faction = m.getFactionId();
-            break;
-        }
-
-        if (faction == null) {
-            for (CampaignFleetAPI fleet : primaryEntity.getContainingLocation().getFleets()) {
-                if (fleet.isStationMode() && !fleet.getFaction().isPlayerFaction() && !fleet.getTags().contains(Ids.TAG_ARTILLERY_STATION_FLEET)) {
-                    faction = fleet.getFaction().getId();
-                    break;
-                }
-            }
-        }
-
-        if (faction != null && !faction.equals(currentFaction)) {
-            updateFaction(faction);
-
-        } else if (faction == null
-                && !primaryEntity.isInCurrentLocation()) {
-
-            updateFaction(Ids.DERELICT_FACTION_ID); //revert to derelict if player is out of system and the path/pirate base is gone
-            //we do not revert if the faction is of a station fleet
-        }
+        faction = getClaimingFaction();
+        if (faction != null && !faction.equals(currentFaction)) updateFaction(faction);
 
         String factionID = stationEntity.getFaction().getId();
         updateWatchtowers(factionID.equals(Ids.DERELICT_FACTION_ID) || factionID.equals(Factions.REMNANTS));
+    }
+
+    public String getClaimingFaction() {
+        for (MarketAPI m : Misc.getMarketsInLocation(primaryEntity.getContainingLocation())) {
+            if (m.isPlayerOwned() || m.getFaction().isPlayerFaction() || m.hasTag("epta_tradebase_market")) continue;
+            return m.getFactionId();
+        }
+
+        for (CampaignFleetAPI fleet : primaryEntity.getContainingLocation().getFleets()) {
+            if (fleet.isStationMode() && !fleet.getFaction().isPlayerFaction() && !fleet.getTags().contains(Ids.TAG_ARTILLERY_STATION_FLEET)) {
+                return fleet.getFaction().getId();
+            }
+        }
+
+        return null;
+    }
+
+    // called on the player's jump in, so a station never turns derelict in front of the player
+    public static void revertUnclaimedStations(LocationAPI loc) {
+        if (loc == null) return;
+
+        for (SectorEntityToken planet : loc.getEntitiesWithTag(Ids.TAG_ENTITY_HAS_ARTILLERY_STATION)) {
+            ArtilleryStationScript script = (ArtilleryStationScript) planet.getMemoryWithoutUpdate().get(SCRIPT_KEY);
+            if (script == null || !script.canRevertToDerelict() || script.getClaimingFaction() != null) continue;
+
+            script.updateFaction(Ids.DERELICT_FACTION_ID);
+            ModPlugin.log("artillery at " + planet.getName() + " reverted to derelict");
+        }
+    }
+
+    private boolean canRevertToDerelict() {
+        MarketAPI market = primaryEntity.getMarket();
+        return !isDestroyed
+                && stationEntity != null
+                && stationFleet != null
+                && market != null
+                && market.isPlanetConditionMarketOnly()
+                && !Ids.DERELICT_FACTION_ID.equals(stationEntity.getFaction().getId());
     }
 
     private void updateWatchtowers(boolean active) {

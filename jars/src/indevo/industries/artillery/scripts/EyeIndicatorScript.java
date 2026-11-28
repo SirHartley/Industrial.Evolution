@@ -245,7 +245,10 @@ public class EyeIndicatorScript extends BaseCampaignEventListener implements Eve
     public void reportFleetJumped(CampaignFleetAPI fleet, SectorEntityToken from, JumpPointAPI.JumpDestination to) {
         fleet.getMemoryWithoutUpdate().unset(WAS_SEEN_BY_HOSTILE_ENTITY);
 
-        if (fleet.isPlayerFleet()) reset();
+        if (!fleet.isPlayerFleet()) return;
+
+        reset();
+        if (to != null && to.getDestination() != null) ArtilleryStationScript.revertUnclaimedStations(to.getDestination().getContainingLocation());
     }
 
     @Override
