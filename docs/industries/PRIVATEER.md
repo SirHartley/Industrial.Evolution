@@ -53,13 +53,13 @@ Highest score wins. No target on a player base sends a "make some more enemies" 
 
 ### Raid
 
-`startRaid` (`:568`) builds `PrivateerBaseRaidIntel` with `AssembleStage` (nearest jump point in the home system, spawn FP = `getBaseRaidFP()`), `TravelStage`, vanilla `PirateRaidActionStage`, `ReturnStage`. Abort FP is 50% of spawn FP on every stage. The target system gets a 3 month `RaidTimeout` at start.
+`startRaid` (`:574`) builds `PrivateerBaseRaidIntel` with `AssembleStage` (nearest jump point in the home system, spawn FP = `getBaseRaidFP()`), `TravelStage`, vanilla `PirateRaidActionStage`, `ReturnStage`. Abort FP is 50% of spawn FP on every stage. The target system gets a 3 month `RaidTimeout` at start.
 
-`getBaseRaidFP() = size * 50 * fleetSizeMult * random(0.75..1.25) * aiCoreFPBonus^2 * (1 + alcohol bonus)` (`:172-178`). `fleetSizeMult` is the market fleet size, `getMod(COMBAT_FLEET_SIZE_MULT).computeEffective(0)`, divided by the colony size flat `FleetFactoryV3.getNumShipsMultForMarketSize(size)` that `size * 50` already stands for, so flat bonuses (skills, items, Lockdown) and mults (doctrine, shortage, stability, military, relay) count the way they do for vanilla fleets. The core bonus is applied twice on purpose (code comment, `:173`). Alcohol bonus: 3% per available unit of any commodity whose id contains `alcoholism` (Alcoholism mod).
+`getBaseRaidFP() = size * 50 * getStat(COMBAT_FLEET_SIZE_MULT).computeMultMod() * random(0.75..1.25) * aiCoreFPBonus^2 * (1 + alcohol bonus)` (`:179-182`). Vanilla writes fleet size to `getMod(COMBAT_FLEET_SIZE_MULT)`, a separate `StatBonus`; the `getStat` `MutableStat` stays empty (`DynamicStats.getStat`), so the term is 1 and colony fleet size bonuses do not count. Counting them (5.0.a) made raids far too big and was reverted. The core bonus is applied twice on purpose (code comment, `:180`). Alcohol bonus: 3% per available unit of any commodity whose id contains `alcoholism` (Alcoholism mod).
 
 ### Result
 
-`notifyRaidEnded` (`:190`):
+`notifyRaidEnded` (`:195`):
 
 | Status | Effect |
 |---|---|
@@ -98,9 +98,9 @@ If the market's government is `HelldiversSubIndustry` (`GovernmentCondition.getG
 ## Contracts
 
 - Two slots: vanilla `Misc.getNumIndustries` (skill `api/util/Misc.java:5248`) counts the base once, built, under construction or queued; the patch adds one more. Every vanilla limit check uses it: build menu, queue start (`BaseIndustry.java:614`), over-limit stability penalty (`PopulationAndInfrastructure.java:454`), the colony industry counter. Code that counts `isIndustry()` itself sees one: the colony industry name list and the NPC admin skill pick (`CoreLifecyclePluginImpl.java:1723`).
-- Build check: setting on, at least two free industry slots, and fewer than two `IndEvo_pirateHaven` of the faction in the system (`isAvailableToBuild`, `:96`). `getUnavailableReason` uses the same two counts.
+- Build check: setting on, at least two free industry slots, and fewer than two `IndEvo_pirateHaven` of the faction in the system (`isAvailableToBuild`, `:98`). `getUnavailableReason` uses the same two counts.
 - Build tooltip: `BaseIndustry.createTooltip` adds the instance to the market while it builds (skill `api/impl/campaign/econ/impl/BaseIndustry.java:966`), and `Market.clone` is shallow, so the shared industry list holds it there. `getFreeIndustrySlots` and `getAmountInSystem` subtract it again (two slots, one base) when `market.getIndustries()` contains the instance; without that the tooltip shows the unavailable reason while the build button is enabled.
-- `updateSupplyAndDemandModifiers` clears `supplyBonus`, so the output ignores market supply bonuses (`:60`).
+- `updateSupplyAndDemandModifiers` clears `supplyBonus`, so the output ignores market supply bonuses (`:62`).
 - `RaidIntel` comes from `api/impl/campaign/intel/raid/RaidIntel.java`; the base is its `RaidDelegate`. `currentIntel` is saved; only one raid per base runs at a time.
 - The condition is added but never removed by IE; it stays after the base is gone (only `decivRemove` clears it). Inferred: intended as a lasting penalty.
 - Dev mode (`Global.getSettings().isDevMode()`) starts a raid and runs `debugOutputs()` on every economy tick (`:139`).
