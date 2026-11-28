@@ -148,7 +148,7 @@ public class DroneNetScript implements EveryFrameScript {
     public static final float ROAM_RADIUS = 4000f;
     public static final float WAYPOINT_REACHED = 250f;
     public static final float DECOY_STANDOFF = 300f;
-    public static final float ENGINE_BACK = 9.6f;
+    public static final float ENGINE_BACK = 6f;
     public static final float ENGINE_SIDE = 6f;
     public static final float TRAIL_WIDTH = 2.5f;
     public static final float TRAIL_SECONDS = 0.45f;
@@ -792,7 +792,7 @@ public class DroneNetScript implements EveryFrameScript {
         }
     }
 
-    // offsets from the picket hull file (engines 22 px back, 15 px to each side) at the entity's 0.4 sprite scale
+    // selkie_gazer sprite px from its center at the entity's 0.4 sprite scale, rear pods 15 px back and 15 px to each side
     public static Vector2f getEnginePoint(Spotter spotter, float back, float side) {
         Vector2f loc = spotter.entity.getLocation();
         double rad = Math.toRadians(spotter.heading);

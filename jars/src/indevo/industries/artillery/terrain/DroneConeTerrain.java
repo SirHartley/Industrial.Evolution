@@ -32,6 +32,7 @@ public class DroneConeTerrain extends BaseRingTerrain {
     public static final float BLOOM_ALPHA = 0.12f;
     public static final float LAMP_SIZE = 22f;
     public static final float LAMP_ALPHA = 0.45f;
+    public static final float LAMP_FORWARD = 5.6f;
 
     public static final float NEST_GLOW_SIZE = 80f;
     public static final float NEST_GLOW_ALPHA = 0.4f;
@@ -39,8 +40,8 @@ public class DroneConeTerrain extends BaseRingTerrain {
     public static final float ZONE_CENTER_ALPHA_MULT = 0.2f;
     public static final float ZONE_OUTLINE_ALPHA_MULT = 1.5f;
 
-    public static final float INNER_ENGINE_BACK = 9.2f;
-    public static final float INNER_ENGINE_SIDE = 3.6f;
+    public static final float INNER_ENGINE_BACK = 6.2f;
+    public static final float INNER_ENGINE_SIDE = 0.6f;
     public static final float ENGINE_GLOW_LENGTH = 11f;
     public static final float ENGINE_GLOW_WIDTH = 5f;
     public static final float INNER_ENGINE_SCALE = 0.6f;
@@ -178,7 +179,7 @@ public class DroneConeTerrain extends BaseRingTerrain {
 
             if (lampAlpha <= 0f) continue;
 
-            Vector2f lamp = spotter.entity.getLocation();
+            Vector2f lamp = DroneNetScript.getEnginePoint(spotter, -LAMP_FORWARD, 0f);
             glow.setAngle(0f);
             glow.setSize(LAMP_SIZE, LAMP_SIZE);
             glow.setColor(Misc.interpolateColor(LIGHT_COLOR, LOCK_COLOR, spotter.alert));
