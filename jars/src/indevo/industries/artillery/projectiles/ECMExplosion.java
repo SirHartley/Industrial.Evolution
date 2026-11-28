@@ -33,8 +33,8 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
     public static final float EXPLOSION_SIZE = 100f;
     public static final String STUN_HITS_KEY = "$IndEvo_missileStunHits";
     public static final float STUN_SECONDS = 5f;
-    public static final float STUN_STEP_SECONDS = 0.5f;
-    public static final float STUN_MIN_SECONDS = 1f;
+    public static final float STACK_SECONDS = 2f;
+    public static final float STACK_MIN_SECONDS = 0.5f;
 
     public transient SpriteAPI sprite;
 
@@ -166,19 +166,19 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
 
         MemoryAPI mem = other.getMemoryWithoutUpdate();
         float secondsPerDay = Global.getSector().getClock().getSecondsPerDay();
-        int hits = mem.contains(STUN_HITS_KEY) ? mem.getInt(STUN_HITS_KEY) : 0;
-        float stunSeconds = getStunSeconds(hits);
-        float leftSeconds = mem.contains(STUN_HITS_KEY) ? Math.max(mem.getExpire(STUN_HITS_KEY), 0f) * secondsPerDay : 0f;
-        boolean extended = stunSeconds > leftSeconds;
-        if (extended) leftSeconds = stunSeconds;
+        boolean active = mem.contains(STUN_HITS_KEY);
+        int hits = active ? mem.getInt(STUN_HITS_KEY) : 0;
+        float leftSeconds = active
+                ? Math.max(mem.getExpire(STUN_HITS_KEY), 0f) * secondsPerDay + getStackSeconds(hits)
+                : STUN_SECONDS;
 
         mem.set(STUN_HITS_KEY, hits + 1, leftSeconds / secondsPerDay);
 
         SectorEntityToken.VisibilityLevel vis = other.getVisibilityLevelToPlayerFleet();
-        if (extended && (vis == SectorEntityToken.VisibilityLevel.COMPOSITION_AND_FACTION_DETAILS ||
+        if (vis == SectorEntityToken.VisibilityLevel.COMPOSITION_AND_FACTION_DETAILS ||
                 vis == SectorEntityToken.VisibilityLevel.COMPOSITION_DETAILS
-                || other.isPlayerFleet())) {
-            other.addFloatingText("Interdict! (" + Misc.getRoundedValueMaxOneAfterDecimal(stunSeconds) + "s)", other.getFaction().getBaseUIColor(), 1f, true);
+                || other.isPlayerFleet()) {
+            other.addFloatingText("Interdict! (" + Misc.getRoundedValueMaxOneAfterDecimal(leftSeconds) + "s)", other.getFaction().getBaseUIColor(), 1f, true);
         }
 
         float stunDays = leftSeconds / secondsPerDay;
@@ -204,8 +204,9 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
         }
     }
 
-    public static float getStunSeconds(int earlierHits) {
-        return Math.max(STUN_SECONDS - earlierHits * STUN_STEP_SECONDS, STUN_MIN_SECONDS);
+    // 2, 1, 0.5, 0.5 ...
+    public static float getStackSeconds(int earlierHits) {
+        return Math.max(STACK_SECONDS / (1 << Math.min(earlierHits - 1, 30)), STACK_MIN_SECONDS);
     }
 
     public void spawnExplosion(float size) {
