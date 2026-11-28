@@ -33,6 +33,8 @@ public class DroneConeTerrain extends BaseRingTerrain {
     public static final float LAMP_SIZE = 22f;
     public static final float LAMP_ALPHA = 0.45f;
     public static final float LAMP_FORWARD = 5.6f;
+    public static final float HULL_WIDTH = 26f;
+    public static final float HULL_HEIGHT = 19f;
 
     public static final float NEST_GLOW_SIZE = 80f;
     public static final float NEST_GLOW_ALPHA = 0.4f;
@@ -52,6 +54,7 @@ public class DroneConeTerrain extends BaseRingTerrain {
     private static final float[] CONE_ANGLE = new float[1];
 
     protected transient SpriteAPI glow;
+    protected transient SpriteAPI hull;
     protected transient float dustTime;
 
     static {
@@ -74,6 +77,7 @@ public class DroneConeTerrain extends BaseRingTerrain {
         super.readResolve();
         layers = EnumSet.of(CampaignEngineLayers.TERRAIN_7A, CampaignEngineLayers.TERRAIN_8);
         glow = Global.getSettings().getSprite("campaignEntities", "fusion_lamp_glow");
+        hull = Global.getSettings().getSprite("fx", "IndEvo_spotter_drone");
         return this;
     }
 
@@ -83,7 +87,7 @@ public class DroneConeTerrain extends BaseRingTerrain {
         dustTime += amount;
     }
 
-    // light below the fleets, lamps and engines above them
+    // light below the fleets, drones, lamps and engines above them
     @Override
     public void render(CampaignEngineLayers layer, ViewportAPI viewport) {
         DroneNetScript net = DroneNetScript.get(entity.getContainingLocation());
@@ -165,33 +169,42 @@ public class DroneConeTerrain extends BaseRingTerrain {
         float alpha = viewport.getAlphaMult();
         float lampAlpha = alpha * net.getVisibility() * LAMP_ALPHA;
         float pulse = LOCK_PULSE * Global.getSector().getCampaignUI().getSharedFader().getBrightness();
+        float zoomScale = DroneNetScript.getZoomScale();
         glow.setAdditiveBlend();
+        hull.setNormalBlend();
+        hull.setSize(HULL_WIDTH * zoomScale, HULL_HEIGHT * zoomScale);
+        hull.setAlphaMult(alpha);
 
         for (DroneNetScript.Spotter spotter : net.getSpotters()) {
             if (spotter.entity == null) continue;
             if (!viewport.isNearViewport(spotter.entity.getLocation(), 100f)) continue;
 
+            Vector2f loc = spotter.entity.getLocation();
+            hull.setAngle(spotter.heading - 90f);
+            hull.renderAtCenter(loc.x, loc.y);
+
             float throttle = IDLE_THROTTLE + (1f - IDLE_THROTTLE) * DroneNetScript.getThrottle(spotter);
-            drawEngine(spotter, DroneNetScript.ENGINE_BACK, DroneNetScript.ENGINE_SIDE, 1f, throttle, alpha);
-            drawEngine(spotter, DroneNetScript.ENGINE_BACK, -DroneNetScript.ENGINE_SIDE, 1f, throttle, alpha);
-            drawEngine(spotter, INNER_ENGINE_BACK, INNER_ENGINE_SIDE, INNER_ENGINE_SCALE, throttle, alpha);
-            drawEngine(spotter, INNER_ENGINE_BACK, -INNER_ENGINE_SIDE, INNER_ENGINE_SCALE, throttle, alpha);
+            drawEngine(spotter, DroneNetScript.ENGINE_BACK, DroneNetScript.ENGINE_SIDE, 1f, throttle, alpha, zoomScale);
+            drawEngine(spotter, DroneNetScript.ENGINE_BACK, -DroneNetScript.ENGINE_SIDE, 1f, throttle, alpha, zoomScale);
+            drawEngine(spotter, INNER_ENGINE_BACK, INNER_ENGINE_SIDE, INNER_ENGINE_SCALE, throttle, alpha, zoomScale);
+            drawEngine(spotter, INNER_ENGINE_BACK, -INNER_ENGINE_SIDE, INNER_ENGINE_SCALE, throttle, alpha, zoomScale);
 
             if (lampAlpha <= 0f) continue;
 
             Vector2f lamp = DroneNetScript.getEnginePoint(spotter, -LAMP_FORWARD, 0f);
             glow.setAngle(0f);
-            glow.setSize(LAMP_SIZE, LAMP_SIZE);
+            glow.setSize(LAMP_SIZE * zoomScale, LAMP_SIZE * zoomScale);
             glow.setColor(Misc.interpolateColor(LIGHT_COLOR, LOCK_COLOR, spotter.alert));
             glow.setAlphaMult(lampAlpha * (1f - pulse * spotter.alert));
             glow.renderAtCenter(lamp.x, lamp.y);
         }
     }
 
-    private void drawEngine(DroneNetScript.Spotter spotter, float back, float side, float scale, float throttle, float alpha) {
+    private void drawEngine(DroneNetScript.Spotter spotter, float back, float side, float scale, float throttle, float alpha, float zoomScale) {
         float length = ENGINE_GLOW_LENGTH * scale * throttle;
-        float width = ENGINE_GLOW_WIDTH * scale;
         Vector2f point = DroneNetScript.getEnginePoint(spotter, back + length * 0.3f, side);
+        length *= zoomScale;
+        float width = ENGINE_GLOW_WIDTH * scale * zoomScale;
 
         glow.setAngle(spotter.heading);
         glow.setSize(length, width);
