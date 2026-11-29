@@ -54,6 +54,8 @@ public final class PetConstants {
     public static final float TWO_TALENTS_CHANCE = 0.5f;
     // a rare species may bring one signature talent besides the others
     public static final float SIGNATURE_CHANCE = 0.2f;
+    // a species whose lean names a signature talent is born with it this often, common or rare
+    public static final float BORN_SIGNATURE_CHANCE = 0.75f;
     // a bought, found or offered rare pet: two talents at this grade; a sum of a talent or mutation adds the step on top
     public static final int RARE_START_GRADE = 2;
     public static final int EPIC_START_GRADE = 3;
