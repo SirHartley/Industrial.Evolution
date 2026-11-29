@@ -98,7 +98,8 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
                         + Math.max(0, (market.getSize() - 1) / 2)
                         + (Misc.isMilitary(market) ? 2 : 0);
 
-                addWeapons(weapons, weapons + 2, Collections.singletonList(faction), lastStock);
+                if (faction.getRelationship(Global.getSector().getPlayerFaction().getId()) >= MIN_STANDING)
+                    addWeapons(weapons, weapons + 2, Collections.singletonList(faction), lastStock);
                 //addFighters(fighters, fighters + 2, faction.getId());
             }
 
