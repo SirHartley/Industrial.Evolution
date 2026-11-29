@@ -44,6 +44,10 @@ Adjusted - Pet Husbandry: a sum of Rare pets adds 1 more grade, Epic 2 (talents 
 Adjusted - Rare and Epic pets have 1 to 2 young per spawn (was 1)
 Added - Pet hovers and the Bestiary show what a pet eats, one food per meal
 Fixed - Pet food now shows in the order it is eaten, Supplies last
+Added - Profane Crustaceans swear over their ship in battle
+Added - Setting to turn off pet barks in battle
+Added - Combat Chatter: Profane Crustacean captains get their own character, all swearing
+Adjusted - Profane Crustaceans are often born with the Captain talent
 
 Governments
 Adjusted - Change government dialog: all tiles show effects on hover, locked ones can be picked

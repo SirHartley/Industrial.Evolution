@@ -19,6 +19,7 @@ import com.fs.starfarer.api.impl.campaign.ids.Stats;
 import com.fs.starfarer.api.loading.HullModSpecAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.petshop.PetConstants;
 import indevo.industries.petshop.PetGenetics;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * Use indevo.other.YourMod_PetName_PetHullmod for a ready-made copy and paste solution for custom pet hullmods that won't crash unlike this one.
@@ -60,6 +62,15 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
     static final int STARTLED = 0;
     // lines before this one show in the warning colour
     static final int STATUS_WARN = 4;
+    // pet_lines.csv context of a bark per status line, and the lines that may bark before the timer is up
+    public static final String[] BARK_CONTEXTS = {"hit", "overload", "hull_low", "stalled", "hull_low", "stalled", "fighting",
+            "idle", "won", "won", "fighting", "idle"};
+    static final boolean[] BARK_TRIGGERS = {true, true, true, true, false, false, false, false, false, true, false, false};
+    static final String BARK_KEY = "IndEvo_petBarkLast";
+    // read first by Combat Chatter (ChatterDataManager.CHARACTER_MEMORY_KEY) for any captain that is not default
+    static final String CHATTER_MOD_ID = "chatter";
+    static final String CHATTER_CHARACTER_KEY = "$chatterChar";
+    static final Map<String, String> CHATTER_CHARACTERS = Map.of("swearingcrab", "IndEvo_profaneCrustacean");
 
     public void applyEffectsBeforeShipCreation(ShipAPI.HullSize hullSize, MutableShipStatsAPI stats, String id) {
         PetStatusManager manager = PetStatusManager.getInstance();
@@ -219,6 +230,8 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
         person.setPortraitSprite(pet.getIcon());
         person.setPersonality(pet.sheet.disposition);
         person.addTag(Ids.TAG_PET_CAPTAIN);
+        String character = CHATTER_CHARACTERS.get(pet.typeID);
+        if (character != null) person.getMemoryWithoutUpdate().set(CHATTER_CHARACTER_KEY, character);
         return person;
     }
 
@@ -250,14 +263,19 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
 
     // per ship state of the status line, in the ship's custom data; timers count battle time, so they hold while paused
     private static final class Status {
+        final Pet pet;
         final String title;
         final String icon;
         float hull;
         float hit = 0f;
         int shown = -1;
         float shownFor = 0f;
+        int barkState = -1;
+        float barkSince = 0f;
+        float barkWait = barkWait();
 
         Status(Pet pet, float hull) {
+            this.pet = pet;
             // the game does not shorten titles and shows them in capitals
             this.title = Ui.fit(pet.name.toUpperCase(Locale.ROOT), STATUS_FONT, PetConstants.STATUS_NAME_W);
             this.icon = PetDataRepo.getStatusIcon(pet.getIcon());
@@ -294,6 +312,7 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
         s.shownFor += amount;
 
         CombatEngineAPI engine = Global.getCombatEngine();
+        bark(ship, engine, s, amount);
         if (ship != engine.getPlayerShip()) return;
 
         // a line holds STATUS_HOLD_TIME unless a higher one comes up; startled ends with its second
@@ -305,6 +324,36 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
         }
 
         engine.maintainStatusForPlayerShip(STATUS_KEY, s.icon, s.title, STATUS_LINES[s.shown], s.shown < STATUS_WARN);
+    }
+
+    // any ship with bark lines for its pet, piloted or not; a pet captain leaves the talking to Combat Chatter
+    private static void bark(ShipAPI ship, CombatEngineAPI engine, Status s, float amount) {
+        if (amount <= 0f || !Setting.PET_BARKS.enabled()) return;
+
+        s.barkSince += amount;
+        int state = statusState(ship, engine, s);
+        boolean trigger = state != s.barkState && BARK_TRIGGERS[state];
+        s.barkState = state;
+        if (s.barkSince < PetConstants.BARK_MIN_TIME || (s.barkSince < s.barkWait && !trigger)) return;
+
+        float now = engine.getTotalElapsedTime(false);
+        Object last = engine.getCustomData().get(BARK_KEY);
+        if (last instanceof Float && now - (Float) last < PetConstants.BARK_BATTLE_GAP) return;
+
+        PersonAPI captain = ship.getCaptain();
+        if (captain != null && captain.hasTag(Ids.TAG_PET_CAPTAIN) && Global.getSettings().getModManager().isModEnabled(CHATTER_MOD_ID)) return;
+
+        s.barkSince = 0f;
+        s.barkWait = barkWait();
+        PetDataRepo.Line line = PetDataRepo.pickLine(PetDataRepo.getLines(), PetDataRepo.EVENT_BARK, s.pet.getData(), "", "", Set.of(BARK_CONTEXTS[state]), Misc.random);
+        if (line == null) return;
+
+        engine.addFloatingText(ship.getLocation(), line.text(), PetConstants.BARK_SIZE, Misc.getHighlightColor(), ship, 0f, 0f);
+        engine.getCustomData().put(BARK_KEY, now);
+    }
+
+    private static float barkWait() {
+        return PetConstants.BARK_MIN_TIME + Misc.random.nextFloat() * (PetConstants.BARK_MAX_TIME - PetConstants.BARK_MIN_TIME);
     }
 
     private static int statusState(ShipAPI ship, CombatEngineAPI engine, Status s) {

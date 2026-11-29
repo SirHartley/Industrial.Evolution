@@ -210,3 +210,43 @@ IndEvo_pl_st_sulking_1,status,any,sulking,,,%s ignores everyone who walks past
 IndEvo_pl_st_sulking_2,status,any,sulking,,,%s turns away when the crew calls it
 IndEvo_pl_amb_sulking_1,ambient,any,sulking,,,%s has stopped coming when called. The crew says it is sulking.
 IndEvo_pl_amb_sulking_2,ambient,any,sulking,,,%s ignores the crew all shift. It still remembers being left waiting.
+IndEvo_pl_bark_hit_1,bark,swearingcrab,,,hit,ARSE!
+IndEvo_pl_bark_hit_2,bark,swearingcrab,,,hit,"OW, YOU BASTARD"
+IndEvo_pl_bark_hit_3,bark,swearingcrab,,,hit,FUCK!
+IndEvo_pl_bark_hit_4,bark,swearingcrab,,,hit,ZOUNDS!
+IndEvo_pl_bark_hit_5,bark,swearingcrab,,,hit,SOD OFF
+IndEvo_pl_bark_overload_1,bark,swearingcrab,,,overload,SHITE!
+IndEvo_pl_bark_overload_2,bark,swearingcrab,,,overload,BLOODY CIRCUITS
+IndEvo_pl_bark_overload_3,bark,swearingcrab,,,overload,WHICH CUNT WIRED THIS
+IndEvo_pl_bark_overload_4,bark,swearingcrab,,,overload,TARNATION
+IndEvo_pl_bark_hull_low_1,bark,swearingcrab,,,hull_low,WE'RE BUGGERED
+IndEvo_pl_bark_hull_low_2,bark,swearingcrab,,,hull_low,HOLY SHIT
+IndEvo_pl_bark_hull_low_3,bark,swearingcrab,,,hull_low,LUDD'S TEETH
+IndEvo_pl_bark_hull_low_4,bark,swearingcrab,,,hull_low,FUCK ME
+IndEvo_pl_bark_stalled_1,bark,swearingcrab,,,stalled,"ENGINES, YOU BASTARDS"
+IndEvo_pl_bark_stalled_2,bark,swearingcrab,,,stalled,"PUSH, YOU SODS"
+IndEvo_pl_bark_stalled_3,bark,swearingcrab,,,stalled,"VENT FASTER, DAMMIT"
+IndEvo_pl_bark_stalled_4,bark,swearingcrab,,,stalled,"HURRY UP, YOU GITS"
+IndEvo_pl_bark_fighting_1,bark,swearingcrab,,,fighting,EAT SHIT
+IndEvo_pl_bark_fighting_2,bark,swearingcrab,,,fighting,"DIE, YOU CUR"
+IndEvo_pl_bark_fighting_3,bark,swearingcrab,,,fighting,YOUR MOTHER HAS HER OWN GRAVITY WELL
+IndEvo_pl_bark_fighting_4,bark,swearingcrab,,,fighting,PINCH 'EM
+IndEvo_pl_bark_fighting_5,bark,swearingcrab,,,fighting,"HAVE AT THEE, KNAVES"
+IndEvo_pl_bark_fighting_6,bark,swearingcrab,,,fighting,"TAKE THAT, YOU CRETINS"
+IndEvo_pl_bark_fighting_7,bark,swearingcrab,,,fighting,YOUR MOTHER FLIES A HOUND
+IndEvo_pl_bark_fighting_8,bark,swearingcrab,,,fighting,YOU HAVE WEAK BONES
+IndEvo_pl_bark_won_1,bark,swearingcrab,,,won,GET FUCKED
+IndEvo_pl_bark_won_2,bark,swearingcrab,,,won,HA! TOSSERS
+IndEvo_pl_bark_won_3,bark,swearingcrab,,,won,SUCK IT
+IndEvo_pl_bark_won_4,bark,swearingcrab,,,won,"LATER, LOSERS"
+IndEvo_pl_bark_won_5,bark,swearingcrab,,,won,SAYONARA YOU CUCKS
+IndEvo_pl_bark_won_6,bark,swearingcrab,,,won,LOW SODIUM
+IndEvo_pl_bark_idle_1,bark,swearingcrab,,,idle,BOLLOCKS
+IndEvo_pl_bark_idle_2,bark,swearingcrab,,,idle,BUGGER
+IndEvo_pl_bark_idle_3,bark,swearingcrab,,,idle,BLIMEY
+IndEvo_pl_bark_idle_4,bark,swearingcrab,,,idle,GADZOOKS
+IndEvo_pl_bark_idle_5,bark,swearingcrab,,,idle,ODDS BODKINS
+IndEvo_pl_bark_idle_6,bark,swearingcrab,,,idle,DAGNABBIT
+IndEvo_pl_bark_idle_7,bark,swearingcrab,,,idle,CRIKEY
+IndEvo_pl_bark_idle_8,bark,swearingcrab,,,idle,SWEET LUDD'S KNICKERS
+IndEvo_pl_bark_idle_9,bark,swearingcrab,,,idle,"IMBECILES, THE LOT OF THEM"

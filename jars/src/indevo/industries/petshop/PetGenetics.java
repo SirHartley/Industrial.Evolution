@@ -44,7 +44,7 @@ public final class PetGenetics {
     private PetGenetics() {
     }
 
-    // bought, found and offered pets: a disposition, 1 or 2 talents at the start grade by the species lean, a rare species 2 and maybe a signature
+    // bought, found and offered pets: a disposition, 1 or 2 talents at the start grade by the species lean, a rare species 2 and maybe a signature, a signature lean often its signature
     public static PetSheet rollSheet(PetData data, Map<String, Trait> traits, Random random) {
         PetSheet sheet = new PetSheet(DISPOSITIONS.get(random.nextInt(DISPOSITIONS.size())));
 
@@ -64,7 +64,11 @@ public final class PetGenetics {
             sheet.traits.put(pick.id(), grade);
         }
 
-        if (data.isRare() && !signatures.isEmpty() && random.nextFloat() < PetConstants.SIGNATURE_CHANCE) {
+        List<Trait> born = new ArrayList<>();
+        for (Trait trait : signatures) if (data.talentWeights.containsKey(trait.id())) born.add(trait);
+        if (!born.isEmpty() && random.nextFloat() < PetConstants.BORN_SIGNATURE_CHANCE) {
+            sheet.traits.put(pick(born, data, random).id(), grade);
+        } else if (data.isRare() && !signatures.isEmpty() && random.nextFloat() < PetConstants.SIGNATURE_CHANCE) {
             sheet.traits.put(pick(signatures, data, random).id(), grade);
         }
 
