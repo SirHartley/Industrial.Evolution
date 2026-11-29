@@ -110,8 +110,8 @@ Each industry here is one class with its CSV row and an enable setting of the sa
 
 ### Requisitions Centre (`IndEvo_ReqCenter`)
 
-- `advance` adds `IndEvo_ReqCenterMarket`; `unapply` queues its removal. Stock, rep thresholds (0.35, 0.5, 0.7) and AI core effects live in `RequisitionsCenterSubmarketPlugin` ([Submarkets](../core/SUBMARKETS.md)), which calls `publicAddAfterDescriptionSection` for its tooltip.
-- With an [Embassy](EMBASSY.md) ambassador the centre sources from the aligned faction only; gamma core ignores the ambassador.
+- `advance` adds `IndEvo_ReqCenterMarket`; `unapply` queues its removal. Stock, the standing based tier odds and AI core effects live in `RequisitionsCenterSubmarketPlugin` ([Submarkets](../core/SUBMARKETS.md)), which calls `publicAddAfterDescriptionSection` for its tooltip. The tooltip's amount bands (0.35, 0.5, 0.7) are `RequisitionCenter` constants.
+- With an [Embassy](EMBASSY.md) ambassador the centre sources from the aligned faction only, and nothing while that standing is below 0.35; gamma core ignores the ambassador.
 
 ### Commerce balance patches (`commerce`)
 

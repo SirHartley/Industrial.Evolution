@@ -10,6 +10,7 @@ import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
+import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.submarkets.BaseSubmarketPlugin;
 import com.fs.starfarer.api.loading.WeaponSpecAPI;
 import com.fs.starfarer.api.plugins.impl.CoreAutofitPlugin;
@@ -30,6 +31,22 @@ import java.util.*;
 
 public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
 
+    private static final float MIN_STANDING = 0.35f;
+    private static final float RARE_STANDING_BONUS = 0.2f;
+    private static final float ALPHA_STORED_LIMIT = 10f;
+    private static final float ALPHA_STORED_WEIGHT = 0.01f;
+    private static final float LAST_STOCK_WEIGHT = 0.25f;
+    private static final int MAX_TIER = 3;
+    private static final float[] ODDS_STANDING = {0.35f, 0.5f, 0.7f, 0.9f};
+    // percent for tier 0 to 3 at each ODDS_STANDING, linear between rows
+    private static final float[][] TIER_ODDS = {
+            {50f, 35f, 12f, 3f},
+            {35f, 40f, 19f, 6f},
+            {20f, 35f, 30f, 15f},
+            {10f, 30f, 32f, 28f}
+    };
+    private static final List<String> CATEGORIES = Arrays.asList(CoreAutofitPlugin.PD, CoreAutofitPlugin.KINETIC, CoreAutofitPlugin.MISSILE, CoreAutofitPlugin.HE, CoreAutofitPlugin.STRIKE);
+
     private boolean playerPaidToUnlock = false;
 
     public void updateCargoPrePlayerInteraction() {
@@ -46,12 +63,15 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
         if (okToUpdateShipsAndWeapons()) {
             sinceSWUpdate = 0f;
 
+            // read before the prune, writeReplace already emptied it if a save fell in between
+            Set<String> lastStock = getStockedWeaponIds();
             pruneWeapons(0f); //clears current weapons to make space for new ones
 
             //if gamma core or no local ambassador
             if (getLocalAICoreId().equals(Commodities.GAMMA_CORE) || !AmbassadorPersonManager.hasAmbassador(market)) {
                 //do a mixed selection
-                int factAmt = getActiveFactionList(0.35f, Global.getSector().getPlayerFaction()).size();
+                List<FactionAPI> factions = getActiveFactionList(MIN_STANDING, Global.getSector().getPlayerFaction());
+                int factAmt = factions.size();
 
                 int weapons = 5
                         + Math.max(0, market.getSize() - 1 + factAmt)
@@ -62,7 +82,7 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
                         + Math.max(0, (market.getSize() - 1 + factAmt) / 2)
                         + (Misc.isMilitary(market) ? 2 : 0);
 
-                addWeapons(weapons, weapons + 5);
+                addWeapons(weapons, weapons + 5, factions, lastStock);
                 //addFighters(fighters, fighters + 5);
 
             } else if (AmbassadorPersonManager.hasAmbassador(market)) {
@@ -78,7 +98,8 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
                         + Math.max(0, (market.getSize() - 1) / 2)
                         + (Misc.isMilitary(market) ? 2 : 0);
 
-                addWeapons(weapons, weapons + 2, faction.getId());
+                if (faction.getRelationship(Global.getSector().getPlayerFaction().getId()) >= MIN_STANDING)
+                    addWeapons(weapons, weapons + 2, Collections.singletonList(faction), lastStock);
                 //addFighters(fighters, fighters + 2, faction.getId());
             }
 
@@ -135,125 +156,169 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
         this.submarket.setFaction(Global.getSector().getFaction("reqSellStorageColour"));
     }
 
-    protected void addWeapons(int min, int max, String factionId) {
-        WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(itemGenRandom);
-        picker.add(factionId, Global.getSector().getFaction(factionId).getRelationship(Global.getSector().getPlayerFaction().getId()));
+    private Set<String> getStockedWeaponIds() {
+        Set<String> ids = new HashSet<>();
+        for (CargoAPI.CargoItemQuantity<String> stack : getCargo().getWeapons()) ids.add(stack.getItem());
 
-        addWeapons(min, max, picker);
+        return ids;
     }
 
-    protected void addWeapons(int min, int max) {
-        FactionAPI playerFaction = Global.getSector().getPlayerFaction();
-        WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(itemGenRandom);
-        for (FactionAPI faction : getActiveFactionList(0.35f, playerFaction)) {
-            picker.add(faction.getId(), faction.getRelationship(playerFaction.getId()));
+    protected void addWeapons(int min, int max, List<FactionAPI> factions, Set<String> lastStock) {
+        String playerFactionId = Global.getSector().getPlayerFaction().getId();
+        WeightedRandomPicker<FactionAPI> factionPicker = new WeightedRandomPicker<>(itemGenRandom);
+        Map<FactionAPI, List<List<WeaponSpecAPI>>> pools = new HashMap<>();
+
+        for (FactionAPI faction : factions) {
+            factionPicker.add(faction, faction.getRelationship(playerFactionId));
+            pools.put(faction, getSellableWeaponsByTier(faction));
         }
 
-        addWeapons(min, max, picker);
-    }
+        if (factionPicker.isEmpty()) return;
 
-    protected void addWeapons(int min, int max, WeightedRandomPicker<String> factionPicker) {
-        WeightedRandomPicker<WeaponSpecAPI> picker = new WeightedRandomPicker<>(itemGenRandom);
-
-        WeightedRandomPicker<WeaponSpecAPI> pd = new WeightedRandomPicker<>(itemGenRandom);
-        WeightedRandomPicker<WeaponSpecAPI> kinetic = new WeightedRandomPicker<>(itemGenRandom);
-        WeightedRandomPicker<WeaponSpecAPI> nonKinetic = new WeightedRandomPicker<>(itemGenRandom);
-        WeightedRandomPicker<WeaponSpecAPI> missile = new WeightedRandomPicker<>(itemGenRandom);
-        WeightedRandomPicker<WeaponSpecAPI> strike = new WeightedRandomPicker<>(itemGenRandom);
-
-        boolean betaCore = getLocalAICoreId().equals(Commodities.BETA_CORE);
-        boolean isPlayerOwned = ownedByPlayer();
-        FactionAPI playerFaction = Global.getSector().getPlayerFaction();
-        Map<String, Float> weaponsInCargoMap = null;
-        if (getLocalAICoreId().equals(Commodities.ALPHA_CORE)) weaponsInCargoMap = getWeaponsInCargo();
-
-        for (int i = 0; i < factionPicker.getItems().size(); i++) {
-
-            String factionId = factionPicker.getItems().get(i);
-
-            int maxTier = getMaxTier(Global.getSector().getFaction(factionId).getRelationship(playerFaction.getId()));
-            if (betaCore) maxTier++; //increase tier for beta core effect
-
-            float w = factionPicker.getWeight(i);
-            if (factionId == null) factionId = market.getFactionId();
-
-            FactionAPI faction = Global.getSector().getFaction(factionId);
-
-            for (String id : faction.getKnownWeapons()) {
-                WeaponSpecAPI spec = Global.getSettings().getWeaponSpec(id);
-
-                if (spec.getTier() > maxTier) continue;
-                if (betaCore && spec.getTier() < 1) continue;
-
-                float p = 0.5f;
-                p *= w;
-
-                if (spec.getTier() > 1 && (betaCore || !isPlayerOwned))
-                    p += (1 + spec.getTier()) / spec.getRarity(); //If a beta core is installed or the market is AI controlled add tier to pick chance if it's >2
-
-                picker.add(spec, p);
-
-                String cat = spec.getAutofitCategory();
-                if (cat != null && spec.getSize() != WeaponAPI.WeaponSize.LARGE) {
-                    if (CoreAutofitPlugin.PD.equals(cat)) {
-                        pd.add(spec, p);
-                    } else if (CoreAutofitPlugin.STRIKE.equals(cat)) {
-                        strike.add(spec, p);
-                    } else if (CoreAutofitPlugin.KINETIC.equals(cat)) {
-                        kinetic.add(spec, p);
-                    } else if (CoreAutofitPlugin.MISSILE.equals(cat) || CoreAutofitPlugin.ROCKET.equals(cat)) {
-                        missile.add(spec, p);
-                    } else if (CoreAutofitPlugin.HE.equals(cat) || CoreAutofitPlugin.ENERGY.equals(cat)) {
-                        nonKinetic.add(spec, p);
-                    }
-                }
-            }
-        }
+        String coreId = getLocalAICoreId();
+        boolean betaCore = coreId.equals(Commodities.BETA_CORE);
+        boolean rareBonus = betaCore || !ownedByPlayer();
+        Map<String, Float> stored = coreId.equals(Commodities.ALPHA_CORE) ? getWeaponsInCargo() : null;
+        Set<String> picked = new HashSet<>();
 
         int num = min + itemGenRandom.nextInt(max - min + 1);
 
-        if (num > 0 && !pd.isEmpty()) {
-            pickAndAddWeapons(pd, weaponsInCargoMap);
-            num--;
-        }
-        if (num > 0 && !kinetic.isEmpty()) {
-            pickAndAddWeapons(kinetic, weaponsInCargoMap);
-            num--;
-        }
-        if (num > 0 && !missile.isEmpty()) {
-            pickAndAddWeapons(missile, weaponsInCargoMap);
-            num--;
-        }
-        if (num > 0 && !nonKinetic.isEmpty()) {
-            pickAndAddWeapons(nonKinetic, weaponsInCargoMap);
-            num--;
-        }
-        if (num > 0 && !strike.isEmpty()) {
-            pickAndAddWeapons(strike, weaponsInCargoMap);
-            num--;
+        for (String category : CATEGORIES) {
+            if (num > 0 && addWeapon(factionPicker, pools, category, picked, lastStock, stored, rareBonus, betaCore)) num--;
         }
 
-
-        for (int i = 0; i < num && !picker.isEmpty(); i++) {
-            pickAndAddWeapons(picker, weaponsInCargoMap);
+        for (int i = 0; i < num; i++) {
+            addWeapon(factionPicker, pools, null, picked, lastStock, stored, rareBonus, betaCore);
         }
     }
 
-    protected void pickAndAddWeapons(WeightedRandomPicker<WeaponSpecAPI> picker, Map<String, Float> weaponsInCargoMap) {
-        WeaponSpecAPI spec = picker.pick();
-        if (spec == null) return;
-        boolean hasAlpha = getLocalAICoreId().equals(Commodities.ALPHA_CORE);
+    private static List<List<WeaponSpecAPI>> getSellableWeaponsByTier(FactionAPI faction) {
+        List<List<WeaponSpecAPI>> tiers = new ArrayList<>();
+        for (int tier = 0; tier <= MAX_TIER; tier++) tiers.add(new ArrayList<>());
 
-        //If it has an alpha core and the weapon is present too many times in storage, pick a new one.
-        //Stop after 20 attempts to avoid endless loop
-        if (hasAlpha && weaponsInCargoMap != null) {
-            int i = 0;
-            while ((weaponsInCargoMap.containsKey(spec.getWeaponId()) && weaponsInCargoMap.get(spec.getWeaponId()) > 10) && i < 20) {
-                spec = picker.pick();
-                i++;
+        for (String id : faction.getKnownWeapons()) {
+            WeaponSpecAPI spec = Global.getSettings().getWeaponSpec(id);
+            if (spec.getAIHints().contains(WeaponAPI.AIHints.SYSTEM) || spec.hasTag(Tags.WEAPON_NO_SELL)) continue;
+
+            tiers.get(Math.max(0, Math.min(MAX_TIER, spec.getTier()))).add(spec);
+        }
+
+        return tiers;
+    }
+
+    private boolean addWeapon(WeightedRandomPicker<FactionAPI> factionPicker, Map<FactionAPI, List<List<WeaponSpecAPI>>> pools, String category,
+                              Set<String> picked, Set<String> lastStock, Map<String, Float> stored, boolean rareBonus, boolean noTierZero) {
+
+        FactionAPI faction = pickFaction(factionPicker, pools, category, noTierZero);
+        if (faction == null) return false;
+
+        float standing = faction.getRelationship(Global.getSector().getPlayerFaction().getId()) + (rareBonus ? RARE_STANDING_BONUS : 0f);
+        List<List<WeaponSpecAPI>> pool = pools.get(faction);
+        int rolledTier = rollTier(standing, noTierZero);
+
+        for (boolean allowRepeat : new boolean[]{false, true}) {
+            for (int tier : getTierFallbackOrder(rolledTier)) {
+                if (noTierZero && tier == 0) continue;
+
+                WeightedRandomPicker<WeaponSpecAPI> picker = new WeightedRandomPicker<>(itemGenRandom);
+                for (WeaponSpecAPI spec : pool.get(tier)) {
+                    if (!allowRepeat && picked.contains(spec.getWeaponId())) continue;
+                    if (category != null && !category.equals(getCategory(spec))) continue;
+
+                    picker.add(spec, getWeaponWeight(faction, spec, lastStock, stored));
+                }
+
+                WeaponSpecAPI spec = picker.pick();
+                if (spec == null) continue;
+
+                picked.add(spec.getWeaponId());
+                addWeaponStack(spec, stored != null);
+                return true;
             }
         }
 
+        return false;
+    }
+
+    private FactionAPI pickFaction(WeightedRandomPicker<FactionAPI> factionPicker, Map<FactionAPI, List<List<WeaponSpecAPI>>> pools, String category, boolean noTierZero) {
+        if (category == null) return factionPicker.pick();
+
+        WeightedRandomPicker<FactionAPI> picker = new WeightedRandomPicker<>(itemGenRandom);
+        for (int i = 0; i < factionPicker.getItems().size(); i++) {
+            FactionAPI faction = factionPicker.getItems().get(i);
+            if (hasCategory(pools.get(faction), category, noTierZero)) picker.add(faction, factionPicker.getWeight(i));
+        }
+
+        return picker.pick();
+    }
+
+    private static boolean hasCategory(List<List<WeaponSpecAPI>> pool, String category, boolean noTierZero) {
+        for (int tier = noTierZero ? 1 : 0; tier <= MAX_TIER; tier++) {
+            for (WeaponSpecAPI spec : pool.get(tier)) {
+                if (category.equals(getCategory(spec))) return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static String getCategory(WeaponSpecAPI spec) {
+        String cat = spec.getAutofitCategory();
+        if (cat == null || spec.getSize() == WeaponAPI.WeaponSize.LARGE) return null;
+
+        if (CoreAutofitPlugin.PD.equals(cat)) return CoreAutofitPlugin.PD;
+        if (CoreAutofitPlugin.STRIKE.equals(cat)) return CoreAutofitPlugin.STRIKE;
+        if (CoreAutofitPlugin.KINETIC.equals(cat)) return CoreAutofitPlugin.KINETIC;
+        if (CoreAutofitPlugin.MISSILE.equals(cat) || CoreAutofitPlugin.ROCKET.equals(cat)) return CoreAutofitPlugin.MISSILE;
+        if (CoreAutofitPlugin.HE.equals(cat) || CoreAutofitPlugin.ENERGY.equals(cat)) return CoreAutofitPlugin.HE;
+
+        return null;
+    }
+
+    private int rollTier(float standing, boolean noTierZero) {
+        float[] odds = getTierOdds(standing);
+        WeightedRandomPicker<Integer> picker = new WeightedRandomPicker<>(itemGenRandom);
+        for (int tier = noTierZero ? 1 : 0; tier <= MAX_TIER; tier++) picker.add(tier, odds[tier]);
+
+        return picker.pick();
+    }
+
+    private static float[] getTierOdds(float standing) {
+        if (standing <= ODDS_STANDING[0]) return TIER_ODDS[0];
+
+        for (int i = 1; i < ODDS_STANDING.length; i++) {
+            if (standing > ODDS_STANDING[i]) continue;
+
+            float progress = (standing - ODDS_STANDING[i - 1]) / (ODDS_STANDING[i] - ODDS_STANDING[i - 1]);
+            float[] odds = new float[MAX_TIER + 1];
+            for (int tier = 0; tier <= MAX_TIER; tier++) odds[tier] = Misc.interpolate(TIER_ODDS[i - 1][tier], TIER_ODDS[i][tier], progress);
+
+            return odds;
+        }
+
+        return TIER_ODDS[TIER_ODDS.length - 1];
+    }
+
+    private static List<Integer> getTierFallbackOrder(int tier) {
+        List<Integer> order = new ArrayList<>();
+        for (int t = tier; t >= 0; t--) order.add(t);
+        for (int t = tier + 1; t <= MAX_TIER; t++) order.add(t);
+
+        return order;
+    }
+
+    private static float getWeaponWeight(FactionAPI faction, WeaponSpecAPI spec, Set<String> lastStock, Map<String, Float> stored) {
+        String id = spec.getWeaponId();
+        float weight = 1f;
+
+        if (faction.getWeaponSellFrequency().containsKey(id)) weight *= faction.getWeaponSellFrequency().get(id);
+        if (lastStock.contains(id)) weight *= LAST_STOCK_WEIGHT;
+        if (stored != null && stored.containsKey(id) && stored.get(id) >= ALPHA_STORED_LIMIT) weight *= ALPHA_STORED_WEIGHT;
+
+        return weight;
+    }
+
+    private void addWeaponStack(WeaponSpecAPI spec, boolean hasAlpha) {
         int count = 2;
         switch (spec.getSize()) {
             case LARGE:
@@ -322,13 +387,6 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
             getCargo().getMothballedShips().clear();
         }
         return this;
-    }
-
-    private int getMaxTier(float standing) {
-        if (standing < 0.50) return 0;
-        if (standing >= 0.50 && standing < 0.70) return 1;
-        if (standing >= 0.70 && standing < 0.90) return 2;
-        return 3;
     }
 
     public boolean shouldHaveCommodity(CommodityOnMarketAPI com) {
