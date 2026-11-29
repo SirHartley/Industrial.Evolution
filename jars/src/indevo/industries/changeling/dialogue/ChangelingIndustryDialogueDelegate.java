@@ -16,6 +16,7 @@ import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
 import indevo.industries.compatibility.AotdManager;
 import indevo.utils.helper.BillingHelper;
+import indevo.utils.helper.StarReflectionUtils;
 import indevo.utils.ui.Ui;
 import indevo.utils.ui.UiButtons;
 import indevo.utils.ui.UiFrame;
@@ -63,6 +64,7 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
     private final Runnable onLeave;
     private String selected;
     private UiRoot root;
+    private ButtonAPI confirmButton;
 
     private static class Option {
         SubIndustryData data;
@@ -123,7 +125,7 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
         return UiHost.show(industry.getMarket().getPrimaryEntity(), dialog -> {
             ChangelingIndustryDialogueDelegate delegate = new ChangelingIndustryDialogueDelegate(industry, target, dialog::dismiss);
             Option o = delegate.option(picked);
-            if (o != null && o.why() == null) delegate.selected = picked;
+            if (o != null) delegate.selected = picked;
             float w = UiFrame.width(BOARD_W);
             dialog.showCustomDialog(w, delegate.height(w), delegate);
         });
@@ -131,6 +133,7 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
 
     @Override
     public void createCustomDialog(CustomPanelAPI panel, CustomDialogCallback callback) {
+        confirmButton = hostButton(callback, getConfirmText());
         root = new UiRoot(panel, scroll, this::build);
         root.refresh();
     }
@@ -150,7 +153,6 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
         return "Cancel";
     }
 
-    // the host confirm can not be disabled, so only a tile that can be picked is ever selected
     @Override
     public void customDialogConfirm() {
         confirm();
@@ -173,7 +175,23 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
         if (onLeave != null) onLeave.run();
     }
 
+    // the callback is the host dialog, confirm is a private button on it; enter and space bypass it, confirm() checks again
+    private static ButtonAPI hostButton(Object callback, String text) {
+        try {
+            for (StarReflectionUtils.ReflectedField f : StarReflectionUtils.getFieldsMatching(callback)) {
+                Object v = f.get(callback);
+                if (v instanceof ButtonAPI b && text.equals(b.getText())) return b;
+            }
+        } catch (Throwable ignored) {
+        }
+
+        return null;
+    }
+
     private void build(CustomPanelAPI p, float w, float h) {
+        Option picked = option(selected);
+        if (confirmButton != null) confirmButton.setEnabled(picked == null || picked.why() == null);
+
         String help = target.getHelp();
         UiFrame.title(p, w, target.getTitle(industry), null, help == null ? null : t -> t.addPara(help, 0f));
 
@@ -181,9 +199,8 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
             tile(p, GRID_X + (i % PER_ROW) * (TILE_W + TILE_GAP), GRID_Y + (i / PER_ROW) * (TILE_H + TILE_GAP), options.get(i));
         }
 
-        Option shown = option(selected);
         float cardY = cardY();
-        if (shown != null) card(p, cardY, w, Math.min(tallestCard(w), h - cardY), shown);
+        if (picked != null) card(p, cardY, w, Math.min(tallestCard(w), h - cardY), picked);
     }
 
     private void tile(CustomPanelAPI p, float x, float y, Option o) {
@@ -192,7 +209,7 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
         float tw = TILE_W - 2f * TILE_PAD;
 
         CustomPanelAPI tile = Ui.panel(p, x, y, TILE_W, TILE_H);
-        ButtonAPI area = UiButtons.area(tile, 0f, 0f, TILE_W, TILE_H, null, picked, why == null, null, Ui.CENTER, () -> {
+        ButtonAPI area = UiButtons.area(tile, 0f, 0f, TILE_W, TILE_H, null, picked, true, null, Ui.CENTER, () -> {
             selected = o.data.id;
             root.refresh();
         });
@@ -208,13 +225,14 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
         else if (o.blocked != null) Ui.text(tile, TILE_PAD, TILE_LINE_Y, tw, o.blocked, Ui.neg());
         else Ui.text(tile, TILE_PAD, TILE_LINE_Y, tw, Ui.credits(o.cost), o.afford ? Ui.hl() : Ui.neg(), Ui.RIGHT);
 
-        if (why != null) Ui.tooltip(tile, area, TIP_W, TooltipMakerAPI.TooltipLocation.RIGHT, t -> tileTip(t, o));
+        if (why != null || !o.current || !o.effects.isEmpty()) Ui.tooltip(tile, area, TIP_W, TooltipMakerAPI.TooltipLocation.RIGHT, t -> tileTip(t, o));
     }
 
     private void tileTip(TooltipMakerAPI t, Option o) {
-        t.addPara(o.why(), o.research != null ? Ui.gray() : Ui.neg(), 0f);
-        EffectLines.add(t, TIP_W - 10f, o.effects, 10f);
-        t.addPara("Cost: %s", 10f, o.afford ? Ui.hl() : Ui.neg(), Ui.credits(o.cost));
+        String why = o.why();
+        if (why != null) t.addPara(why, o.research != null ? Ui.gray() : Ui.neg(), 0f);
+        EffectLines.add(t, TIP_W - 10f, o.effects, why != null ? 10f : 0f);
+        if (!o.current) t.addPara("Cost: %s", 10f, o.afford ? Ui.hl() : Ui.neg(), Ui.credits(o.cost));
     }
 
     private void card(CustomPanelAPI p, float y, float w, float maxH, Option o) {
