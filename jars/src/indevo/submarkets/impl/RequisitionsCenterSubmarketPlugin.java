@@ -10,6 +10,7 @@ import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
+import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.submarkets.BaseSubmarketPlugin;
 import com.fs.starfarer.api.loading.WeaponSpecAPI;
 import com.fs.starfarer.api.plugins.impl.CoreAutofitPlugin;
@@ -182,11 +183,13 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
             for (String id : faction.getKnownWeapons()) {
                 WeaponSpecAPI spec = Global.getSettings().getWeaponSpec(id);
 
+                if (spec.getAIHints().contains(WeaponAPI.AIHints.SYSTEM) || spec.hasTag(Tags.WEAPON_NO_SELL)) continue;
                 if (spec.getTier() > maxTier) continue;
                 if (betaCore && spec.getTier() < 1) continue;
 
                 float p = 0.5f;
                 p *= w;
+                if (faction.getWeaponSellFrequency().containsKey(id)) p *= faction.getWeaponSellFrequency().get(id);
 
                 if (spec.getTier() > 1 && (betaCore || !isPlayerOwned))
                     p += (1 + spec.getTier()) / spec.getRarity(); //If a beta core is installed or the market is AI controlled add tier to pick chance if it's >2

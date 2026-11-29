@@ -79,7 +79,7 @@ Engine facts behind this (knowledge skill, 0.98a-RC8):
 - gamma core or no ambassador: mixed pick from `getActiveFactionList(0.35, player)` (standing >= 0.35, not inactive, not in `IndEvo_custOrderList`), count `5 + size - 1 + factions (+5 military, +5 alpha)`;
 - ambassador present: single faction of the ambassador, `7 + size - 1 (+5, +5)`.
 
-Max weapon tier by standing (`getMaxTier`): <0.5 -> 0, <0.7 -> 1, <0.9 -> 2, else 3; beta core +1 tier and drops tier 0. One weapon per autofit category (PD, kinetic, missile, non kinetic, strike) first, rest from the full picker. Alpha core: larger stacks and rerolls weapons with more than 10 copies across all storages. Tariff 40% player owned, 60% otherwise. `writeReplace` prunes weapons before saving.
+Weapons with `AIHints.SYSTEM` or `Tags.WEAPON_NO_SELL` are skipped and the faction's `getWeaponSellFrequency` scales the weight, as in vanilla `BaseSubmarketPlugin.addWeapons`. Max weapon tier by standing (`getMaxTier`): <0.5 -> 0, <0.7 -> 1, <0.9 -> 2, else 3; beta core +1 tier and drops tier 0. One weapon per autofit category (PD, kinetic, missile, non kinetic, strike) first, rest from the full picker. Alpha core: larger stacks and rerolls weapons with more than 10 copies across all storages. Tariff 40% player owned, 60% otherwise. `writeReplace` prunes weapons before saving.
 
 ### Whitelist checks (Decon, RE)
 

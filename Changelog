@@ -53,6 +53,9 @@ Governments
 Adjusted - Change government dialog: all tiles show effects on hover, locked ones can be picked
 Adjusted - Corporate Governance: shows how many industry slots it unlocks on this colony
 
+Requisitions Centre
+Fixed - No longer sells weapons that other markets never sell (modded factions)
+
 5.0.c
 General
 Adjusted - Moved fog and meteor swarm settings to the new Fog & Meteors tab
