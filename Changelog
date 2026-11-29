@@ -54,6 +54,8 @@ Adjusted - Change government dialog: all tiles show effects on hover, locked one
 Adjusted - Corporate Governance: shows how many industry slots it unlocks on this colony
 
 Requisitions Centre
+Adjusted - Weapon tiers now roll by chance, better standing makes rare weapons more likely
+Adjusted - Restocks now carry more different weapons
 Fixed - No longer sells weapons that other markets never sell (modded factions)
 
 5.0.c
