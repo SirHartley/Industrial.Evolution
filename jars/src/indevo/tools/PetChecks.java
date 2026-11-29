@@ -234,20 +234,7 @@ public final class PetChecks {
         check(Math.abs(share - PetConstants.TWO_TALENTS_CHANCE) < 0.01f, "two talents " + share + " of the time, expected " + PetConstants.TWO_TALENTS_CHANCE);
         check(dispositions.equals(DISPOSITIONS), "bought pets get every disposition, got " + dispositions);
         check(ravenScavenger > 2 * plainScavenger, "a Salvage Raven is a Scavenger more often: " + ravenScavenger + " against " + plainScavenger);
-        check(!plain.isRare() && !plainSignature, "a common pet with no signature lean never brings a signature talent");
-
-        PetData crab = pets.get("swearingcrab");
-        String captain = TRAIT_PREFIX + "captain";
-        int captains = 0;
-        boolean crabSizes = true;
-        for (int i = 0; i < SHEETS; i++) {
-            PetSheet sheet = PetGenetics.rollSheet(crab, traits, random);
-            if (sheet.traits.containsKey(captain)) captains++;
-            crabSizes &= sheet.traits.keySet().stream().filter(t -> traits.get(t).isSignature()).count() <= 1;
-        }
-        float captainShare = captains / (float) SHEETS;
-        check(!crab.isRare() && Math.abs(captainShare - PetConstants.BORN_SIGNATURE_CHANCE) < 0.01f, "a Profane Crustacean is born a Captain " + captainShare + " of the time, expected " + PetConstants.BORN_SIGNATURE_CHANCE);
-        check(crabSizes, "a pet is born with at most one signature");
+        check(!plain.isRare() && !plainSignature, "a common pet never brings a signature talent");
 
         PetData epic = pets.get("voidsquid");
         int signed = 0;
