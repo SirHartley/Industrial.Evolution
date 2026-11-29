@@ -77,7 +77,7 @@ Code paths relative to `jars/src/indevo/`.
 | Industry | `IndEvo_PetStore` "Animal Center" (`Ids.PET_STORE`) | `data/campaign/industries.csv:54` |
 | Submarket | `IndEvo_PetSubMarket` (`Ids.PETMARKET`) | `data/campaign/submarkets.csv:10` |
 | Special item | `IndEvo_PetBox` (`ItemIds.PET_CHAMBER`) | `data/campaign/special_items.csv:13` |
-| Special item | `IndEvo_LongevitySyringe` (`ItemIds.LONGEVITY_SYRINGE`), base price 20000, placeholder icon | `data/campaign/special_items.csv:14` |
+| Special item | `IndEvo_LongevitySyringe` (`ItemIds.LONGEVITY_SYRINGE`), base price 20000, icon `graphics/icons/cargo/IndEvo_longevity_syringe.png` | `data/campaign/special_items.csv:14` |
 | Drop group | `indEvo_petLongevity`: syringe 1, nothing 4; one roll in the pet center's `drop_random` | `data/campaign/procgen/drop_groups.csv:100-101`, `salvage_entity_gen_data.csv:18` |
 | Research project | `indevo_proj_longevity` (`Ids.PROJ_LONGEVITY`) Project Methuselah ([Research](../dialogue/RESEARCH.md)) | `ResearchProjectTemplateRepo.java:260` |
 | Hullmod | `IndEvo_petHullmod` | `data/hullmods/hull_mods.csv:13` |
@@ -396,7 +396,6 @@ Run from the repository root after the compile gate. Use `;` in place of `:` on 
 
 | Item | State |
 |---|---|
-| Longevity | The syringe icon is a placeholder (`graphics/icons/cargo/placeholder.png`) |
 | Storage fee report | Changelog_todo: "Fix the -1c pet food cost in monthly report"; not explained by the storage fee code |
 | `YourMod_PetName_PetHullmod` | Checks `isModEnabled("indEvo")` (`:31`, `:48`); the mod id is `IndEvo` and `ModManager.isModEnabled` compares exactly (`obf/launcher/ModManager.java:196`), so a copy of the template never applies effects or tooltip |
 | `PetStatusManager.dev()` | Runcode helper |
