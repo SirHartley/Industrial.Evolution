@@ -123,7 +123,7 @@ public class Specialization implements ChangelingTarget {
         tooltip.addSectionHeading(heading, Alignment.MID, opad);
         if (vanillaId.equals(ind.getSpec().getId())) {
             tooltip.addPara(text, opad);
-            EffectLines.add(tooltip, width - 10f, data.effects, opad);
+            EffectLines.add(tooltip, width - 10f, data.effects(ind.getMarket()), opad);
             return;
         }
 
@@ -135,7 +135,7 @@ public class Specialization implements ChangelingTarget {
         TooltipMakerAPI side = tooltip.beginImageWithText(data.imageName, IMAGE_HEIGHT, width, false);
         side.addPara(data.name, Misc.getHighlightColor(), 0f);
         side.addPara(text, 4f);
-        EffectLines.add(side, sideW, data.effects, opad);
+        EffectLines.add(side, sideW, data.effects(ind.getMarket()), opad);
         tooltip.addImageWithText(opad);
     }
 
@@ -189,8 +189,8 @@ public class Specialization implements ChangelingTarget {
     }
 
     @Override
-    public List<EffectLine> getEffects(SubIndustryData data) {
-        return data.effects;
+    public List<EffectLine> getEffects(SubIndustryData data, MarketAPI market) {
+        return data.effects(market);
     }
 
     @Override

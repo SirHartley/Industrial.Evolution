@@ -100,7 +100,7 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
 
             Option o = new Option();
             o.data = data;
-            o.effects = target.getEffects(data);
+            o.effects = target.getEffects(data, market);
             o.sprite = sub.getImageName(market);
             o.lore = Global.getSettings().getDescription(data.descriptionID, Description.Type.CUSTOM).getText1();
             o.current = data.id.equals(selected);
