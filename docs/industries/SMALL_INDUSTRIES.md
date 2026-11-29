@@ -112,6 +112,7 @@ Each industry here is one class with its CSV row and an enable setting of the sa
 
 - `advance` adds `IndEvo_ReqCenterMarket`; `unapply` queues its removal. Stock, the standing based tier odds and AI core effects live in `RequisitionsCenterSubmarketPlugin` ([Submarkets](../core/SUBMARKETS.md)), which calls `publicAddAfterDescriptionSection` for its tooltip. The tooltip's amount bands (0.35, 0.5, 0.7) are `RequisitionCenter` constants.
 - With an [Embassy](EMBASSY.md) ambassador the centre sources from the aligned faction only, and nothing while that standing is below 0.35; gamma core ignores the ambassador.
+- The Weapon Imports section ends with "Better standing makes rare weapons more likely." (`RARE_ODDS_LINE`) under the sourcing table or the ambassador line, only while something is sourced.
 
 ### Commerce balance patches (`commerce`)
 

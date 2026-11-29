@@ -29,6 +29,7 @@ public class RequisitionCenter extends BaseIndustry {
     private static final float MIN_REP_REQUIREMENT = 0.35f;
     public static final float MED_REP_REQUIREMENT = 0.5f;
     public static final float HIGH_REP_REQUIREMENT = 0.7f;
+    private static final String RARE_ODDS_LINE = "Better standing makes rare weapons more likely.";
 
 
     public void apply() {
@@ -109,6 +110,7 @@ public class RequisitionCenter extends BaseIndustry {
 
                         weaponString = getAmountString(rel, true);
                         tooltip.addPara("The Centre is currently sourcing %s of weapons from " + alignedFaction.getDisplayNameWithArticle() + ". %s", opad, Misc.getTextColor(), standing.two, new String[]{weaponString, standing.one});
+                        tooltip.addPara(RARE_ODDS_LINE, 10f);
                     }
                 }
             } else { //if it doesn't have an embassy
@@ -130,6 +132,7 @@ public class RequisitionCenter extends BaseIndustry {
                 }
 
                 tooltip.addTable("You are not in good enough favour with any faction.", 0, opad);
+                if (!activeFactionList.isEmpty()) tooltip.addPara(RARE_ODDS_LINE, 10f);
             }
         }
     }
