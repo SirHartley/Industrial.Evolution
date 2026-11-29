@@ -35,6 +35,8 @@ public final class ReleaseBuildChecks {
         ReleaseBuild.Notes release = ReleaseBuild.notes(released, "4.2.a");
         require(release.version().equals("4.2.a") && !release.unreleased(), "version accepts released section");
         require(release.text().startsWith("4.2.a - CURRENT PUBLIC VERSION\nGeneral\n"), "notes keep heading");
+        ReleaseBuild.Notes beta = ReleaseBuild.notes("4.2.a\nAdded - x\n\n4.1.c - BETA\nAdded - y\n", "4.2.a");
+        require(!beta.text().contains("Added - y"), "beta heading ends the newest section");
         fails(() -> ReleaseBuild.notes("4.1.a\nNothing here\n", null), "section needs a change line");
         fails(() -> ReleaseBuild.notes("4.1.a\nAdded - x\n4.1.a\nAdded - y\n", null), "duplicate versions");
         fails(() -> ReleaseBuild.notes("4.1.a\nAdded - x\n```\n", null), "code fences rejected");
