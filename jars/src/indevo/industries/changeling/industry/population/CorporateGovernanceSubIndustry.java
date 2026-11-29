@@ -17,6 +17,7 @@ import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import indevo.config.Setting;
 import indevo.industries.changeling.conditions.GovernmentCondition;
+import indevo.industries.changeling.industry.EffectLine;
 import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
 import indevo.utils.helper.StringHelper;
@@ -46,6 +47,7 @@ x•	increase military upkeep by x3
     public static final float MAX_STAB_BONUS = 10f;
     public static final float BASE_INCOME_MULT = 1.3f;
     public static final float BASE_STAB = 0f;
+    public static final int SLOT_SIZE = 10;
 
     public static final float BASE_IMMIGRATION_PENALTY = 20f;
     public static final float INCOME_PER_IMMIGRATION_TIER = 20000;
@@ -86,6 +88,17 @@ x•	increase military upkeep by x3
         }
     }
 
+    public static int extraSlots(int size) {
+        return getMaxIndustries(SLOT_SIZE) - getMaxIndustries(size);
+    }
+
+    // outside a market the line shows a new size 3 colony
+    public static EffectLine slotLine(MarketAPI market) {
+        int n = extraSlots(market == null ? 3 : market.getSize());
+        if (n <= 0) return null;
+        return new EffectLine(true, "Unlocks %s additional industry " + (n == 1 ? "slot" : "slots") + " once permanent", "+" + n);
+    }
+
     public CorporateGovernanceSubIndustry(SubIndustryData data) {
         super(data);
     }
@@ -101,7 +114,7 @@ x•	increase military upkeep by x3
         resetSupplyProfile();
 
         if (GovernmentCondition.isLocked(market)) {
-            market.getStats().getDynamic().getMod(Stats.MAX_INDUSTRIES).modifyFlat(getId(), getMaxIndustries(10) - getMaxIndustries(market.getSize()), null); //this gets max market industries immediately
+            market.getStats().getDynamic().getMod(Stats.MAX_INDUSTRIES).modifyFlat(getId(), extraSlots(market.getSize()), null);
         }
 
         modifyStability2(industry, market, modId(3)); //overmax industry stability, after the max industries bonus

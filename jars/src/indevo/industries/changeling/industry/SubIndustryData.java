@@ -3,6 +3,7 @@ package indevo.industries.changeling.industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
@@ -43,6 +44,25 @@ public class SubIndustryData implements SubIndustryDataAPI {
     public SubIndustryData cost(String text, String... highlights) {
         effects.add(new EffectLine(false, text, highlights));
         return this;
+    }
+
+    // line that depends on the market: line gets null outside a market and must return a sample there
+    public SubIndustryData effect(Function<MarketAPI, EffectLine> line) {
+        EffectLine sample = line.apply(null);
+        effects.add(new EffectLine(sample.gain(), sample.text(), sample.highlights(), line));
+        return this;
+    }
+
+    public List<EffectLine> effects(MarketAPI market) {
+        if (market == null) return Collections.unmodifiableList(effects);
+
+        List<EffectLine> lines = new ArrayList<>();
+        for (EffectLine line : effects) {
+            EffectLine shown = line.at(market);
+            if (shown != null) lines.add(shown);
+        }
+
+        return lines;
     }
 
     public SubIndustryData requires(String text) {

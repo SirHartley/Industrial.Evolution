@@ -75,8 +75,8 @@ public class GovernmentCondition extends BaseMarketConditionPlugin {
         }
 
         @Override
-        public List<EffectLine> getEffects(SubIndustryData data) {
-            return Setting.GOVERNMENT_LARP_MODE.enabled() ? Collections.emptyList() : data.effects;
+        public List<EffectLine> getEffects(SubIndustryData data, MarketAPI market) {
+            return Setting.GOVERNMENT_LARP_MODE.enabled() ? Collections.emptyList() : data.effects(market);
         }
     };
 
@@ -274,7 +274,7 @@ public class GovernmentCondition extends BaseMarketConditionPlugin {
         tooltip.addSectionHeading("Government", Alignment.MID, opad);
 
         SubIndustryData data = Governments.get(gov.getId());
-        if (full && data != null) EffectLines.add(tooltip, w, data.effects, opad);
+        if (full && data != null) EffectLines.add(tooltip, w, data.effects(market), opad);
         if (warning != null) tooltip.addPara(warning, Misc.getNegativeHighlightColor(), opad);
         if (days > 0) tooltip.addPara("Permanent in %s", opad, Misc.getHighlightColor(), days + " " + StringHelper.getDayOrDays(days));
         gov.addOngoing(tooltip, w, full);

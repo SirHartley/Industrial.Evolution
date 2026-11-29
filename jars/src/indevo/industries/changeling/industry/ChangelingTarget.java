@@ -20,5 +20,5 @@ public interface ChangelingTarget {
     // value of the picker's Permanent row, null for no row
     String getPermanence(SubIndustryData data);
 
-    List<EffectLine> getEffects(SubIndustryData data);
+    List<EffectLine> getEffects(SubIndustryData data, MarketAPI market);
 }

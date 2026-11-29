@@ -75,7 +75,7 @@ public class Governments {
                     .gain("Income %s", x(CorporateGovernanceSubIndustry.BASE_INCOME_MULT))
                     .gain("Stability %s per " + Misc.getDGSCredits(CorporateGovernanceSubIndustry.INCOME_PER_STAB) + " net income, up to %s", "+1", "" + (int) CorporateGovernanceSubIndustry.MAX_STAB_BONUS)
                     .gain("Disruptions last %s days at most", "" + (int) CorporateGovernanceSubIndustry.MAX_DISRUPTION_DAYS)
-                    .gain("All industry slots once permanent")
+                    .effect(CorporateGovernanceSubIndustry::slotLine)
                     .cost("Base stability %s (normally 5)", "" + (int) CorporateGovernanceSubIndustry.BASE_STAB)
                     .cost("Military upkeep %s", x(CorporateGovernanceSubIndustry.MIL_UPKEEP_INCREASE))
                     .cost("Growth %s, lower with more income", "-" + (int) CorporateGovernanceSubIndustry.BASE_IMMIGRATION_PENALTY)
