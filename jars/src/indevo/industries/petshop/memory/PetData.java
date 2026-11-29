@@ -77,6 +77,14 @@ public class PetData {
         return null;
     }
 
+    // one food a meal, the first of these the cargo holds enough of
+    public List<String> getMealOrder() {
+        List<String> order = new ArrayList<>();
+        for (String food : foodCommodities) if (!Commodities.SUPPLIES.equals(food)) order.add(food);
+        if (foodCommodities.contains(Commodities.SUPPLIES)) order.add(Commodities.SUPPLIES);
+        return order;
+    }
+
     public float getTalentWeight(String traitId) {
         return talentWeights.getOrDefault(traitId, 1f);
     }

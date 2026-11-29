@@ -79,6 +79,9 @@ public class PetCard {
     static final float BUTTON_H = 24f;
     static final float HOVER_W = 340f;
     static final float LINE_H = 17f;
+    private static final float FOOD_ICON = 16f;
+    private static final float FOOD_GAP = 4f;
+    private static final String FOOD_SEP = "/";
     static final float HOVER_HEART = 11f;
     static final float HOVER_HEART_GAP = 3f;
     static final float CARD_HEART = 14f;
@@ -309,17 +312,18 @@ public class PetCard {
         PetMood mood = pet.getMood();
         List<String> titles = new ArrayList<>();
         for (PetTitle title : pet.getTitles()) titles.add(title.label);
-        int rows = 2 + (pet.lastMealSupplies ? 1 : 0) + (titles.isEmpty() ? 0 : 1);
+        int rows = 3 + (pet.lastMealSupplies ? 1 : 0) + (titles.isEmpty() ? 0 : 1);
         CustomPanelAPI grid = Global.getSettings().createCustom(gw, rows * UiData.GRID_ROW_H, new UiCanvas());
         float y = 0f;
         y += hoverRow(grid, y, gw, "Mood", Ui.text(), mood.label, mood.getColor(), null);
         if (!titles.isEmpty()) y += hoverRow(grid, y, gw, "Titles", Ui.text(), String.join(", ", titles), Ui.text(), null);
         if (pet.lastMealSupplies) y += hoverRow(grid, y, gw, "Last meal", Ui.text(), "Supplies", Ui.neg(), null);
-        if (!PetStatusManager.getInstance().hasFood(pet)) hoverRow(grid, y, gw, "Next meal", Ui.text(), "No food aboard", Ui.neg(), null);
+        if (!PetStatusManager.getInstance().hasFood(pet)) y += hoverRow(grid, y, gw, "Next meal", Ui.text(), "No food aboard", Ui.neg(), null);
         else {
             int days = Math.max(1, (int) Math.ceil(pet.getDaysToMeal()));
-            hoverRow(grid, y, gw, "Next meal", Ui.text(), "in " + days + (days == 1 ? " day" : " days"), Ui.text(), String.valueOf(days));
+            y += hoverRow(grid, y, gw, "Next meal", Ui.text(), "in " + days + (days == 1 ? " day" : " days"), Ui.text(), String.valueOf(days));
         }
+        eats(grid, y, gw, pet.getData(), pet.getFoodPerMonth(), false);
         t.addCustom(grid, 10f);
 
         if (pet.lastMealSupplies && pet.getDaysToHeart() >= 0f) {
@@ -578,7 +582,7 @@ public class PetCard {
         PetHusbandry.tagline(p, w, goneLine(pet));
 
         Ui.card(p, 0f, IDENT_Y, IDENT, IDENT);
-        speciesTip(p, UiImages.img(p, 4f, IDENT_Y + 4f, PORTRAIT, PORTRAIT, pet.getIcon(), null, DIM), pet.getData(), null);
+        speciesTip(p, UiImages.img(p, 4f, IDENT_Y + 4f, PORTRAIT, PORTRAIT, pet.getIcon(), null, DIM), pet, null);
         List<GridRow> rows = new ArrayList<>();
         rows.add(GridRow.of("Species", species(pet), Ui.text()));
         rows.add(GridRow.of("Disposition", Misc.ucFirst(pet.sheet.disposition), Academy.COLOURS_BY_PERSONALITY.get(pet.sheet.disposition)));
@@ -624,7 +628,7 @@ public class PetCard {
         PetHusbandry.tagline(p, w, status(offer, view.lines.computeIfAbsent(offer.id, id -> offerLine(offer))));
 
         Ui.card(p, 0f, IDENT_Y, IDENT, IDENT);
-        speciesTip(p, UiImages.img(p, 4f, IDENT_Y + 4f, PORTRAIT, PORTRAIT, offer.getIcon()), offer.getData(), null);
+        speciesTip(p, UiImages.img(p, 4f, IDENT_Y + 4f, PORTRAIT, PORTRAIT, offer.getIcon()), offer, null);
         UiData.grid(p, GRID_X, IDENT_Y, w - GRID_X, UiData.GRID_ROW_H, List.of(
                 GridRow.of("Species", species(offer), Ui.text()),
                 GridRow.of("Disposition", Misc.ucFirst(offer.sheet.disposition), Academy.COLOURS_BY_PERSONALITY.get(offer.sheet.disposition)),
@@ -652,19 +656,9 @@ public class PetCard {
         return line == null ? "" : line.text();
     }
 
-    // what it eats as icons, the names are their tooltips
     private static void addKeeping(CustomPanelAPI p, float y, float w, Pet pet) {
         Ui.thead(p, 0f, y, w, new String[]{"Keeping"}, new float[]{8f}, new float[]{200f}, new Alignment[]{Ui.LEFT});
-        String amount = Misc.getRoundedValueMaxOneAfterDecimal(pet.getFoodPerMonth());
-        Ui.runs(p, 0f, y + Ui.HEADING_H + 4f, 200f, Ui.INS15, Ui.text(), Ui.LEFT, "Eats, " + amount + " per month", new String[]{amount}, new Color[]{Ui.hl()});
-
-        List<String> food = pet.getData().foodCommodities;
-        for (int i = 0; i < food.size(); i++) {
-            CommoditySpecAPI spec = Global.getSettings().getCommoditySpec(food.get(i));
-            if (spec == null) continue;
-            CustomPanelAPI icon = UiImages.img(p, w - (food.size() - i) * 24f, y + Ui.HEADING_H + 2f, 22f, 22f, spec.getIconName());
-            Ui.tooltip(p, icon, null, spec.getName());
-        }
+        eats(p, y + Ui.HEADING_H + 4f, w, pet.getData(), pet.getFoodPerMonth(), true);
 
         int days = Math.round(PetGenetics.broodDays(pet.getData(), pet.sheet, pet.sheet, PetDataRepo.getTraits()));
         UiData.grid(p, 0f, y + Ui.HEADING_H + 24f, w, 18f, List.of(GridRow.of("Incubation time", days + " days", Ui.text())));
@@ -780,12 +774,46 @@ public class PetCard {
     }
 
     // the pet box tooltip's species part; name is the full name of a cut row label, else null
-    static void speciesTip(CustomPanelAPI p, UIComponentAPI target, PetData data, String name) {
+    static void speciesTip(CustomPanelAPI p, UIComponentAPI target, Pet pet, String name) {
+        PetData data = pet.getData();
+        float perMonth = pet.getFoodPerMonth();
         Ui.tooltip(p, target, Ui.TOOLTIP_W, TooltipMakerAPI.TooltipLocation.BELOW, t -> {
             if (name != null) t.addPara(name, Ui.hl(), 0f);
             t.addPara(data.species, Ui.hl(), name != null ? 10f : 0f);
-            PetItemPlugin.addSpeciesInfo(t, data, 3f);
+            PetItemPlugin.addSpeciesInfo(t, data, perMonth, 3f);
         });
+    }
+
+    // the food row of a tooltip
+    public static CustomPanelAPI eatsLine(float w, PetData data, float perMonth) {
+        CustomPanelAPI line = Global.getSettings().createCustom(w, UiData.GRID_ROW_H, new UiCanvas());
+        eats(line, 0f, w, data, perMonth, false);
+        return line;
+    }
+
+    // amount left, the foods right in meal order split by a slash; tips gives each icon its name, a tooltip cannot hover its own content
+    static void eats(CustomPanelAPI p, float y, float w, PetData data, float perMonth, boolean tips) {
+        float h = UiData.GRID_ROW_H;
+        float sw = Ui.width(FOOD_SEP, Ui.INS15) + 2f;
+        float x = w;
+        List<String> foods = data.getMealOrder();
+        for (int i = foods.size() - 1; i >= 0; i--) {
+            CommoditySpecAPI spec = Global.getSettings().getCommoditySpec(foods.get(i));
+            if (spec == null) continue;
+            x -= FOOD_ICON;
+            CustomPanelAPI icon = UiImages.img(p, x, y + (h - FOOD_ICON) / 2f, FOOD_ICON, FOOD_ICON, spec.getIconName());
+            if (tips && Commodities.SUPPLIES.equals(spec.getId())) Ui.tooltip(p, icon, spec.getName(), "Only when nothing else is aboard. Hearts grow at "
+                    + Math.round(PetConstants.SUPPLIES_HEART_RATE * 100f) + "% while it eats them.");
+            else if (tips) Ui.tooltip(p, icon, null, spec.getName());
+            if (i > 0) {
+                x -= FOOD_GAP + sw;
+                Ui.textIn(p, x, y, sw, h, FOOD_SEP, Ui.INS15, Ui.gray(), Ui.CENTER, new String[0], new Color[0]);
+                x -= FOOD_GAP;
+            }
+        }
+
+        String amount = Misc.getRoundedValueMaxOneAfterDecimal(perMonth);
+        Ui.textIn(p, 0f, y, x - 8f, h, "Eats " + amount + " per month", Ui.INS15, Ui.text(), Ui.LEFT, new String[]{amount}, new Color[]{Ui.hl()});
     }
 
     private static String status(Pet pet, String line) {
@@ -798,7 +826,7 @@ public class PetCard {
         SpriteAPI sprite = Global.getSettings().getSprite(pet.getIcon());
         Ui.painted(card, 4f, 4f, PORTRAIT, PORTRAIT, null, (pos, a) -> paintPortrait(sprite, pos, a));
         if (!canPet) Ui.tooltip(p, card, null, pet.name + " is out with " + away.getName() + ".");
-        else speciesTip(p, card, pet.getData(), null);
+        else speciesTip(p, card, pet, null);
         if (pet.want != null) UiImages.img(p, IDENT - 18f, IDENT_Y, 16f, 16f, quest());
 
         if (view.clicks > 0) UiData.thinbar(p, 0f, IDENT_Y + IDENT + 3f, IDENT, view.clicks / (float) PetConstants.PETTING_CLICKS, HEART_RED);
@@ -851,7 +879,7 @@ public class PetCard {
     // every food by its commodity name, in the order it eats them
     private static String foods(Pet pet) {
         List<String> names = new ArrayList<>();
-        for (String food : pet.getData().foodCommodities) names.add(Global.getSettings().getCommoditySpec(food).getName());
+        for (String food : pet.getData().getMealOrder()) names.add(Global.getSettings().getCommoditySpec(food).getName());
         if (names.size() < 2) return names.isEmpty() ? "nothing listed" : names.get(0);
         return String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.get(names.size() - 1);
     }

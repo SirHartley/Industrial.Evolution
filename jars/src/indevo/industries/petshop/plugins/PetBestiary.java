@@ -45,6 +45,9 @@ public class PetBestiary {
     static final float NAME_HARD = TILE_W - 4f;
     static final float QMARK = 24f;
     static final float IDENT_Y = 34f;
+    // the portrait grows with the food row under the four facts
+    static final float IDENT = PetCard.IDENT + UiData.GRID_ROW_H;
+    static final float GRID_X = IDENT + 12f;
     static final float LOOKS_W = 240f;
     static final float LOOK_PITCH = 54f;
     static final float LOOK_PORTRAIT = 48f;
@@ -211,20 +214,22 @@ public class PetBestiary {
         Set<String> knownLooks = PetBestiaryFile.get().getLooks();
 
         name(p, w, data.species, old ? Ui.gray() : Ui.bright());
-        CustomPanelAPI card = Ui.card(p, 0f, IDENT_Y, PetCard.IDENT, PetCard.IDENT);
-        portrait(p, 4f, IDENT_Y + 4f, PetCard.PORTRAIT, data.icon, old);
+        CustomPanelAPI card = Ui.card(p, 0f, IDENT_Y, IDENT, IDENT);
+        portrait(p, 4f, IDENT_Y + 4f, IDENT - 8f, data.icon, old);
         Ui.tooltip(p, card, LOOKS_W, TooltipMakerAPI.TooltipLocation.RIGHT, t -> looksTip(t, data, old, pets, knownLooks));
 
         int found = 1;
         for (PetDataRepo.Look look : data.looks) if (knownLooks.contains(look.id())) found++;
         boolean broods = !data.isNoSell();
-        UiData.grid(p, PetCard.GRID_X, IDENT_Y, w - PetCard.GRID_X, UiData.GRID_ROW_H, List.of(
+        UiData.grid(p, GRID_X, IDENT_Y, w - GRID_X, UiData.GRID_ROW_H, List.of(
                 GridRow.of("Class", className(data), Ui.text()),
                 GridRow.of("Life span", PetPlaceDialog.lifeSpan(data), Ui.text()),
                 GridRow.of("Incubation time", broods ? Math.round(PetGenetics.baseBroodDays(data)) + " days" : "None", broods ? Ui.text() : Ui.gray()),
                 GridRow.of("Looks", found + " / " + (1 + data.looks.size()), Ui.hl())));
 
-        float ty = IDENT_Y + PetCard.IDENT + PetsPanel.HEAD_GAP;
+        PetCard.eats(Ui.panel(p, GRID_X, IDENT_Y + 4f * UiData.GRID_ROW_H, w - GRID_X, UiData.GRID_ROW_H), 0f, w - GRID_X, data, data.foodPerMonth, true);
+
+        float ty = IDENT_Y + IDENT + PetsPanel.HEAD_GAP;
         UiScroll.Column col = UiScroll.list(p, 0f, ty, w, h - 44f - ty, view.scroll, PetsView.BEAST);
         float cw = col.width();
         Ui.heading(col.heading(0f), 0f, 0f, cw, "About", Ui.LEFT);
