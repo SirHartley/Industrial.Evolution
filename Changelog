@@ -25,10 +25,8 @@ Added - Watchtowers show their range edge and a yellow searchlight that wanders 
 Adjusted - Only fleets of the artillery's own faction now report targets to it
 Adjusted - Fleets that see you now fill the artillery eye over 2.5 to 5s instead of locking at once
 Adjusted - Missile Artillery: first hit interdicts for 5s, further hits add less each time
-Note - +2s, +1s, then +0.5s per hit, resets once the interdict wears off
 Adjusted - Spotter drones have their own sprite, which shrinks to 30% as you zoom in
 Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base
-Note - It turns back on your next jump into the system
 Removed - Watchtower range ping (the range edge shows it now)
 
 Privateer Base
@@ -97,9 +95,6 @@ Fixed - Crash when pressing a hotkey slot that holds a removed ability
 General
 Adjusted - Updated for Starsector 0.98.5a
 Adjusted - Now requires PatchLib
-Note - Install PatchLib alongside Industrial.Evolution
-Note - Saves from 4.1.b do not load, start a new game
--
 Added - Quick Settings tab for category toggles
 Added - Refit: Build hullmods in with Relic Components instead of story points (5 per DP, no bonus XP)
 Added - Boost Extraction: pay Relic Components on Tech Mining to double next month's finds
@@ -110,8 +105,6 @@ Added - Celestial Orbits: no orbit lines for mines, meteors and other short live
 Added - 28 MagicLib achievements, most of them dumb
 Adjusted - Solar units now say units instead of SU, like vanilla (for Dodam)
 Adjusted - Industrial Supply Store moves its contents to colony storage when the colony is lost
-Adjusted - Shorter UI texts and descriptions
-Adjusted - Relic Component buttons are now green with the relic icon and cost
 Adjusted - Settings tabs re-sorted
 Adjusted - Settings now apply without a game restart
 Adjusted - IE colony items now list under colony items in the codex
@@ -179,7 +172,8 @@ Added - Setting to adjust interdict disable time
 Fixed - Mines no longer cluster in one spot of the belt
 
 Fog
-Added - Fog: banks now and then roll out from a star and blind sensors inside. Some hide a cache or an ambush (Quick Settings).
+Added - Fog: banks now and then roll out from a star and blind sensors inside. Some hide a cache or an ambush.
+Added - Fog: Almost completely disables sensors, making smuggling much easier at the risk of running into an enemy you didn't see coming.
 
 Meteor Showers
 Added - Setting to make meteor shower spawn immediately instead of having a delay with an intel entry
@@ -201,23 +195,18 @@ Fixed - A second meteor storm can no longer start alongside the tutorial storm
 Fixed - NPC fleets no longer lose meteor radiation faster than intended
 
 Pets
-Added - Pets panel: all your pets in one screen, to rename, move, store or euthanize them
+Added - Pets panel: Completely reworked the ability panel and all UI
 Added - Pet Husbandry: Pair your pets to get the traits you want
 Added - Pet hearts: pets earn hearts on their ship, each unlocks a talent. Only 3 favourites go past 3 hearts.
 Added - Pet moods, wants, titles, signature talents and short messages from your pets
-Added - Pet nest: a pet with 4 hearts builds a nest on its ship, +30% mascot effect
-Added - Escape pods: a pet on a destroyed ship survives with a 10% chance per heart
 Added - Family tree, Planner and Bestiary in the Pets panel, young can be born with new looks
-Added - Gene scan: reads every talent and flaw of a pet for 10 Relic Components at an Animal Center
-Added - Animal Centers you do not own offer named pets for adoption, new ones each month
-Added - Rehome: an Animal Center finds a pet a new home for 2,000 credits
+Added - Animal Centers you do not own offer named pets for adoption
 Added - Longevity Syringe: 2 more cycles for a pet. From Project Methuselah (50 Relic Components) and derelict pet centers.
 Added - Longevity treatment at Nomios: 1 to 5 cycles for a pet, paid in Harvested Organs, Recreational Drugs and credits
 Added - Memorial for pets that died, favourites carry over to your other games
-Added - Settings for pet lines, the petting animation, the Husbandry tour and Longevity Syringe cycles
 Added - Console command indevo_pet (list, give and edit pets)
 Adjusted - Pets eat Supplies only when none of their other food is in the cargo
-Adjusted - A moved pet is Unsettled for 30 days (90 with a nest) and has no effect, it keeps its hearts
+Adjusted - A moved pet is Unsettled for 30 days (90 with a nest) and has no effect
 Adjusted - Pet storage costs 10% of the species value a month, at least 100 credits, x1.5 on other markets
 Fixed - Nine rare pets missing from the Animal Center shop now spawn
 Fixed - Animal Center AI core bonuses now apply and match the description
@@ -252,7 +241,7 @@ Fixed - Interstellar Relay setting now properly controls Interstellar Relays
 Fixed - Tooltip now shows why a relay without a Military Base is inactive
 
 Academy
-Added - Academy panel: train, store and retrieve officers and administrators in one screen
+Added - Academy panel UI completely reworked
 Added - Officers can train two personality steps at once with an alpha core (time and fee per step)
 Added - Accelerate: halve the remaining training time with Relic Components
 Added - Holobench: Academy item, one more personality step and 20,000 XP a month in storage
@@ -268,11 +257,9 @@ Fixed - Admin training no longer charges the fee when it does not start
 Fixed - Aborting admin training no longer goes over the administrator limit
 
 Variable Industries
-Added - Ultra rare VPC Suites: three commodities on one chip, each at x0.65 output
+Added - Ultra rare VPC Suites: three commodities on one chip at x0.65 output
 Adjusted - VPCs now roll their commodities when found, rare VPC Packages can mix any two
-Note - Conflict and Exploration Package keep their names
-Adjusted - Fuel only rolls on rare and ultra rare VPCs
-Adjusted - New VPC sprites: the chip screen shows the commodities it produces
+Adjusted - New VPC sprites
 Adjusted - VPC Pather interest now follows the tier: 1, 2, 4, 6
 Adjusted - Shortened VPC tooltips and removed the generic install hint
 Adjusted - Conflict Package demand now matches its single chips (more crew, fewer metals)
@@ -357,7 +344,7 @@ Fixed - Ambassadors no longer break when another mod moves them
 Fixed - Arrested ambassador message now shows he or she instead of a placeholder
 
 Engineering Hub
-Added - Engineering Hub panel: Reverse engineering and Hullmod Data tabs, opened from the industry
+Added - Engineering Hub UI: Reverse engineering and Hullmod Data tabs, opened from the industry
 Added - Hullmod Data: learn hullmods from stripped ships for Relic Components
 Added - Accelerate Research: halve the remaining reverse engineering time with Relic Components
 Added - Finish: pick the blueprint to overwrite and finish a hull at 100% (or tick "Finish on its own")
@@ -400,7 +387,6 @@ Fixed - D-mod transfer no longer offers hulls whose D-mods are built in and can 
 
 Senate
 Added - Edict: Mandated Overtime: build menu, queue and tooltips show the halved build times
-Note - Building Menu Overhaul's build menu and tooltips show the normal time
 Added - Edict panel: pick a colony and an Edict, see its effects and costs, then enact or remove it
 Added - Bribe Senators: end an Edict early without unrest for 1 Relic Component per remaining day
 Added - The Senate can now be visited from remote colony screens
@@ -474,12 +460,11 @@ Survey Stories
 Fixed - Desert warlords story now properly appears on desert and arid worlds
 
 Detachments
-Added - Detachment panel: one column per detachment with ships, supplies, behaviour and orders
+Added - Detachment panel UI completely reworked
 Added - Detachment orders (Go to, Attack, Trade run) and toggles (Auto-recall, Join fights)
 Added - Take mode: pick what you take with you, the rest stays behind as the detachment
 Added - Detachment intel with location, status and recall, stranded detachments stop and report
 Adjusted - Detachments now travel with the vanilla fleet AI, also between star systems
-Note - Recall all detachments before updating, active ones break old saves
 Adjusted - Detachment slots reduced from three to two
 Adjusted - Your flagship now always stays with you
 Adjusted - Dormant detachments now only wake up when resupplied
@@ -518,18 +503,15 @@ Added - Lighthouses: rotating beams guard some derelict artillery systems (new g
 Note - Planets and Chaff Clouds block the beams, a low sensor profile shortens them, a hack turns a lighthouse off
 Added - Drone nets: nests launch spotter drones in some derelict artillery systems (new game)
 Note - Sensor Decoys pull spotters away, interdicts and missiles destroy them
-Note - Destroyed nests drop Relic Components and are rebuilt after two months
 Added - Searchlights: towers sweep lights over some derelict artillery systems (new game)
 Note - Orange lights see moving fleets, purple lights see fleets at burn 2 or less
 Note - Chaff Clouds block the lights, a low sensor profile shrinks them, a hack turns a tower off
 Added - Settings for vision type weights, lighthouse beams and drone cones
 Added - Artillery fire animation: muzzle flash, smoke and venting per shot
 Added - Mortar shells leave a short trail
-Adjusted - Watchtowers now only guard core worlds, derelict artillery systems get the new guards
-Note - Colonising the system replaces them with watchtowers
+Adjusted - Watchtowers now only guard colonized systems
 Adjusted - Thinner artillery target lines, shells, missiles and trails
 Adjusted - Railgun now fires an instant beam down its target line instead of shells
-Note - Every fleet on the target line at the shot is hit, flying straight still dodges it
 Adjusted - Artillery now targets fleets anywhere in the system (was 12000 units)
 Adjusted - Mortar and missile target markers now always show the same time before impact
 Adjusted - Mortar warning before impact 5 to 8s -> 4 to 6.4s
