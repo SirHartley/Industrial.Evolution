@@ -52,6 +52,8 @@ public class PetDataRepo {
     public static final String EVENT_SCAVENGER = "scavenger";
     public static final String EVENT_JUMP = "jump";
     public static final String EVENT_FIGHT = "fight";
+    // combat barks over the ship, context is a PetHullmod.BARK_CONTEXTS entry
+    public static final String EVENT_BARK = "bark";
     public static final String CONTEXT_DOCKED = "docked";
     public static final String CONTEXT_STORAGE = "storage";
     public static final String CONTEXT_OLD = "old";

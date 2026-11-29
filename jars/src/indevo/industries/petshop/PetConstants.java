@@ -129,6 +129,12 @@ public final class PetConstants {
     public static final float STATUS_FLUX_HIGH = 0.9f;
     public static final float STATUS_NAME_W = 176f;
 
+    // combat barks: seconds of battle time between two barks of one ship, a trigger state may bark after the first; the least gap in the whole battle
+    public static final float BARK_MIN_TIME = 20f;
+    public static final float BARK_MAX_TIME = 40f;
+    public static final float BARK_BATTLE_GAP = 6f;
+    public static final float BARK_SIZE = 24f;
+
     private PetConstants() {
     }
 }

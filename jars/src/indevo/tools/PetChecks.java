@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Function;
@@ -304,6 +305,15 @@ public final class PetChecks {
             check(EVENTS.contains(line.event()), id + " event " + line.event() + " is one of " + EVENTS);
             check(moods.containsAll(line.moods()), id + " moods " + line.moods() + " are in " + moods);
             check(DISPOSITIONS.containsAll(line.dispositions()), id + " dispositions " + line.dispositions() + " are in " + DISPOSITIONS);
+            String text = line.text();
+            if (line.event().equals(EVENT_BARK)) {
+                Set<String> barkContexts = new HashSet<>(List.of(PetHullmod.BARK_CONTEXTS));
+                check(line.contexts().size() == 1 && barkContexts.containsAll(line.contexts()), id + " bark has one context of " + barkContexts);
+                check(!line.match().isEmpty() && pets.keySet().containsAll(line.match()), id + " bark matches pet ids");
+                check(line.moods().isEmpty() && line.dispositions().isEmpty(), id + " bark has no mood or disposition");
+                check(!text.isBlank() && text.indexOf('%') < 0 && text.equals(text.toUpperCase(Locale.ROOT)), id + " bark is capitals with no %");
+                continue;
+            }
             check(CONTEXTS.containsAll(line.contexts()), id + " contexts " + line.contexts() + " are in " + CONTEXTS);
 
             boolean bodyBound = false;
@@ -314,7 +324,6 @@ public final class PetChecks {
                 bodyBound |= pet || body;
             }
 
-            String text = line.text();
             check(!text.isBlank(), id + " has text");
             if (line.event().equals(EVENT_NAME)) {
                 check(line.moods().isEmpty() && line.dispositions().isEmpty() && line.contexts().isEmpty(), id + " name has no mood, disposition or context");
@@ -337,6 +346,7 @@ public final class PetChecks {
         for (PetData data : pets.values()) {
             for (PetMood mood : PetMood.values()) {
                 for (String event : EVENTS) {
+                    if (event.equals(EVENT_BARK)) continue;
                     Set<String> context = event.equals(EVENT_DOCKING) ? Set.of(CONTEXT_DOCKED) : Set.of();
                     for (String disposition : DISPOSITIONS) {
                         check(pickLine(lines, event, data, mood.id(), disposition, context, random) != null,
@@ -860,7 +870,7 @@ public final class PetChecks {
     }
 
     private static Set<String> events() {
-        Set<String> events = new HashSet<>(Set.of(EVENT_AMBIENT, EVENT_DOCKING, EVENT_STATUS, EVENT_PETTING, EVENT_PETTING_STARVING, EVENT_NAME, EVENT_PLAY, EVENT_TREAT, EVENT_SCAVENGER, EVENT_JUMP, EVENT_FIGHT));
+        Set<String> events = new HashSet<>(Set.of(EVENT_AMBIENT, EVENT_DOCKING, EVENT_STATUS, EVENT_PETTING, EVENT_PETTING_STARVING, EVENT_NAME, EVENT_PLAY, EVENT_TREAT, EVENT_SCAVENGER, EVENT_JUMP, EVENT_FIGHT, EVENT_BARK));
         for (PetWant want : PetWant.values()) events.add(want.event());
         return events;
     }
