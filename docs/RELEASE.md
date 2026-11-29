@@ -6,7 +6,7 @@ Nothing in this guide runs unless the user asks: no version bumps, no rebuilt re
 
 ## Versions
 
-Scheme `major.minor.letter`, lowercase letter, no `v` prefix. Current public version `4.1.b`; test release `5.0.c` ([Test releases](#test-releases)). The next change starts `5.0.d - UNRELEASED`.
+Scheme `major.minor.letter`, lowercase letter, no `v` prefix. Current public version `4.1.b`; test releases `5.0.a` to `5.0.c` ([Test releases](#test-releases)). The full release is `5.1.a`, collected in `5.1.a - UNRELEASED`.
 
 | Part | Change | Example |
 |---|---|---|
@@ -66,7 +66,7 @@ java jars/src/indevo/tools/ReleaseBuild.java package            # preview
 java jars/src/indevo/tools/ReleaseBuild.java package 4.2.a      # release
 ```
 
-- **Changelog parsing:** the newest heading matching `<version>`, `<version> - UNRELEASED` or `<version> - CURRENT PUBLIC VERSION`; old irregular headings (`2.2.a/b`) are ignored. No duplicate versions; at least one `Added/Adjusted/Fixed/Removed -` line; plain text only.
+- **Changelog parsing:** the newest heading matching `<version>`, `<version> - UNRELEASED`, `<version> - BETA` or `<version> - CURRENT PUBLIC VERSION`; old irregular headings (`2.2.a/b`) are ignored. No duplicate versions; at least one `Added/Adjusted/Fixed/Removed -` line; plain text only.
 - **Preview** (no version): packages the newest section even if `UNRELEASED` and accepts a stale release jar with a warning.
 - **Release** (with version): the version must match `4.2.a` exactly (no `v`), equal the newest section, and that section must not be `UNRELEASED`. The release jar must be fresh.
 - **Stamping:** `mod_info.json` `version`; `IndEvo.version` `major`, `minor`, `patch` and `directDownloadURL`. The working files are not edited.
@@ -123,7 +123,7 @@ On the user's request only.
 
 A test release is a GitHub pre-release of `dev` that Version Checker does not announce. Version Checker, LunaLib and mod managers read only `master`'s `IndEvo.version` (`masterVersionFile`), so a test release leaves that file alone. The zip's stamped `IndEvo.version` names the test version, higher than `master`'s, so testers get no notice either. Every build bumps the letter (`5.0.a`, `5.0.b`, ...), the public release included.
 
-1. In `Changelog`, change `<version> - UNRELEASED` to `<version>` alone: no `CURRENT PUBLIC VERSION` label, no save line. The public version keeps its label.
+1. In `Changelog`, change `<version> - UNRELEASED` to `<version> - BETA`: no `CURRENT PUBLIC VERSION` label, no save line. The public version keeps its label.
 2. Rebuild the release jar with `build`, commit it with the changelog, open a PR into `dev` and merge it.
 3. Run `package <version>` on the merged `dev` commit.
 4. Publish `out/release/Industrial.Evolution-<version>.zip` by hand: `gh release create <version> <zip> --prerelease --target <sha> --title "Industrial.Evolution <version>" --notes-file out/release/release-notes.md`. Not the Release workflow: its publish job commits the stamped `IndEvo.version` to `master`, and GitHub dispatches only workflows on the default branch.

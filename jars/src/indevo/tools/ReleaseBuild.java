@@ -48,7 +48,7 @@ public final class ReleaseBuild {
     static final List<String> PACKAGES = List.of("indevo/", "data/scripts/");
     static final String VERSION = "[1-9][0-9]*\\.(?:0|[1-9][0-9]*)\\.[a-z]";
     static final Pattern HEADING = Pattern.compile(
-            "^(" + VERSION + ")(?:[ \\t]*-[ \\t]*(UNRELEASED|CURRENT PUBLIC VERSION))?[ \\t]*$");
+            "^(" + VERSION + ")(?:[ \\t]*-[ \\t]*(UNRELEASED|BETA|CURRENT PUBLIC VERSION))?[ \\t]*$");
 
     static final String LIBS = "lib";
     static final String JSON = "json.jar";
