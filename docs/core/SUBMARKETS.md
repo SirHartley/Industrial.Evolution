@@ -74,12 +74,12 @@ Engine facts behind this (knowledge skill, 0.98a-RC8):
 
 ### Requisitions Centre stock
 
-`updateCargoPrePlayerInteraction` (`RequisitionsCenterSubmarketPlugin.java:51`) -> clears commodities -> when `okToUpdateShipsAndWeapons()` (every 30 days): `pruneWeapons(0)` then
+`updateCargoPrePlayerInteraction` (`RequisitionsCenterSubmarketPlugin.java:52`) -> clears commodities -> when `okToUpdateShipsAndWeapons()` (every 30 days): `pruneWeapons(0)` then
 
 - gamma core or no ambassador: factions from `getActiveFactionList(0.35, player)` (standing >= 0.35, not inactive, not in `IndEvo_custOrderList`), count `5 + size - 1 + factions (+5 military, +5 alpha)`;
 - ambassador present: the ambassador's faction only, `7 + size - 1 (+5, +5)`.
 
-`addWeapons` (`:155`) rolls each pick as faction (weight = standing), then tier from `TIER_ODDS` at that standing (rows at 0.35, 0.5, 0.7, 0.9, linear between, tiers above 3 count as 3), then a weapon of that tier the faction knows and that is not stocked yet this restock. An empty tier falls back to the next lower, then the next higher; with every tier empty a weapon may repeat. Weapons with `AIHints.SYSTEM` or `Tags.WEAPON_NO_SELL` never stock; the weight is the faction's `getWeaponSellFrequency`, as in vanilla `BaseSubmarketPlugin.addWeapons`. The first five picks are one each of PD, kinetic, missile, non kinetic (HE, energy) and strike, never large. Beta core or a market the player does not own: +0.2 standing for the odds; a beta core also never rolls tier 0. Alpha core: larger stacks (`addWeaponStack`), weapons with 10 or more across all storages weigh x0.01. Tariff 40% player owned, 60% otherwise. `writeReplace` prunes weapons before saving.
+`addWeapons` (`:165`) rolls each pick as faction (weight = standing), then tier from `TIER_ODDS` at that standing (rows at 0.35, 0.5, 0.7, 0.9, linear between, tiers above 3 count as 3), then a weapon of that tier the faction knows and that is not stocked yet this restock. An empty tier falls back to the next lower, then the next higher; with every tier empty a weapon may repeat. Weapons with `AIHints.SYSTEM` or `Tags.WEAPON_NO_SELL` never stock; the weight is the faction's `getWeaponSellFrequency`, as in vanilla `BaseSubmarketPlugin.addWeapons`, x0.25 for weapons left from the last restock (read from the cargo before the prune; empty after a save that fell on a due restock, since `writeReplace` pruned it). The first five picks are one each of PD, kinetic, missile, non kinetic (HE, energy) and strike, never large. Beta core or a market the player does not own: +0.2 standing for the odds; a beta core also never rolls tier 0. Alpha core: larger stacks (`addWeaponStack`), weapons with 10 or more across all storages weigh x0.01. Tariff 40% player owned, 60% otherwise. `writeReplace` prunes weapons before saving.
 
 ### Whitelist checks (Decon, RE)
 

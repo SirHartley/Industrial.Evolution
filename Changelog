@@ -56,6 +56,7 @@ Adjusted - Corporate Governance: shows how many industry slots it unlocks on thi
 Requisitions Centre
 Adjusted - Weapon tiers now roll by chance, better standing makes rare weapons more likely
 Adjusted - Restocks now carry more different weapons
+Adjusted - Weapons from the last restock are less likely to show up again
 Fixed - No longer sells weapons that other markets never sell (modded factions)
 
 5.0.c

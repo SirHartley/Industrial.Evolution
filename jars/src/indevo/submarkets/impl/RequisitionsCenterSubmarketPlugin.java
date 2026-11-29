@@ -35,6 +35,7 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
     private static final float RARE_STANDING_BONUS = 0.2f;
     private static final float ALPHA_STORED_LIMIT = 10f;
     private static final float ALPHA_STORED_WEIGHT = 0.01f;
+    private static final float LAST_STOCK_WEIGHT = 0.25f;
     private static final int MAX_TIER = 3;
     private static final float[] ODDS_STANDING = {0.35f, 0.5f, 0.7f, 0.9f};
     // percent for tier 0 to 3 at each ODDS_STANDING, linear between rows
@@ -62,6 +63,8 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
         if (okToUpdateShipsAndWeapons()) {
             sinceSWUpdate = 0f;
 
+            // read before the prune, writeReplace already emptied it if a save fell in between
+            Set<String> lastStock = getStockedWeaponIds();
             pruneWeapons(0f); //clears current weapons to make space for new ones
 
             //if gamma core or no local ambassador
@@ -79,7 +82,7 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
                         + Math.max(0, (market.getSize() - 1 + factAmt) / 2)
                         + (Misc.isMilitary(market) ? 2 : 0);
 
-                addWeapons(weapons, weapons + 5, factions);
+                addWeapons(weapons, weapons + 5, factions, lastStock);
                 //addFighters(fighters, fighters + 5);
 
             } else if (AmbassadorPersonManager.hasAmbassador(market)) {
@@ -95,7 +98,7 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
                         + Math.max(0, (market.getSize() - 1) / 2)
                         + (Misc.isMilitary(market) ? 2 : 0);
 
-                addWeapons(weapons, weapons + 2, Collections.singletonList(faction));
+                addWeapons(weapons, weapons + 2, Collections.singletonList(faction), lastStock);
                 //addFighters(fighters, fighters + 2, faction.getId());
             }
 
@@ -152,7 +155,14 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
         this.submarket.setFaction(Global.getSector().getFaction("reqSellStorageColour"));
     }
 
-    protected void addWeapons(int min, int max, List<FactionAPI> factions) {
+    private Set<String> getStockedWeaponIds() {
+        Set<String> ids = new HashSet<>();
+        for (CargoAPI.CargoItemQuantity<String> stack : getCargo().getWeapons()) ids.add(stack.getItem());
+
+        return ids;
+    }
+
+    protected void addWeapons(int min, int max, List<FactionAPI> factions, Set<String> lastStock) {
         String playerFactionId = Global.getSector().getPlayerFaction().getId();
         WeightedRandomPicker<FactionAPI> factionPicker = new WeightedRandomPicker<>(itemGenRandom);
         Map<FactionAPI, List<List<WeaponSpecAPI>>> pools = new HashMap<>();
@@ -173,11 +183,11 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
         int num = min + itemGenRandom.nextInt(max - min + 1);
 
         for (String category : CATEGORIES) {
-            if (num > 0 && addWeapon(factionPicker, pools, category, picked, stored, rareBonus, betaCore)) num--;
+            if (num > 0 && addWeapon(factionPicker, pools, category, picked, lastStock, stored, rareBonus, betaCore)) num--;
         }
 
         for (int i = 0; i < num; i++) {
-            addWeapon(factionPicker, pools, null, picked, stored, rareBonus, betaCore);
+            addWeapon(factionPicker, pools, null, picked, lastStock, stored, rareBonus, betaCore);
         }
     }
 
@@ -196,7 +206,7 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
     }
 
     private boolean addWeapon(WeightedRandomPicker<FactionAPI> factionPicker, Map<FactionAPI, List<List<WeaponSpecAPI>>> pools, String category,
-                              Set<String> picked, Map<String, Float> stored, boolean rareBonus, boolean noTierZero) {
+                              Set<String> picked, Set<String> lastStock, Map<String, Float> stored, boolean rareBonus, boolean noTierZero) {
 
         FactionAPI faction = pickFaction(factionPicker, pools, category, noTierZero);
         if (faction == null) return false;
@@ -214,7 +224,7 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
                     if (!allowRepeat && picked.contains(spec.getWeaponId())) continue;
                     if (category != null && !category.equals(getCategory(spec))) continue;
 
-                    picker.add(spec, getWeaponWeight(faction, spec, stored));
+                    picker.add(spec, getWeaponWeight(faction, spec, lastStock, stored));
                 }
 
                 WeaponSpecAPI spec = picker.pick();
@@ -296,11 +306,12 @@ public class RequisitionsCenterSubmarketPlugin extends BaseSubmarketPlugin {
         return order;
     }
 
-    private static float getWeaponWeight(FactionAPI faction, WeaponSpecAPI spec, Map<String, Float> stored) {
+    private static float getWeaponWeight(FactionAPI faction, WeaponSpecAPI spec, Set<String> lastStock, Map<String, Float> stored) {
         String id = spec.getWeaponId();
         float weight = 1f;
 
         if (faction.getWeaponSellFrequency().containsKey(id)) weight *= faction.getWeaponSellFrequency().get(id);
+        if (lastStock.contains(id)) weight *= LAST_STOCK_WEIGHT;
         if (stored != null && stored.containsKey(id) && stored.get(id) >= ALPHA_STORED_LIMIT) weight *= ALPHA_STORED_WEIGHT;
 
         return weight;
