@@ -239,6 +239,7 @@ IE is released and players keep saves across patch versions. 5.0.a does not load
 - `IndustrySpec` objects are shared by every instance of an industry. Never write per market values onto one. `Ruins` (per market upgrade), forge template users and the rift generator (no downgrade) return an `IndustrySpecView` (`indevo/industries/derelicts/utils`) from `getSpec()` ([DERELICTS](industries/DERELICTS.md)).
 - IE costs and income go through `BillingHelper` ([UTILS](core/UTILS.md#billinghelper)): own monthly report lines, and `canAfford` then `chargeNow` for dialog purchases. Never write vanilla report nodes or subtract credits directly. Loot and refunds add credits directly.
 - `BaseIndustry.buildTime` (protected) is read by reflection from `RelicBuildTimeReductionButtonAdder` and read and written from `Edict_FastBuild`.
+- `ChangelingIndustryDialogueDelegate` finds the host custom dialog's Confirm button by reflection on its `CustomDialogCallback` (a `ButtonAPI` field with the confirm text) and disables it while the picked tile can not be confirmed ([CHANGELING](industries/CHANGELING.md#picker)).
 - `ModPlugin.addTypePrefaceToIndustrySpecs()` prefixes every industry description (vanilla and other mods) with `Type: ...` based on tags.
 - `createAcademyMarket()` adds a hidden independent market `Ids.ACADEMY_MARKET_ID` on `station_galatia_academy` on new game and on load if missing.
 
