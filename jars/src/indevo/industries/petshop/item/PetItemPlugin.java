@@ -192,7 +192,7 @@ public class PetItemPlugin extends BaseSpecialItemPlugin {
         if (this.pet != null && Global.getCurrentState() == GameState.CAMPAIGN) PetStatusManager.getInstance().seeSpecies(this.pet.id);
 
         tooltip.addPara("Contains a %s", opad, h, pet.species);
-        addSpeciesInfo(tooltip, pet, pad);
+        addSpeciesInfo(tooltip, pet, pet.foodPerMonth, pad);
 
         addCostLabel(tooltip, opad, transferHandler, stackSource);
 
@@ -201,9 +201,10 @@ public class PetItemPlugin extends BaseSpecialItemPlugin {
     }
 
     // also the species hover of the Pets panel
-    public static void addSpeciesInfo(TooltipMakerAPI tooltip, PetData pet, float pad) {
+    public static void addSpeciesInfo(TooltipMakerAPI tooltip, PetData pet, float foodPerMonth, float pad) {
         Pair<String, Color> rpair = pet.getRarityDesc();
         tooltip.addPara("Rarity: %s", pad, rpair.two, rpair.one);
+        tooltip.addCustom(PetCard.eatsLine(tooltip.getWidthSoFar(), pet, foodPerMonth), 10f);
         tooltip.addPara(pet.desc, 10f);
         tooltip.addPara(pet.species + "s tend to live for about " + getYearDescription(Math.round(pet.maxLife / 31f)), 10f);
     }

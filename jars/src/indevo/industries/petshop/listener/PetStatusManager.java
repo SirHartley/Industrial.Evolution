@@ -654,12 +654,11 @@ public class PetStatusManager extends BaseCampaignEventListener implements Econo
     private static String getFood(PetData data, float amount, CargoAPI cargo) {
         if (cargo == null) return null;
 
-        for (String food : data.foodCommodities) {
-            if (!Commodities.SUPPLIES.equals(food) && cargo.getCommodityQuantity(food) >= amount) return food;
+        for (String food : data.getMealOrder()) {
+            if (cargo.getCommodityQuantity(food) >= amount) return food;
         }
 
-        boolean supplies = data.foodCommodities.contains(Commodities.SUPPLIES) && cargo.getCommodityQuantity(Commodities.SUPPLIES) >= amount;
-        return supplies ? Commodities.SUPPLIES : null;
+        return null;
     }
 
     public boolean hasFood(Pet pet) {
