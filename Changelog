@@ -69,6 +69,7 @@ Note - Built in the facility slots of Random Assortment of Things settlements
 Research Projects
 Added - Stock toggle: repeatable projects carry extra progress over (PR'd by razenpok, thank you!)
 Added - Project Reforge: turn a Corrupted Nanoforge into a Pristine one for 500 Relic Components
+Added - Project Prospector accepts Catch.Release fish, rarer fish give more progress
 Adjusted - Projects now show as cards, Info opens in the card with a table of the accepted items
 Adjusted - Accepted items show their icon and how many you have
 Fixed - Survival mode no longer thins the rewards of Project Spyglass, Mjölnir and Transistor

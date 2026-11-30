@@ -146,7 +146,10 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
     }
 
     public static float getQuantity(CargoAPI cargo, RequiredItem item) {
-        return getQuantity(cargo, item.type, item.id);
+        float total = 0f;
+        for (CargoStackAPI stack : cargo.getStacksCopy()) total += item.getQuantity(stack);
+
+        return total;
     }
 
     public static float getQuantity(CargoAPI cargo, CargoAPI.CargoItemType type, String itemId) {

@@ -2,6 +2,7 @@ package indevo.dialogue.research.dialogue;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CargoAPI;
+import com.fs.starfarer.api.campaign.CargoStackAPI;
 
 public class RequiredItem {
     public String id;
@@ -12,6 +13,18 @@ public class RequiredItem {
         this.id = id;
         this.type = type;
         this.points = pointsPerItem;
+    }
+
+    public boolean matches(CargoStackAPI stack) {
+        return stack.getType() == type && id.equals(ResearchProjectDialoguePlugin.getStackItemId(stack));
+    }
+
+    public float getQuantity(CargoStackAPI stack) {
+        return matches(stack) ? stack.getSize() : 0f;
+    }
+
+    public float getPoints(CargoStackAPI stack) {
+        return matches(stack) ? points : 0f;
     }
 
     public String getName() {
