@@ -31,6 +31,7 @@ Reset the lower parts when a higher one changes. After a release, ask the user w
 | IDE jar | `jars/IndEvo.jar` | IntelliJ artifact `IndEvo:jar` for local testing, gitignored, never packaged |
 | Compile jars | `lib/` | Game and library jars the build compiles against ([CLAUDE.md](../CLAUDE.md#compile-dependencies)); never shipped |
 | Module | `IndEvo.iml` | Its `excludeFolder` entries decide which sources the builder compiles |
+| Forum images | `forum/` | Screenshots linked from the forum thread as raw `master` links; never packaged |
 | Release workflow | `.github/workflows/release.yml` | Manual only: preview without a version, publish with one |
 
 The package `indevo.tools` is never shipped: the builder drops it from the release jar.
