@@ -1,5 +1,7 @@
 --------------------------- Changelog -----------------------------
-5.1.a - UNRELEASED
+5.1.a - CURRENT PUBLIC VERSION
+NOT SAVE COMPATIBLE WITH 4.1
+
 General
 Adjusted - Updated for Starsector 0.98.5a
 Adjusted - Now requires PatchLib
@@ -997,7 +999,7 @@ Fixed - SpawnRuins now properly sets the forge type on surveyed planets
 Fixed - SpawnStation no longer errors in hyperspace
 Fixed - SpawnStation help now lists all station types
 
-4.1.b - CURRENT PUBLIC VERSION
+4.1.b
 SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0
 
 General
