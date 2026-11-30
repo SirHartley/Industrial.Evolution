@@ -233,7 +233,7 @@ public class PetShop extends BaseIndustry implements EconomyTickListener {
         Set<String> taken = livingNames();
         for (PetBrood other : getBroods()) if (other.young != null) for (Pet pet : other.young) taken.add(pet.name);
         for (int i = 0; i < n; i++) {
-            PetSheet sheet = PetGenetics.rollYoung(data, a.sheet, b.sheet, getCare(), hearts, mutationRate, inbreeding, traits, random);
+            PetSheet sheet = PetGenetics.rollYoung(data, a.sheet, b.sheet, getCare(), hearts, mutationRate, PetConstants.NEW_TALENT_CHANCE, inbreeding, traits, random);
             for (String id : sheet.traits.keySet()) {
                 PetDataRepo.Trait trait = traits.get(id);
                 if (trait != null && (trait.isMutation() || read && trait.isTalent())) sheet.known.add(id);

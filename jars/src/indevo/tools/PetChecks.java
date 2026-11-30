@@ -439,11 +439,11 @@ public final class PetChecks {
         PetSheet a = sheet(talent, 3, flaw, 2);
         PetSheet b = sheet(talent, 2, flaw, 1);
         for (int i = 0; i < YOUNG; i++) {
-            one.merge(PetGenetics.rollYoung(medium, a, plain, care, 0, 0f, 0f, traits, random).getGrade(talent), 1, Integer::sum);
-            PetSheet young = PetGenetics.rollYoung(medium, a, b, care, 0, 0f, 0f, traits, random);
+            one.merge(PetGenetics.rollYoung(medium, a, plain, care, 0, 0f, 0f, 0f, traits, random).getGrade(talent), 1, Integer::sum);
+            PetSheet young = PetGenetics.rollYoung(medium, a, b, care, 0, 0f, 0f, 0f, traits, random);
             both.merge(young.getGrade(talent), 1, Integer::sum);
             flawBoth.merge(young.getGrade(flaw), 1, Integer::sum);
-            flawOne.merge(PetGenetics.rollYoung(medium, a, plain, care, 0, 0f, 0f, traits, random).getGrade(flaw), 1, Integer::sum);
+            flawOne.merge(PetGenetics.rollYoung(medium, a, plain, care, 0, 0f, 0f, 0f, traits, random).getGrade(flaw), 1, Integer::sum);
         }
         float sum = PetGenetics.sumChance(medium, 0);
         share("talent of one parent kept", one, 3, better);
@@ -460,7 +460,7 @@ public final class PetChecks {
         Map<Integer, Integer> epicBoth = new LinkedHashMap<>();
         Map<Integer, Integer> epicFlaw = new LinkedHashMap<>();
         for (int i = 0; i < YOUNG; i++) {
-            PetSheet young = PetGenetics.rollYoung(epic, a, b, care, 0, 0f, 0f, traits, random);
+            PetSheet young = PetGenetics.rollYoung(epic, a, b, care, 0, 0f, 0f, 0f, traits, random);
             epicBoth.merge(young.getGrade(talent), 1, Integer::sum);
             epicFlaw.merge(young.getGrade(flaw), 1, Integer::sum);
         }
@@ -471,40 +471,45 @@ public final class PetChecks {
         share("epic flaw of both summed without the step", epicFlaw, 3, epicSum);
 
         float rate = PetGenetics.mutationRate(medium, plain, plain, false, false, traits);
-        check(near(rate, 0.32f) && near(PetGenetics.mutationRate(fast, plain, plain, true, true, traits), 0.48f)
-                && near(PetGenetics.mutationRate(slow, sheet(TRAIT_PREFIX + "unstable", 1), sheet(TRAIT_PREFIX + "unstable", 1), false, false, traits), 0.54f),
-                "mutation rate 16, 32, 48% by pace, x2 irradiated, x1.5 Alpha, +3 points an Unstable level");
-        check(near(PetGenetics.mutationRate(slow, plain, plain, true, true, traits), 1f), "the mutation rate stops at 100%");
+        PetSheet unstable = sheet(TRAIT_PREFIX + "unstable", 1);
+        PetSheet veryUnstable = sheet(TRAIT_PREFIX + "unstable", 10);
+        check(near(rate, 0.16f) && near(PetGenetics.mutationRate(fast, plain, plain, true, true, traits), 0.24f)
+                && near(PetGenetics.mutationRate(slow, unstable, unstable, false, false, traits), 0.30f),
+                "mutation rate 8, 16, 24% by pace, x2 irradiated, x1.5 Alpha, +3 points an Unstable level");
+        check(near(PetGenetics.mutationRate(slow, veryUnstable, veryUnstable, true, true, traits), 1f), "the mutation rate stops at 100%");
         int fresh = 0;
         int looks = 0;
-        int mutations = 0;
+        int talents = 0;
         int signatures = 0;
+        boolean lookAlone = true;
         boolean withFlaws = true;
         for (int i = 0; i < YOUNG; i++) {
-            PetSheet young = PetGenetics.rollYoung(medium, plain, plain, care, 0, rate, 0f, traits, random);
-            if (young.look != null) {
-                fresh++;
-                looks++;
-                check(young.traits.isEmpty() && PetSheet.FROM_MUTATION.equals(young.getFrom(PetSheet.LOOK)) && medium.getLook(young.look) != null, "a new look comes alone");
-                continue;
-            }
-            if (young.traits.isEmpty()) continue;
-            fresh++;
+            PetSheet young = PetGenetics.rollYoung(medium, plain, plain, care, 0, rate, PetConstants.NEW_TALENT_CHANCE, 0f, traits, random);
+            boolean look = young.look != null;
+            boolean mutation = false;
             for (String id : young.traits.keySet()) {
                 Trait trait = traits.get(id);
                 if (trait.isMutation()) {
-                    mutations++;
+                    mutation = true;
                     for (String with : trait.with()) withFlaws &= young.getGrade(with) == 1;
                 }
-                if (trait.isSignature()) signatures++;
+                if (trait.isTalent()) {
+                    talents++;
+                    if (trait.isSignature()) signatures++;
+                }
             }
+            if (look) {
+                looks++;
+                lookAlone &= !mutation && PetSheet.FROM_MUTATION.equals(young.getFrom(PetSheet.LOOK)) && medium.getLook(young.look) != null;
+            }
+            if (look || mutation) fresh++;
         }
-        share("young with a new trait", fresh, rate);
+        share("young with a new look or mutation", fresh, rate);
         float lookShare = medium.looks.isEmpty() ? 0f : PetConstants.NEW_LOOK_CHANCE;
-        check(Math.abs(looks / (float) fresh - lookShare) < 0.02f, "new traits are looks " + looks / (float) fresh + " of the time, expected " + lookShare);
-        int newTraits = fresh - looks;
-        check(Math.abs(mutations / (float) newTraits - PetConstants.NEW_MUTATION_CHANCE) < 0.02f, "new traits are mutations " + mutations / (float) newTraits + " of the time");
-        check(Math.abs(signatures / (float) (newTraits - mutations) - PetConstants.NEW_SIGNATURE_CHANCE) < 0.02f, "new talents are signatures " + signatures / (float) (newTraits - mutations) + " of the time");
+        check(Math.abs(looks / (float) fresh - lookShare) < 0.02f, "new looks or mutations are looks " + looks / (float) fresh + " of the time, expected " + lookShare);
+        check(lookAlone, "a new look comes without a new mutation");
+        share("young with a new talent", talents, PetConstants.NEW_TALENT_CHANCE);
+        check(Math.abs(signatures / (float) talents - PetConstants.NEW_SIGNATURE_CHANCE) < 0.02f, "new talents are signatures " + signatures / (float) talents + " of the time");
         checkLookInheritance(pets, traits, care, random);
         checkSaleValue(pets.get("lizzer"), traits, talent, flaw);
         check(withFlaws, "a new mutation arrives with its flaws at level 1");
@@ -513,9 +518,9 @@ public final class PetChecks {
         int faint = 0;
         int runts = 0;
         for (int i = 0; i < YOUNG; i++) {
-            if (!PetGenetics.rollYoung(medium, plain, plain, care, 0, 0f, 0.5f, traits, random).traits.isEmpty()) sibling++;
-            if (!PetGenetics.rollYoung(medium, plain, plain, care, 0, 0f, 0.02f, traits, random).traits.isEmpty()) faint++;
-            if (!PetGenetics.rollYoung(hamster, plain, plain, care, 0, 0f, 0f, traits, random).traits.isEmpty()) runts++;
+            if (!PetGenetics.rollYoung(medium, plain, plain, care, 0, 0f, 0f, 0.5f, traits, random).traits.isEmpty()) sibling++;
+            if (!PetGenetics.rollYoung(medium, plain, plain, care, 0, 0f, 0f, 0.02f, traits, random).traits.isEmpty()) faint++;
+            if (!PetGenetics.rollYoung(hamster, plain, plain, care, 0, 0f, 0f, 0f, traits, random).traits.isEmpty()) runts++;
         }
         share("siblings' young malformed", sibling, 0.75f);
         check(faint == 0, "no young malformed below 5%");
@@ -545,7 +550,7 @@ public final class PetChecks {
         int[] rareRange = PetGenetics.broodRange(rare, plain, plain, traits);
         check(rareRange[0] == 1 && rareRange[1] == PetConstants.RARE_MAX_BROOD, "a rare pair shows 1 to " + PetConstants.RARE_MAX_BROOD + " young");
 
-        check(!PetGenetics.rollYoung(medium, sheet(giant, 1), plain, 0f, 0, 0f, 0f, traits, new Random(5)).traits.containsKey(TRAIT_PREFIX + "sterile"), "Sterile comes only from inbreeding");
+        check(!PetGenetics.rollYoung(medium, sheet(giant, 1), plain, 0f, 0, 0f, 0f, 0f, traits, new Random(5)).traits.containsKey(TRAIT_PREFIX + "sterile"), "Sterile comes only from inbreeding");
 
         checkBody(medium, hamster, plain, traits);
         checkBroods(fast, medium, slow, hamster, plain, traits);
@@ -583,7 +588,7 @@ public final class PetChecks {
         int fromA = 0;
         int wild = 0;
         for (int i = 0; i < YOUNG; i++) {
-            PetSheet young = PetGenetics.rollYoung(data, a, b, care, 0, 0f, 0f, traits, random);
+            PetSheet young = PetGenetics.rollYoung(data, a, b, care, 0, 0f, 0f, 0f, traits, random);
             if (a.look.equals(young.look) && PetSheet.FROM_A.equals(young.getFrom(PetSheet.LOOK))) fromA++;
             else if (young.look == null && young.getFrom(PetSheet.LOOK) == null) wild++;
         }
@@ -644,7 +649,7 @@ public final class PetChecks {
         PetSheet b = sheet(TRAIT_PREFIX + "plating", 2, TRAIT_PREFIX + "nimble", 1);
         boolean origins = true;
         for (int i = 0; i < 2000; i++) {
-            PetSheet young = PetGenetics.rollYoung(medium, a, b, 40f, 10, 0.5f, 0.5f, traits, random);
+            PetSheet young = PetGenetics.rollYoung(medium, a, b, 40f, 10, 0.5f, 0.5f, 0.5f, traits, random);
             for (Map.Entry<String, Integer> e : young.traits.entrySet()) {
                 String from = young.getFrom(e.getKey());
                 int la = a.getGrade(e.getKey());
