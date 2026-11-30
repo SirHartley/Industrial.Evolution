@@ -71,7 +71,7 @@ public class FishRequiredItem extends RequiredItem {
     }
 
     @Override
-    public String getIconName() {
+    public String getSprite() {
         return Global.getSettings().getSpecialItemSpec(PILE).getIconName();
     }
 

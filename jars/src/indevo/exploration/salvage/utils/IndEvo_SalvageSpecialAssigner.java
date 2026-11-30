@@ -22,11 +22,11 @@ import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.special.SleeperPodsSpe
 import com.fs.starfarer.api.impl.campaign.terrain.DebrisFieldTerrainPlugin;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
 import indevo.exploration.salvage.specials.*;
 import indevo.ids.Ids;
 import indevo.industries.embassy.listeners.AmbassadorPersonManager;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import org.apache.log4j.Logger;
 
 import java.util.*;
@@ -48,7 +48,7 @@ public class IndEvo_SalvageSpecialAssigner {
     public void init() {
         Random random = StarSystemGenerator.random;
         log.info("IndEvo Starting salvage special seeding");
-        specialApplicationChance = Settings.getFloat(Settings.SPECIAL_APPLICATION_CHANCE);
+        specialApplicationChance = Setting.SPECIAL_APPLICATION_CHANCE.value();
 
         for (SectorEntityToken entity : Global.getSector().getEntitiesWithTag(Tags.SALVAGEABLE)) {
             if (entity.getContainingLocation().hasTag(Tags.THEME_HIDDEN) || entity.getContainingLocation().hasTag(Tags.THEME_SPECIAL) || entity.getContainingLocation().hasTag(Tags.SYSTEM_ABYSSAL)) continue;
@@ -229,8 +229,8 @@ public class IndEvo_SalvageSpecialAssigner {
             picker.add(new SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ORGANS, 50, 250, null), 4f);
             picker.add(new SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, STANDARD_PODS_OFFICER_LEVEL, Global.getSettings().getInt("exceptionalSleeperPodsOfficerLevel"), officerFactions), 1f);
             picker.add(new ShipRouletteSpecialCreator(random, 2, 5), 15f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.LARGE, recoverableShipFactions), 2f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.MEDIUM, recoverableShipFactions), 2f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.LARGE, recoverableShipFactions), 2f * Misc.getDerelictRecoverableFraction());
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.MEDIUM, recoverableShipFactions), 2f * Misc.getDerelictRecoverableFraction());
         }
 
         if (Ids.ABANDONED_PETSHOP_ENTITY.equals(type)){
@@ -238,7 +238,7 @@ public class IndEvo_SalvageSpecialAssigner {
             picker.add(new ItemChoiceSpecialCreator(random, 0.2f, 1f), 2f);
             picker.add(new CreditStashSpecialCreator(random, 15000f, 70000f, PATROL_MEDIUM, 10, 16), 2f);
             picker.add(new JuicyRumorsSpecialCreator(random, 5, 10), 10f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.CIVILIAN, recoverableShipFactions), 8f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.CIVILIAN, recoverableShipFactions), 8f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.TransmitterTrapSpecialCreator(random, 0.5f, FleetTypes.PATROL_SMALL, trapFactions, 4, 8), 5f);
         }
 
@@ -249,7 +249,7 @@ public class IndEvo_SalvageSpecialAssigner {
             picker.add(new SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ORGANS, 5, 50, null), 4f);
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 1f);
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ADMIN, 1, 5, officerFactions), 0.2f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 2f);
             picker.add(new SalvageSpecialAssigner.CargoManifestSpecialCreator(random, valuableCargo, 10, 30), 10f);
             picker.add(new SalvageSpecialAssigner.TransmitterTrapSpecialCreator(random, 0.5f, FleetTypes.PATROL_SMALL, trapFactions, 4, 8), 10f);
@@ -261,7 +261,7 @@ public class IndEvo_SalvageSpecialAssigner {
             picker.add(new SalvageSpecialAssigner.NothingSpecialCreator(), 30f);
             picker.add(new SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.MARINES, 5, 60, null), 6f);
             picker.add(new SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ORGANS, 5, 25, null), 4f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 1f);
             picker.add(new SalvageSpecialAssigner.CargoManifestSpecialCreator(random, valuableCargo, 10, 30), 10f);
             picker.add(new SalvageSpecialAssigner.TransmitterTrapSpecialCreator(random, 0.5f, FleetTypes.PATROL_SMALL, trapFactions, 4, 8), 10f);
@@ -271,7 +271,7 @@ public class IndEvo_SalvageSpecialAssigner {
         if (supplies.contains(type)) {
             picker.add(new SalvageSpecialAssigner.NothingSpecialCreator(), 30f);
             picker.add(new ExtraFuelSpecialCreator(random, 100, 300), 20f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 1f);
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ADMIN, 1, 5, officerFactions), 0.2f);
             picker.add(new SalvageSpecialAssigner.CargoManifestSpecialCreator(random, valuableCargo, 10, 30), 10f);
@@ -281,7 +281,7 @@ public class IndEvo_SalvageSpecialAssigner {
         List<String> suppliesSmall = Collections.singletonList(Entities.SUPPLY_CACHE_SMALL);
         if (suppliesSmall.contains(type)) {
             picker.add(new SalvageSpecialAssigner.NothingSpecialCreator(), 30f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 1f);
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ADMIN, 1, 5, officerFactions), 0.2f);
             picker.add(new SalvageSpecialAssigner.CargoManifestSpecialCreator(random, valuableCargo, 10, 30), 10f);
@@ -293,7 +293,7 @@ public class IndEvo_SalvageSpecialAssigner {
             picker.add(new SalvageSpecialAssigner.NothingSpecialCreator(), 30f);
             picker.add(new CreditStashSpecialCreator(random, 5000f, 20000f, PATROL_SMALL, 4, 25), 2f);
             picker.add(new JuicyRumorsSpecialCreator(random, 3, 8), 10f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 1f);
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ADMIN, 1, 5, officerFactions), 0.2f);
             picker.add(new SalvageSpecialAssigner.CargoManifestSpecialCreator(random, industryCargo, 10, 30), 10f);
@@ -305,7 +305,7 @@ public class IndEvo_SalvageSpecialAssigner {
             picker.add(new SalvageSpecialAssigner.NothingSpecialCreator(), 30f);
             picker.add(new CreditStashSpecialCreator(random, 5000f, 15000f, PATROL_SMALL, 4, 25), 2f);
             picker.add(new JuicyRumorsSpecialCreator(random, 3, 8), 10f);
-            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f);
+            picker.add(new SalvageSpecialAssigner.ShipRecoverySpecialCreator(random, 1, 1, false, DerelictShipEntityPlugin.DerelictType.SMALL, recoverableShipFactions), 10f * Misc.getDerelictRecoverableFraction());
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.OFFICER, 1, 15, officerFactions), 1f);
             picker.add(new SalvageSpecialAssigner.SleeperPodsSpecialCreator(random, SleeperPodsSpecial.SleeperSpecialType.ADMIN, 1, 5, officerFactions), 0.2f);
             picker.add(new SalvageSpecialAssigner.CargoManifestSpecialCreator(random, industryCargo, 10, 30), 10f);
@@ -328,32 +328,11 @@ public class IndEvo_SalvageSpecialAssigner {
 
         public Object createSpecial(SectorEntityToken entity, SalvageSpecialAssigner.SpecialCreationContext context) {
             float explosionChance = minEfficiency + random.nextFloat() * (maxEfficiency - minEfficiency);
+            DropGroupRow row = ItemChoiceSpecial.pickItemRow(random);
 
-            WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(random);
-
-            for (DropGroupRow r : DropGroupRow.getPicker("rare_tech").getItems()) {
-                if (r.isNothing()) continue;
-                if (r.isSpecialItem() && r.getSpecialItemId() != null && !r.getSpecialItemId().isEmpty())
-                    picker.add(r.getSpecialItemId());
-            }
-
-            for (DropGroupRow r : DropGroupRow.getPicker("indEvo_tech_event").getItems()) {
-                if (r.isNothing()) continue;
-                if (r.isSpecialItem() && r.getSpecialItemId() != null && !r.getSpecialItemId().isEmpty())
-                    picker.add(r.getSpecialItemId());
-            }
-
-            //used to crash because the chosen item was "", no idea what happened, but we'll pick as long as we have to god damn it (or 10 times)
-            String item = picker.pick();
-            int safeguard = 0;
-
-            while (item == null || item.isEmpty() || safeguard > 10) {
-                item = picker.pick();
-                safeguard++;
-                log.info("Repicking for itemChoiceSpecial: " + safeguard);
-            }
-
-            return new ItemChoiceSpecial.ItemChoiceSpecialData(item, explosionChance);
+            return row != null
+                    ? new ItemChoiceSpecial.ItemChoiceSpecialData(row.getSpecialItemId(), row.getSpecialItemData(), explosionChance)
+                    : new ItemChoiceSpecial.ItemChoiceSpecialData(null, null, explosionChance);
         }
     }
 

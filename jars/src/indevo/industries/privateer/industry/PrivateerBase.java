@@ -18,15 +18,16 @@ import com.fs.starfarer.api.loading.WeaponSpecAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.achievements.Achievements;
+import indevo.config.Setting;
 import indevo.ids.Ids;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.engineeringhub.industry.EngineeringHub;
 import indevo.industries.changeling.industry.population.HelldiversSubIndustry;
-import indevo.industries.changeling.industry.population.SwitchablePopulation;
+import indevo.industries.changeling.conditions.GovernmentCondition;
 import indevo.industries.privateer.intel.PrivateerBaseRaidIntel;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
-import indevo.utils.scripts.IndustryAddOrRemovePlugin;
 import indevo.utils.timers.RaidTimeout;
 import org.apache.log4j.Logger;
 
@@ -41,6 +42,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
 
     public static final float SUCCESS_OUTPUT_FRACT = 0.9f;
     public static final float FAIL_OUTPUT_FRACT = 0.45f;
+    public static final float SURVIVAL_LOOT_FRACTION = 0.3f;
     public RaidIntel currentIntel = null;
     private int raidTimeoutMonths = 0;
     private final int supplyDiminishmentPerMonth = 1;
@@ -68,7 +70,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
         super.apply(true);
         debug = Global.getSettings().isDevMode();
 
-        isDemocratic = market.getIndustry(Industries.POPULATION) instanceof SwitchablePopulation && ((SwitchablePopulation) market.getIndustry(Industries.POPULATION)).getCurrent() instanceof HelldiversSubIndustry;
+        isDemocratic = GovernmentCondition.getGovernment(market) instanceof HelldiversSubIndustry;
 
         Global.getSector().getListenerManager().addListener(this, true);
 
@@ -79,9 +81,6 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
                 supply(e.getKey(), e.getValue());
             }
         }
-
-        Global.getSector().addTransientScript(new IndustryAddOrRemovePlugin(market, Ids.PIRATEHAVEN_SECONDARY, false));
-
     }
 
     @Override
@@ -93,29 +92,49 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
     public void unapply() {
         super.unapply();
         Global.getSector().getListenerManager().removeListener(this);
-        Global.getSector().addTransientScript(new IndustryAddOrRemovePlugin(market, Ids.PIRATEHAVEN_SECONDARY, true));
     }
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.PIRATEHAVEN)
-                && (Misc.getMaxIndustries(market) - Misc.getNumIndustries(market)) >= 2
+        return Setting.PIRATEHAVEN.enabled()
+                && getFreeIndustrySlots() >= 2
                 && super.isAvailableToBuild()
-                && MiscIE.getAmountOfIndustryInSystem(getId(), market.getStarSystem(), market.getFaction()) < 2;
+                && getAmountInSystem() < 2
+                && AotdManager.isResearched(this);
+    }
+
+    // BaseIndustry.createTooltip adds this instance to the shared industry list while it builds
+    private boolean isOnMarket() {
+        return market.getIndustries().contains(this);
+    }
+
+    private int getFreeIndustrySlots() {
+        int used = Misc.getNumIndustries(market);
+        if (isOnMarket()) used -= 2; // vanilla plus PrivateerIndustrySlotPatch
+        return Misc.getMaxIndustries(market) - used;
+    }
+
+    private int getAmountInSystem() {
+        int amount = MiscIE.getAmountOfIndustryInSystem(getId(), market.getStarSystem(), market.getFaction());
+        if (isOnMarket()) amount--;
+        return amount;
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.PIRATEHAVEN);
+        return super.showWhenUnavailable() && Setting.PIRATEHAVEN.enabled();
     }
 
     @Override
     public String getUnavailableReason() {
-        if ((Misc.getMaxIndustries(market) - Misc.getNumIndustries(market)) < 2) {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
+        if (getFreeIndustrySlots() < 2) {
             return "Requires two industry slots.";
         }
 
-        if (MiscIE.getAmountOfIndustryInSystem(getId(), market.getStarSystem(), market.getFaction()) > 1) {
+        if (getAmountInSystem() > 1) {
             return "Can only have two in a Star System.";
         }
 
@@ -149,6 +168,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
                 intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "notification"));
                 intel.setSound(BaseIntelPlugin.getSoundStandardPosting());
                 Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, this.market);
+                Achievements.complete(Achievements.WORLD_PEACE);
             }
         }
     }
@@ -193,7 +213,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
             RaidTimeout.addRaidedSystem(system, timeout, !market.isPlayerOwned());
             if (market.isPlayerOwned()) spoilsOfWar(system);
             if (isDemocratic) {
-                HelldiversSubIndustry subIndustry = (HelldiversSubIndustry) ((SwitchablePopulation) market.getIndustry(Industries.POPULATION)).getCurrent();
+                HelldiversSubIndustry subIndustry = (HelldiversSubIndustry) GovernmentCondition.getGovernment(market);
                 subIndustry.reportPrivateerBaseRaidFinished(system, true);
             }
 
@@ -202,7 +222,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
             RaidTimeout.addRaidedSystem(raid.getSystem(), 1f, !market.isPlayerOwned());
 
             if (isDemocratic) {
-                HelldiversSubIndustry subIndustry = (HelldiversSubIndustry) ((SwitchablePopulation) market.getIndustry(Industries.POPULATION)).getCurrent();
+                HelldiversSubIndustry subIndustry = (HelldiversSubIndustry) GovernmentCondition.getGovernment(market);
                 subIndustry.reportPrivateerBaseRaidFinished(system, false);
             }
 
@@ -285,7 +305,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
         float chanceOfExtraDrop = 0.3f + (aiCoreId != null && aiCoreId.equals(Commodities.ALPHA_CORE) ? 0.1f : 0f);
 
         CargoAPI cargo = MiscIE.getStorageCargo(market);
-        if (cargo == null || Settings.getBoolean(Settings.PRIVATEER_DELIVER_TO_GATHERING_POINT))
+        if (cargo == null || Setting.PRIVATEER_DELIVER_TO_GATHERING_POINT.enabled())
             cargo = Global.getSector().getPlayerFaction().getProduction().getGatheringPoint().getSubmarket("storage").getCargo();
 
         Random random = new Random();
@@ -297,7 +317,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
         // blueprints
         if (withBP) {
             WeightedRandomPicker<String> picker = new WeightedRandomPicker<>();
-            boolean raidUnknownOnly = Settings.getBoolean(Settings.RAID_FOR_UNKNOWN_ONLY);
+            boolean raidUnknownOnly = Setting.RAID_FOR_UNKNOWN_ONLY.enabled();
             for (String id : target.getFaction().getKnownShips()) {
                 if (raidUnknownOnly && playerFaction.knowsShip(id)) continue;
                 picker.add(ship + id, 1f);
@@ -371,6 +391,7 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
         for (int i = 0; i < num && !picker.isEmpty(); i++) {
             String id = picker.pickAndRemove();
             if (id == null) continue;
+            if (Misc.isExtended() && random.nextFloat() >= SURVIVAL_LOOT_FRACTION) continue;
 
             if (id.startsWith(weapon)) {
                 cargo.addWeapons(id.substring(weapon.length()), 1);
@@ -453,22 +474,14 @@ public class PrivateerBase extends BaseIndustry implements EconomyTickListener, 
         StarSystemAPI bestSystem = null;
 
         //The entire following block is a good example of why returning null on anything is a shit idea
-        if (!factionList.isEmpty()) {
-            for (int j = 0; j <= factionList.size(); j++) {
-                int rnd = new Random().nextInt(factionList.size());
-                FactionAPI targetFaction = factionList.get(rnd);
+        while (!factionList.isEmpty()) {
+            FactionAPI targetFaction = factionList.remove(new Random().nextInt(factionList.size()));
+            if (targetFaction == null) continue;
 
-                if (targetFaction == null) {
-                    continue;
-                }
-
-                StarSystemAPI target = getBestTargetSystem(targetFaction);
-                if (target != null) {
-                    bestSystem = target;
-                    break;
-                }
-
-                factionList.remove(targetFaction);
+            StarSystemAPI target = getBestTargetSystem(targetFaction);
+            if (target != null) {
+                bestSystem = target;
+                break;
             }
         }
 

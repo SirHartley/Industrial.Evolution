@@ -9,6 +9,8 @@ import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.terrain.HyperspaceTerrainPlugin;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.achievements.Achievements;
+import indevo.utils.helper.ExtModeHelper;
 import indevo.utils.helper.TrigHelper;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -30,7 +32,9 @@ public class MeteorImpact implements EveryFrameScript {
 
     public MeteorImpact(SectorEntityToken target, SectorEntityToken meteor, boolean dealDamage) {
         this.fleet = target;
+        if (target.isPlayerFleet()) Achievements.complete(Achievements.DINOSAUR);
         boolean isFleet = target instanceof CampaignFleetAPI;
+        boolean isStation = isFleet && ((CampaignFleetAPI) target).isStationMode();
 
         Vector2f velocity = target.getVelocity();
         Vector2f meteorVel = meteor.getVelocity();
@@ -62,7 +66,7 @@ public class MeteorImpact implements EveryFrameScript {
         }
 
         if (target.isInCurrentLocation()) {
-            if (isFleet && dealDamage) applyDamage();
+            if (isFleet && dealDamage && !isStation) applyDamage();
             if (!dealDamage && target.isPlayerFleet()) notifyPlayer();
 
             playImpactSound(mult, dealDamage);
@@ -115,7 +119,7 @@ public class MeteorImpact implements EveryFrameScript {
 
         FleetMemberAPI target = picker.pick();
         if (target != null) {
-            float damageMult = Math.max(1f, fleet.getCurrBurnLevel() - Misc.getGoSlowBurnLevel(fleet));
+            float damageMult = Math.max(1f, fleet.getCurrBurnLevel() - Misc.getGoSlowBurnLevel(fleet)) * ExtModeHelper.mult("ext_environmentalDamageMult");
             Misc.applyDamage(target, null, damageMult, true, "asteroid_impact", "Asteroid impact",
                     true, null, target.getShipName() + " suffers damage from an asteroid impact");
         }
@@ -187,9 +191,7 @@ public class MeteorImpact implements EveryFrameScript {
 
     @Override
     public void advance(float amount) {
-        if (fleet instanceof CampaignFleetAPI){
-            CampaignFleetAPI fleet = (CampaignFleetAPI) this.fleet;
-
+        if (fleet instanceof CampaignFleetAPI fleet && !fleet.isStationMode()){
             fleet.setOrbit(null);
             Vector2f velocity = fleet.getVelocity();
             fleet.setVelocity(velocity.x + dV.x * amount, velocity.y + dV.y * amount);

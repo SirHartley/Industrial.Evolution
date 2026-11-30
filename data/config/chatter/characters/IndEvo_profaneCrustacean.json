@@ -1,0 +1,238 @@
+{
+	"name": "Profane Crustacean",
+	"personalities": [
+		"timid",
+		"cautious",
+		"steady",
+		"aggressive",
+		"reckless"
+	],
+	"gender": [
+		"n"
+	],
+	"chance": 0,
+	"talkativeness": 1.5,
+	"categoryTags": [
+		"original",
+		"profanity"
+	],
+	"lines": {
+		"start": [
+			{
+				"text": "ALRIGHT YOU SODDING BASTARDS, LET'S HAVE IT"
+			},
+			{
+				"text": "SHOWTIME, ARSEHOLES"
+			},
+			{
+				"text": "ZOUNDS. FUCKING ZOUNDS."
+			},
+			{
+				"text": "WEAPONS FREE, YOU SHITEHAWKS"
+			},
+			{
+				"text": "OI. OI! COME HERE AND GET PINCHED, YOU PILLOCKS"
+			}
+		],
+		"start_boss": [
+			{
+				"text": "BLOODY HELL, LOOK AT THE SIZE OF THAT BASTARD"
+			},
+			{
+				"text": "LUDD'S TEETH, WE'RE FUCKED"
+			},
+			{
+				"text": "THAT'S A BIG STEAMING LUMP OF SHITE"
+			},
+			{
+				"text": "THAT THING'S NEARLY AS BIG AS YOUR ASS"
+			},
+			{
+				"text": "SOMEBODY'S COMPENSATING FOR A SMALL BURN DRIVE"
+			}
+		],
+		"engaged": [
+			{
+				"text": "YOUR MOTHER IS A JUMP POINT, EVERYONE'S BEEN THROUGH HER"
+			},
+			{
+				"text": "EAT SHIT AND DIE"
+			},
+			{
+				"text": "HAVE SOME OF THAT, YOU DUNDERHEADS"
+			},
+			{
+				"text": "A POX ON YOUR HULL"
+			},
+			{
+				"text": "FUCK YOU, AND FUCK YOUR SHIELDS"
+			},
+			{
+				"text": "'SBLOOD, HIT THEM AGAIN"
+			},
+			{
+				"text": "YOUR MOTHER WAS A SALVAGE RIG"
+			}
+		],
+		"pursuing": [
+			{
+				"text": "GET BACK HERE, YOU SLIPPERY GIT"
+			},
+			{
+				"text": "RUN, YOU COWARDLY CUR"
+			},
+			{
+				"text": "COME BACK AND FIGHT, YOU KNOBHEAD"
+			},
+			{
+				"text": "OI! I'M NOT DONE PINCHING YOU"
+			},
+			{
+				"text": "RUN, YOU CRETIN"
+			},
+			{
+				"text": "HOLD STILL, YOU OVERPRICED SHUTTLE POD"
+			}
+		],
+		"running": [
+			{
+				"text": "SHIT SHIT SHIT SHIT"
+			},
+			{
+				"text": "ARSE! ARSE! ARSE!"
+			},
+			{
+				"text": "SIDEWAYS, YOU BASTARDS, SIDEWAYS!"
+			},
+			{
+				"text": "BURN, YOU BASTARDING ENGINES"
+			}
+		],
+		"need_help": [
+			{
+				"text": "OI, YOU USELESS SODS, HELP"
+			},
+			{
+				"text": "SOMEBODY GET OVER HERE, FOR FUCK'S SAKE"
+			},
+			{
+				"text": "MAYDAY, MAYDAY, BLOODY MAYDAY"
+			},
+			{
+				"text": "I'M IN THE SHITE HERE, YOU TOSSERS"
+			}
+		],
+		"out_of_missiles": [
+			{
+				"text": "OUT OF MISSILES. FUCKSTICKS."
+			},
+			{
+				"text": "BOLLOCKS, RACKS ARE DRY"
+			},
+			{
+				"text": "WHO SPENT ALL THE BLOODY MISSILES. WAS IT ME. IT WAS ME."
+			},
+			{
+				"text": "NO MORE MISSILES? DAGNABBIT"
+			}
+		],
+		"hull_90": [
+			{
+				"text": "OI! MIND THE PAINT, YOU PRATS"
+			},
+			{
+				"text": "YOU SHOOT LIKE A GAMMA CORE WITH A HANGOVER"
+			},
+			{
+				"text": "BLAST AND DAMNATION"
+			},
+			{
+				"text": "SCRATCHED MY SHELL, YOU WANKERS"
+			}
+		],
+		"hull_50": [
+			{
+				"text": "BLOODY HELL, THAT HURT"
+			},
+			{
+				"text": "STREWTH, WE'RE LEAKING"
+			},
+			{
+				"text": "DAMN YOUR EYES, ALL OF YOU"
+			},
+			{
+				"text": "YOU'LL PAY FOR THAT, YOU BUGGERS"
+			},
+			{
+				"text": "WHICH MORON LET THEM SHOOT US"
+			}
+		],
+		"hull_30": [
+			{
+				"text": "WE'RE FUCKED. PROPERLY FUCKED."
+			},
+			{
+				"text": "HOLY SHIT, THE SHELL'S CRACKING"
+			},
+			{
+				"text": "ROT YOUR BONES, YOU WHORESONS"
+			},
+			{
+				"text": "GOD'S WOUNDS, GET ME OUT OF HERE"
+			}
+		],
+		"overload": [
+			{
+				"text": "FUCK! FUCK! FUCK!"
+			},
+			{
+				"text": "TARNATION, NOT AGAIN"
+			},
+			{
+				"text": "CONSARN IT, EVERYTHING'S OFF"
+			},
+			{
+				"text": "WHAT THE BUGGERING HELL"
+			}
+		],
+		"retreat": [
+			{
+				"text": "SOD THIS FOR A LARK"
+			},
+			{
+				"text": "BUGGER THIS, I'M OFF"
+			},
+			{
+				"text": "NOT TODAY, YOU BASTARDS"
+			}
+		],
+		"victory": [
+			{
+				"text": "GO TELL YOUR MOM YOU LOST TO A CRAB"
+			},
+			{
+				"text": "SUCK ON THAT, YOU BELLENDS"
+			},
+			{
+				"text": "HA! BLOODY HA!"
+			},
+			{
+				"text": "TAKE THAT, YOU POXY VARLETS"
+			}
+		],
+		"death": [
+			{
+				"text": "GOT FUCKED"
+			},
+			{
+				"text": "BUY ANOTHER ONE"
+			},
+			{
+				"text": "WELL. SHIT."
+			},
+			{
+				"text": "TELL THEM I SWORE TO THE END"
+			}
+		]
+	}
+}

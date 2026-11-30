@@ -12,10 +12,11 @@ import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import indevo.ids.Ids;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.warehouses.data.WarehouseConstants;
 import indevo.industries.warehouses.data.WarehouseSubmarketData;
 import indevo.industries.warehouses.plugin.LinkedStorageManager;
-import indevo.submarkets.RemovablePlayerSubmarketPluginAPI;
+import indevo.submarkets.IndustrySubmarkets;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,12 +78,18 @@ public class Warehouses extends BaseIndustry {
     public boolean isAvailableToBuild() {
         if (!Global.getSector().getPlayerFaction().knowsIndustry(getId())) return false; //todo remove this when the industry is ready for release
 
-        return super.isAvailableToBuild();
+        return super.isAvailableToBuild() && AotdManager.isResearched(this);
     }
 
     @Override
     public boolean showWhenUnavailable() {
         return false;
+    }
+
+    @Override
+    public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        return research != null ? research : super.getUnavailableReason();
     }
 
     public void unlinkAllSubmarkets(){
@@ -156,17 +163,11 @@ public class Warehouses extends BaseIndustry {
     }
 
     public void removeSubmarket(WarehouseSubmarketData data){
-        ((RemovablePlayerSubmarketPluginAPI) market.getSubmarket(data.submarketID).getPlugin()).notifyBeingRemoved();
-        market.removeSubmarket(data.submarketID);
-        warehouseSubMarkets.remove(data);
+        if (IndustrySubmarkets.remove(market, data.submarketID)) warehouseSubMarkets.remove(data);
     }
 
     public void removeSubmarkets(){
-        for (WarehouseSubmarketData data : new ArrayList<>(warehouseSubMarkets)){
-            ((RemovablePlayerSubmarketPluginAPI) market.getSubmarket(data.submarketID).getPlugin()).notifyBeingRemoved();
-            market.removeSubmarket(data.submarketID);
-            warehouseSubMarkets.remove(data);
-        }
+        for (WarehouseSubmarketData data : new ArrayList<>(warehouseSubMarkets)) removeSubmarket(data);
     }
 
     public List<WarehouseSubmarketData> getWarehouseSubMarkets() {

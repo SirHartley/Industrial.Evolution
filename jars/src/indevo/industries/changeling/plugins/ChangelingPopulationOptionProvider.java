@@ -1,7 +1,6 @@
 package indevo.industries.changeling.plugins;
 
 import com.fs.starfarer.api.Global;
-import com.fs.starfarer.api.campaign.CustomDialogDelegate;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.listeners.BaseIndustryOptionProvider;
 import com.fs.starfarer.api.campaign.listeners.DialogCreatorUI;
@@ -9,10 +8,9 @@ import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Industries;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
-import indevo.ids.Ids;
+import indevo.config.Setting;
 import indevo.industries.changeling.dialogue.ChangelingIndustryDialogueDelegate;
-import indevo.industries.changeling.industry.population.SwitchablePopulation;
-import indevo.utils.helper.Settings;
+import indevo.industries.changeling.conditions.GovernmentCondition;
 import indevo.utils.helper.StringHelper;
 
 import java.awt.*;
@@ -37,12 +35,9 @@ public class ChangelingPopulationOptionProvider extends BaseIndustryOptionProvid
 
     public boolean isSuitable(Industry ind){
         boolean isPop = ind.getId().equals(Industries.POPULATION);
-        boolean isNotTooLarge = ind.getMarket().getSize() <= Settings.getInt(Settings.GOVERNMENT_MAX_SIZE) || Global.getSettings().isDevMode();
-        boolean isChangeling = ind instanceof SwitchablePopulation;
-        boolean isValidChangeling = isChangeling && ((SwitchablePopulation) ind).canChange();
         boolean isPlayerOwned = ind.getMarket().isPlayerOwned();
 
-        return ((isPop || isValidChangeling) && isPlayerOwned && isNotTooLarge);
+        return isPop && isPlayerOwned && GovernmentCondition.canChange(ind.getMarket());
     }
 
     @Override
@@ -65,20 +60,21 @@ public class ChangelingPopulationOptionProvider extends BaseIndustryOptionProvid
             tooltip.addPara("Change the local style of government", 0f);
 
             tooltip.addPara("This is only possible until %s and becomes permanent after %s.", 10f, Misc.getHighlightColor(),
-                    "size " + Settings.getInt(Settings.GOVERNMENT_MAX_SIZE),
-                    SwitchablePopulation.DAYS_TO_LOCK + " " + StringHelper.getDayOrDays(SwitchablePopulation.DAYS_TO_LOCK));
+                    "size " + Setting.GOVERNMENT_MAX_SIZE.intValue(),
+                    GovernmentCondition.DAYS_TO_LOCK + " " + StringHelper.getDayOrDays(GovernmentCondition.DAYS_TO_LOCK));
         }
     }
 
     @Override
     public void optionSelected(IndustryOptionData opt, DialogCreatorUI ui) {
         if (opt.id == CUSTOM_PLUGIN) {
-            CustomDialogDelegate delegate = new ChangelingIndustryDialogueDelegate(opt.ind, Ids.SWITCHABLE_POPULATION, SwitchablePopulation.industryList);
-            ui.showDialog(ChangelingIndustryDialogueDelegate.WIDTH, ChangelingIndustryDialogueDelegate.HEIGHT, delegate);
+            ChangelingIndustryDialogueDelegate.show(ui, opt.ind, GovernmentCondition.TARGET);
         }
     }
 
     @Override
     public void addToIndustryTooltip(Industry ind, Industry.IndustryTooltipMode mode, TooltipMakerAPI tooltip, float width, boolean expanded) {
+        if (!ind.getId().equals(Industries.POPULATION) || ind.getMarket() == null) return;
+        GovernmentCondition.addGovernanceSection(tooltip, ind, width, expanded);
     }
 }

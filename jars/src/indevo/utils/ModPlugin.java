@@ -4,8 +4,6 @@ import com.fs.starfarer.api.BaseModPlugin;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.PluginPick;
 import com.fs.starfarer.api.campaign.*;
-import com.fs.starfarer.api.campaign.econ.Industry;
-import com.fs.starfarer.api.campaign.econ.InstallableIndustryItemPlugin;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.characters.FullName;
 import com.fs.starfarer.api.characters.ImportantPeopleAPI;
@@ -13,36 +11,38 @@ import com.fs.starfarer.api.characters.PersonAPI;
 import com.fs.starfarer.api.combat.MissileAIPlugin;
 import com.fs.starfarer.api.combat.MissileAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
-import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
-import com.fs.starfarer.api.impl.campaign.econ.impl.BaseInstallableItemEffect;
-import com.fs.starfarer.api.impl.campaign.econ.impl.ItemEffectsRepo;
 import com.fs.starfarer.api.impl.campaign.econ.impl.MilitaryBase;
 import com.fs.starfarer.api.impl.campaign.ids.Conditions;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Industries;
-import com.fs.starfarer.api.impl.campaign.ids.Items;
 import com.fs.starfarer.api.impl.campaign.intel.contacts.ContactIntel;
 import com.fs.starfarer.api.impl.campaign.intel.deciv.DecivTracker;
 import com.fs.starfarer.api.impl.campaign.submarkets.BaseSubmarketPlugin;
 import com.fs.starfarer.api.impl.campaign.terrain.AsteroidSource;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
-import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import data.scripts.weapons.ai.IndEvo_missileProjectileAI;
 import data.scripts.weapons.ai.IndEvo_mortarProjectileAI;
-import indevo.WIP.mobilecolony.plugins.MobileColonyCampaignPlugin;
 import indevo.abilities.skills.scripts.AdminGovernTimeTracker;
-import indevo.abilities.skills.scripts.MicromanagementSkillEffectScript;
+import indevo.abilities.splitfleet.OrbitFocus;
 import indevo.abilities.splitfleet.SplinterFleetCampignPlugin;
 import indevo.abilities.splitfleet.listeners.DetachmentAbilityAdder;
+import indevo.abilities.splitfleet.listeners.DetachmentPayroll;
+import indevo.achievements.listeners.AchievementCampaignListener;
+import indevo.ambience.shuttletraffic.renderers.ShuttleTrafficRenderer;
+import indevo.exploration.meteor.renderers.RogueRockDustRenderer;
+import indevo.config.PlayerSettings;
+import indevo.config.Setting;
 import indevo.dialogue.beacons.dialogue.BeaconDialogueListener;
-import indevo.dialogue.research.ResearchProjectTemplateRepo;
 import indevo.dialogue.research.listeners.*;
 import indevo.dialogue.research.scripts.RefitUIOpenChecker;
 import indevo.economy.listeners.RelicBuildTimeReductionButtonAdder;
+import indevo.economy.listeners.RelicSpeedUpOptionProvider;
+import indevo.economy.listeners.TechMiningRelicOptionProvider;
 import indevo.economy.listeners.ResourceConditionApplicator;
 import indevo.exploration.gacha.GachaStationCampaignPlugin;
 import indevo.exploration.gacha.GachaStationSpawner;
+import indevo.exploration.fog.FogWeatherManager;
 import indevo.exploration.meteor.MeteorSwarmManager;
 import indevo.exploration.meteor.scripts.TutorialEncounterScript;
 import indevo.exploration.minefields.conditions.MineFieldCondition;
@@ -51,16 +51,16 @@ import indevo.exploration.minefields.listeners.RecentJumpListener;
 import indevo.exploration.salvage.utils.IndEvo_SalvageSpecialAssigner;
 import indevo.exploration.stations.DerelictStationPlacer;
 import indevo.ids.Ids;
-import indevo.industries.InvisiblePlanetaryShield;
-import indevo.industries.TradeCenter;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.academy.plugins.AcademyOptionProvider;
+import indevo.industries.engineeringhub.plugins.EngineeringHubOptionProvider;
 import indevo.industries.artillery.listener.WatchtowerFactionResetListener;
-import indevo.industries.artillery.plugins.ArtilleryCampaignPlugin;
-import indevo.industries.artillery.scripts.ArtilleryStationReplacer;
+import indevo.industries.artillery.renderers.DetectionRenderer;
 import indevo.industries.artillery.scripts.EyeIndicatorScript;
 import indevo.industries.artillery.utils.ArtilleryStationPlacer;
 import indevo.industries.assembler.listeners.DepositMessage;
 import indevo.industries.changeling.industry.population.RuralPolitySubIndustry;
+import indevo.industries.changeling.listener.ChangelingApplyListener;
 import indevo.industries.changeling.listener.ManagedDemocracyNexerelinListenerPlugin;
 import indevo.industries.changeling.listener.MarineLossAmplifcationHullmodEffectListener;
 import indevo.industries.changeling.plugins.ChangelingMiningOptionProvider;
@@ -70,6 +70,7 @@ import indevo.industries.changeling.plugins.CorporateGovernanceCampaignPlugin;
 import indevo.industries.courierport.listeners.ShippingManager;
 import indevo.industries.courierport.plugin.CourierPortOptionProvider;
 import indevo.industries.derelicts.listeners.AncientLabCommoditySwitchOptionProvider;
+import indevo.industries.derelicts.plugins.AncientLabRelicOptionProvider;
 import indevo.industries.derelicts.plugins.RemoveIndustryOptionWarningProvider;
 import indevo.industries.derelicts.plugins.RiftGenOptionProvider;
 import indevo.industries.derelicts.utils.RuinsManager;
@@ -78,16 +79,21 @@ import indevo.industries.embassy.scripts.HostileActivityEventSubRegisterListener
 import indevo.industries.relay.listener.RelayNetworkBrain;
 import indevo.industries.warehouses.plugin.WarehouseAddSubmarketOptionProvider;
 import indevo.industries.museum.plugins.MuseumManageParadeOptionProvider;
+import indevo.industries.orbitalworks.plugins.OrbitalWorksSlotOptionProvider;
+import indevo.industries.orbitalworks.scripts.OrbitalWorksSlotManager;
 import indevo.industries.warehouses.plugin.WarehouseRemoveSubmarketOptionProvider;
+import indevo.industries.petshop.PetLongevity;
 import indevo.industries.petshop.memory.PetData;
 import indevo.industries.petshop.memory.PetDataRepo;
+import indevo.industries.petshop.plugins.PetCampaignPlugin;
 import indevo.industries.petshop.plugins.PetCenterOptionProvider;
-import indevo.industries.petshop.plugins.PetShopCampaignPlugin;
 import indevo.industries.relay.industry.MilitaryRelay;
 import indevo.industries.ruinfra.listener.RuinfraOnDecivListener;
 import indevo.industries.ruinfra.utils.DerelictInfrastructurePlacer;
+import indevo.industries.salvageyards.listeners.SalvageDronesBattleListener;
 import indevo.industries.salvageyards.plugins.SalvageYardsOptionProvider;
 import indevo.industries.senate.plugins.SenateOptionProvider;
+import indevo.industries.worldwonder.plugins.ShieldVisualsOptionProvider;
 import indevo.industries.worldwonder.plugins.WorldWonderAltImageOptionProvider;
 import indevo.industries.worldwonder.plugins.WorldWonderTexChangeOptionProvider;
 import indevo.items.consumables.fleet.FleetConsumableInventoryManager;
@@ -95,11 +101,14 @@ import indevo.items.consumables.listeners.*;
 import indevo.items.installable.SpecialItemEffectsRepo;
 import indevo.items.listeners.ShipComponentLootManager;
 import indevo.items.listeners.SpecialItemDropsListener;
+import indevo.items.listeners.VPCLootResolver;
+import indevo.skillshot.SkillshotFramework;
+import indevo.submarkets.IndustrySubmarkets;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.timers.RaidTimeout;
 import indevo.utils.timers.TimeTracker;
 import indevo.utils.trails.MagicCampaignTrailPlugin;
+import indevo.utils.ui.DevZoomReadout;
 import indevo.utils.update.NewGameIndustryPlacer;
 import org.dark.shaders.light.LightData;
 import org.dark.shaders.util.ShaderLib;
@@ -113,17 +122,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static indevo.industries.academy.rules.IndEvo_AcademyVariables.ACADEMY_MARKET_ID;
+import static indevo.ids.Ids.ACADEMY_MARKET_ID;
 
 public class ModPlugin extends BaseModPlugin {
     public static void log(String Text) {
         if (Global.getSettings().isDevMode()) Global.getLogger(ModPlugin.class).info(Text);
     }
 
-    public static int DEALMAKER_INCOME_PERCENT_BONUS = 25;
-
     @Override
     public void onApplicationLoad() {
+        PlayerSettings.install();
+
         boolean hasGraphicsLib = Global.getSettings().getModManager().isModEnabled("shaderLib");
         if (hasGraphicsLib) {
             ShaderLib.init();
@@ -133,6 +142,7 @@ public class ModPlugin extends BaseModPlugin {
 
         //Warehouses.adjustWormholeAnchorSpec();
         SpecialItemEffectsRepo.addItemEffectsToVanillaRepo();
+        AotdManager.lockProductionItems();
     }
 
     @Override
@@ -151,6 +161,7 @@ public class ModPlugin extends BaseModPlugin {
 
     @Override
     public void onGameLoad(boolean newGame) {
+        PlayerSettings.install();
 
         //dev
         devActions(Global.getSettings().isDevMode() && false);
@@ -159,47 +170,22 @@ public class ModPlugin extends BaseModPlugin {
         createAcademyMarket();
         setListenersIfNeeded();
         setScriptsIfNeeded();
+        IndustrySubmarkets.removeOrphans();
 
         ResourceConditionApplicator.applyResourceConditionToAllMarkets();
         loadTransientMemory();
+        OrbitFocus.removeUnusedOrbitFoci();
 
         //balance and spec changes
 
         addTypePrefaceToIndustrySpecs();
-        if (Settings.getBoolean(Settings.COMMERCE_BALANCE_CHANGES)) overrideVanillaCommerce();
 
         LocatorSystemRatingUpdater.updateAllSystems();
         resetDerelictRep();
 
-        if (newGame) ArtilleryStationReplacer.register();
-
-        //pets
-        if (Settings.getBoolean(Settings.PETS)){
-            if (!Global.getSector().getPlayerFleet().hasAbility("pet_management")){
-                Global.getSector().getPlayerFleet().addAbility("pet_management");
-                Global.getSector().getCharacterData().addAbility("pet_management");
-            }
-
-            if (ResearchProjectTemplateRepo.RESEARCH_PROJECTS.get(Ids.PROJ_NAVI).getProgress().redeemed) PetDataRepo.get("fairy").tags.remove(PetData.TAG_NO_SELL);
-
-            for(PetData data : PetDataRepo.getAll()) {
-                try {
-                    Global.getSettings().loadTexture(data.icon);
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
-
-            if (newGame) addLordFoogRep();
-        } else {
-            Global.getSector().getPlayerFleet().removeAbility("pet_management");
-            Global.getSector().getCharacterData().removeAbility("pet_management");
-        }
-
-        Global.getSector().getMemoryWithoutUpdate().set("$IndEvo_BaseRemoteAllowed", Global.getSettings().getBoolean("allowRemoteIndustryItemManagement"));
-
-        //player fuckery
-        if(MissileActivationManager.getInstanceOrRegister().hasActiveListener()) MissileActivationManager.getInstanceOrRegister().getCurrentListener().reset();
+        PlayerSettings.applyCampaignSettings();
+        if (newGame && Setting.PETS.enabled()) addLordFoogRep();
+        if (Setting.PETS.enabled()) PetLongevity.placeSyringes();
     }
 
     public void devActions(boolean active){
@@ -306,6 +292,12 @@ public class ModPlugin extends BaseModPlugin {
     }
 
     @Override
+    public void onNewGame() {
+        // lunalib calls no listener for a save in the new game settings panel
+        PlayerSettings.reload();
+    }
+
+    @Override
     public void onNewGameAfterEconomyLoad() {
         super.onNewGameAfterEconomyLoad();
 
@@ -318,7 +310,7 @@ public class ModPlugin extends BaseModPlugin {
         //CrucibleSpawner.spawn();
         createAcademyMarket();
 
-        if (Settings.getBoolean(Settings.ENABLE_DERELICTS)) {
+        if (Setting.ENABLE_DERELICTS.enabled()) {
             new DerelictStationPlacer().init();
             new IndEvo_SalvageSpecialAssigner().init();
         }
@@ -335,7 +327,7 @@ public class ModPlugin extends BaseModPlugin {
     @Override
     public void beforeGameSave() {
         super.beforeGameSave();
-        OnKeyPressAbilityInputListener.getInstanceOrRegister().reset();
+        SkillshotFramework.reset();
 
         mines.clear();
 
@@ -368,7 +360,7 @@ public class ModPlugin extends BaseModPlugin {
     }
 
     protected void restoreRemovedEntities() {
-        if (!Settings.getBoolean(Settings.ENABLE_MINEFIELDS)) return;
+        if (!Setting.ENABLE_MINEFIELDS.enabled()) return;
 
         for (SectorEntityToken mine : mines.keySet()) {
             mines.get(mine).addEntity(mine);
@@ -377,7 +369,7 @@ public class ModPlugin extends BaseModPlugin {
     }
 
     public void spawnMineFields() {
-        if (Global.getSector().getEconomy().getMarket("culann") == null || !Settings.getBoolean(Settings.ENABLE_MINEFIELDS))
+        if (Global.getSector().getEconomy().getMarket("culann") == null || !Setting.ENABLE_MINEFIELDS.enabled())
             return;
 
         MarketAPI m = Global.getSector().getEconomy().getMarket("culann");
@@ -426,7 +418,7 @@ public class ModPlugin extends BaseModPlugin {
     }
 
     private void loadTransientMemory() {
-        MiscIE.getVPCItemSet();
+        indevo.items.memory.VPCCommodityRepo.getAll();
         MiscIE.getVayraBossShips();
         MiscIE.getPrismBossShips();
 
@@ -443,6 +435,9 @@ public class ModPlugin extends BaseModPlugin {
         MiscIE.getCSVSetFromMemory(Ids.RURAL_LIST);
         MiscIE.getCSVSetFromMemory(Ids.ARCOLOGIES_LIST);
         MiscIE.getCSVSetFromMemory(Ids.ARCOLOGIES_COND_LIST);
+        MiscIE.getCSVSetFromMemory(Ids.ACADEMY_SKILL_LIST);
+        MiscIE.getCSVSetFromMemory(Ids.RIFT_BLOCKED_SYSTEMS_LIST);
+        MiscIE.getCSVSetFromMemory(Ids.RIFT_BLOCKING_ENTITIES_LIST);
     }
 
     private void setListenersIfNeeded() {
@@ -459,19 +454,24 @@ public class ModPlugin extends BaseModPlugin {
         RuinsManager.ResolveRuinsToUpgradeListener.register();
         ShippingManager.getInstanceOrRegister();
         DetachmentAbilityAdder.register();
+        DetachmentPayroll.register();
         LocatorSystemRatingUpdater.register();
         ConsumableItemDropListener.register();
         ConsumableItemMarketAdder.register();
+        ConsumableAbilityAdder.register();
         SpecialItemDropsListener.register();
+        VPCLootResolver.register();
         RecentJumpListener.register();
         SpooferItemKeypressListener.register();
         InterdictionPulseAbilityListener.register();
         WorldWonderAltImageOptionProvider.register();
         WorldWonderTexChangeOptionProvider.register();
+        ChangelingApplyListener.register();
         ChangelingPopulationOptionProvider.register();
         ChangelingMiningOptionProvider.register();
         ChangelingRefiningOptionProvider.register();
         AncientLabCommoditySwitchOptionProvider.register();
+        AncientLabRelicOptionProvider.register();
         PetCenterOptionProvider.register();
         RuralPolitySubIndustry.RuralPolityTooltipAdder.register();
         RuralPolitySubIndustry.RuralPolityImageChanger.register();
@@ -479,33 +479,46 @@ public class ModPlugin extends BaseModPlugin {
         MarineLossAmplifcationHullmodEffectListener.register();
         WatchtowerFactionResetListener.register();
         HyperspaceTopoProgressChecker.register();
-        MicromanagementSkillEffectScript.register();
         AdminGovernTimeTracker.getInstanceOrRegister();
         SlowShipInFleetChecker.register();
         AutopulseUseChecker.register();
         RefitUIOpenChecker.register();
         CamouflageRefitListener.register();
         HasUniqueShipChecker.register();
+        CorruptedNanoforgeChecker.register();
+        ItemPatternChecker.register();
         SalvageYardsOptionProvider.register();
+        SalvageDronesBattleListener.register();
         CourierPortOptionProvider.register();
         SenateOptionProvider.register();
         AcademyOptionProvider.register();
         RiftGenOptionProvider.register();
-        OnKeyPressAbilityInputListener.getInstanceOrRegister();
+        SkillshotFramework.register();
         FleetConsumableInventoryManager.register();
         if (Global.getSettings().getModManager().isModEnabled("nexerelin")) ManagedDemocracyNexerelinListenerPlugin.register();
         BeaconDialogueListener.register();
         HostileActivityEventSubRegisterListener.register();
-        InvisiblePlanetaryShield.AlternateTextureOptionProvider.register();
+        ShieldVisualsOptionProvider.register();
         MilitaryRelay.RelayItemRemovalButtonListener.register();
         MeteorSwarmManager.register();
+        RogueRockDustRenderer.register();
+        FogWeatherManager.register();
+        ShuttleTrafficRenderer.register();
+        DetectionRenderer.register();
+        AchievementCampaignListener.register();
         RemoveIndustryOptionWarningProvider.register();
         WarehouseAddSubmarketOptionProvider.register();
         WarehouseRemoveSubmarketOptionProvider.register();
         MuseumManageParadeOptionProvider.register();
         RelicBuildTimeReductionButtonAdder.register();
+        EngineeringHubOptionProvider.register();
+        OrbitalWorksSlotManager.getInstanceOrRegister();
+        OrbitalWorksSlotOptionProvider.register();
+        RelicSpeedUpOptionProvider.register();
+        TechMiningRelicOptionProvider.register();
         SurveyDataTooltipAmender.register();
         RelayNetworkBrain.getInstanceOrRegister();
+        DevZoomReadout.register();
 
         //DistressCallManager.getInstanceOrRegister();
         //HullmodTimeTracker.getInstanceOrRegister();
@@ -515,10 +528,8 @@ public class ModPlugin extends BaseModPlugin {
         //Scripts:
         Global.getSector().registerPlugin(new SplinterFleetCampignPlugin());
         Global.getSector().registerPlugin(new GachaStationCampaignPlugin());
-        Global.getSector().registerPlugin(new ArtilleryCampaignPlugin());
-        Global.getSector().registerPlugin(new MobileColonyCampaignPlugin());
-        Global.getSector().registerPlugin(new PetShopCampaignPlugin());
         Global.getSector().registerPlugin(new CorporateGovernanceCampaignPlugin());
+        Global.getSector().registerPlugin(new PetCampaignPlugin());
 
         if (!Global.getSector().hasScript(TimeTracker.class)) {
             Global.getSector().addScript(new TimeTracker());
@@ -526,67 +537,6 @@ public class ModPlugin extends BaseModPlugin {
 
         MagicCampaignTrailPlugin.register();
         EyeIndicatorScript.register();
-        //PlayerFleetFollower.register();
-    }
-
-    public void overrideVanillaCommerce() {
-        ItemEffectsRepo.ITEM_EFFECTS.put(Items.DEALMAKER_HOLOSUITE, new BaseInstallableItemEffect(Items.DEALMAKER_HOLOSUITE) {
-            public void apply(Industry industry) {
-                industry.getMarket().getIncomeMult().modifyPercent(spec.getId(), DEALMAKER_INCOME_PERCENT_BONUS,
-                        Misc.ucFirst(spec.getName().toLowerCase()));
-            }
-
-            public void unapply(Industry industry) {
-                industry.getMarket().getIncomeMult().unmodifyPercent(spec.getId());
-            }
-
-            protected void addItemDescriptionImpl(Industry industry, TooltipMakerAPI text, SpecialItemData data,
-                                                  InstallableIndustryItemPlugin.InstallableItemDescriptionMode mode, String pre, float pad) {
-                text.addPara(pre + "Colony income increased by %s.",
-                        pad, Misc.getHighlightColor(),
-                        DEALMAKER_INCOME_PERCENT_BONUS + "%");
-            }
-        });
-
-        replaceIndustries(TradeCenter.class, Ids.COMMERCE);
-    }
-
-    public static void replaceIndustries(Class<?> targetClass, String... industryIds) {
-        for (MarketAPI m : Global.getSector().getEconomy().getMarketsCopy()) {
-            for (String id : industryIds) {
-                if (m.hasIndustry(id)) {
-
-                    Industry ind = m.getIndustry(id);
-                    if (!ind.getClass().isInstance(targetClass)) replaceIndustry(ind);
-                }
-            }
-        }
-    }
-
-    public static void replaceIndustry(Industry ind) {
-
-        MarketAPI m = ind.getMarket();
-        String id = ind.getId();
-
-        SpecialItemData special = ind.getSpecialItem();
-        String aiCore = ind.getAICoreId();
-        boolean improved = ind.isImproved();
-        boolean isBuilding = ind.isBuilding();
-        float buildProgress = ind.getBuildOrUpgradeProgress();
-
-        m.removeIndustry(id, null, false);
-        m.addIndustry(id);
-
-        ind = m.getIndustry(id);
-
-        if (isBuilding) {
-            ind.startBuilding();
-            ((BaseIndustry) ind).setBuildProgress(buildProgress);
-        }
-
-        ind.setSpecialItem(special);
-        ind.setAICoreId(aiCore);
-        ind.setImproved(improved);
     }
 
     public void resetDerelictRep() {

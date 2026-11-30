@@ -4,7 +4,6 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
-import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.campaign.listeners.FleetEventListener;
 import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
@@ -17,6 +16,7 @@ import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
 import indevo.industries.museum.fleet.ParadeFleetAssignmentAI;
 import indevo.industries.museum.industry.Museum;
 import indevo.utils.ModPlugin;
@@ -59,6 +59,7 @@ public class ParadeFleetProfile implements FleetEventListener {
         //Betting there's a modder with a null market adding random industries...
         if (spawnLoc == null){
             ModPlugin.log("Despawning Parade Fleet, primary entity null");
+            fleet = paradeFleet; //reset is handled through listener
             paradeFleet.despawn(CampaignEventListener.FleetDespawnReason.OTHER, null);
             return false;
         }
@@ -80,17 +81,65 @@ public class ParadeFleetProfile implements FleetEventListener {
         if (fleet != null) fleet.despawn(CampaignEventListener.FleetDespawnReason.OTHER, null); //reset is handled through listener
     }
 
+    public String getLaunchBlocker(){
+        if (spawningMuseum == null || spawningMuseum.getMarket() == null || !spawningMuseum.isFunctional()) return "museum is not functional";
+        if (spawningMuseum.getSubmarket() == null) return "museum storage is not set up";
+
+        List<FleetMemberAPI> storedShips = getStoredShips();
+        List<FleetMemberAPI> freeShips = getFreeShips(storedShips);
+
+        if (memberIdPreset == null) {
+            int min = Math.max(1, Setting.MUSEUM_MIN_SHIPS_FOR_PARADE.intValue());
+            if (freeShips.size() < min) return "too few free ships (" + freeShips.size() + " of " + min + ")";
+        } else if (freeShips.isEmpty()) {
+            if (memberIdPreset.isEmpty()) return "no ships selected";
+            for (FleetMemberAPI m : storedShips) if (memberIdPreset.contains(m.getId())) return "the selected ships are already on parade";
+            return "the selected ships are no longer in storage";
+        }
+
+        if (getFreeTargetMarketIds().isEmpty()) return "all colonies in the system already have a parade";
+
+        return null;
+    }
+
+    private List<FleetMemberAPI> getStoredShips(){
+        CargoAPI cargo = spawningMuseum.getSubmarket().getCargo();
+        cargo.initMothballedShips(Factions.PLAYER);
+        return cargo.getMothballedShips().getMembersListCopy();
+    }
+
+    private List<FleetMemberAPI> getFreeShips(List<FleetMemberAPI> storedShips){
+        List<FleetMemberAPI> freeShips = new ArrayList<>();
+        for (FleetMemberAPI m : storedShips) {
+            if (m.getVariant().hasTag(ON_PARADE_TAG)) continue;
+            if (memberIdPreset != null && !memberIdPreset.contains(m.getId())) continue;
+            freeShips.add(m);
+        }
+
+        return freeShips;
+    }
+
+    private List<String> getFreeTargetMarketIds(){
+        MarketAPI market = spawningMuseum.getMarket();
+        List<String> ids = new ArrayList<>();
+        for (MarketAPI m : MiscIE.getMarketsInLocation(market.getContainingLocation(), market.getFactionId())) {
+            if (m.hasTag(ON_PARADE_TAG)) continue; //added on spawn, removed with the condition on departure or death - in fleetAI
+
+            ids.add(m.getId());
+        }
+
+        return ids;
+    }
+
     private CampaignFleetAPI getNewParadeFleetFromPresetData(){
-        if (spawningMuseum == null || spawningMuseum.getMarket() == null || !spawningMuseum.isFunctional()) return null;
+        if (getLaunchBlocker() != null) return null;
 
         MarketAPI market = spawningMuseum.getMarket();
-        SubmarketAPI sub = spawningMuseum.getSubmarket();
-        CargoAPI cargo = sub.getCargo();
+        List<FleetMemberAPI> freeShips = getFreeShips(getStoredShips());
 
-        cargo.initMothballedShips(Factions.PLAYER);
-        List<FleetMemberAPI> shipsInStorage = cargo.getMothballedShips().getMembersListCopy();
-
-        if (memberIdPreset == null && shipsInStorage.size() < MIN_SHIPS_FOR_PARADE) return null; //random parades require at least x members
+        WeightedRandomPicker<String> marketPicker = new WeightedRandomPicker<>(random);
+        marketPicker.addAll(getFreeTargetMarketIds());
+        String targetMarketId = marketPicker.pick();
 
         FleetParamsV3 params = getBaseParams(market);
         params.random = new Random();
@@ -105,26 +154,25 @@ public class ParadeFleetProfile implements FleetEventListener {
 
         if (memberIdPreset != null){
             //preset parade
-            for (FleetMemberAPI m : shipsInStorage) if (memberIdPreset.contains(m.getId()) && !m.getVariant().hasTag(ON_PARADE_TAG)) paradeMembers.add(m);
+            paradeMembers.addAll(freeShips);
 
         } else {
             //random parade
 
             //pick X of the top 20 members that are not currently out on parade
-            shipsInStorage.sort(Comparator.comparingDouble(m -> spawningMuseum.getValueForShip((FleetMemberAPI) m)).reversed());
+            freeShips.sort(Comparator.comparingDouble(m -> spawningMuseum.getValueForShip((FleetMemberAPI) m)).reversed());
 
             WeightedRandomPicker<FleetMemberAPI> fleetMemberPicker = new WeightedRandomPicker<>(random);
             int count = 0;
 
-            for (FleetMemberAPI member : shipsInStorage){
-                if (member.getVariant().hasTag(ON_PARADE_TAG)) continue;
-                if (count >= TOP_SHIP_POOL_AMT_FOR_PARADE_SELECTION) break; //we only get the top X so we don't go on parade with a bunch of trash
+            for (FleetMemberAPI member : freeShips){
+                if (count >= Setting.MUSEUM_TOP_SHIP_POOL_AMT_FOR_PARADE_SELECTION.intValue()) break; //we only get the top X so we don't go on parade with a bunch of trash
 
                 fleetMemberPicker.add(member);
                 count++;
             }
 
-            for (int i = 0; i <= DEFAULT_PARADE_MEMBERS_MAX; i++) {
+            for (int i = 0; i <= Setting.MUSEUM_DEFAULT_PARADE_MEMBERS_MAX.intValue(); i++) {
                 if (fleetMemberPicker.isEmpty()) break;
                 paradeMembers.add(fleetMemberPicker.pickAndRemove());
             }
@@ -163,21 +211,6 @@ public class ParadeFleetProfile implements FleetEventListener {
 
         fleet.setName("Parade Fleet \"" + name + "\"");
 
-        //market target
-        WeightedRandomPicker<String> marketPicker = new WeightedRandomPicker<>(random);
-        for (MarketAPI m : MiscIE.getMarketsInLocation(market.getContainingLocation(), market.getFactionId())) {
-            if (m.hasTag(ON_PARADE_TAG)) continue; //added on spawn, removed with the condition on departure or death - in fleetAI
-
-            marketPicker.add(m.getId());
-        }
-
-        if (marketPicker.isEmpty()) {
-            fleetMembersOnParade.clear();
-            return null; //no market, no parade...
-        }
-
-        String targetMarketId = marketPicker.pick();
-
         //fleet AI
         fleet.addScript(new ParadeFleetAssignmentAI(fleet, market.getId(), targetMarketId, durationPreset));
 
@@ -189,8 +222,10 @@ public class ParadeFleetProfile implements FleetEventListener {
         if (fleet != null && fleet == getCurrentFleet()){
 
             MarketAPI originMarket = spawningMuseum.getMarket();
-            MarketAPI targetMarket = Global.getSector().getEconomy().getMarket(ParadeFleetAssignmentAI.get(fleet).getTargetMarketId()); //can't be null: fleet always has AI. If null = mod conflict.
-            if (targetMarket != null) targetMarket.removeTag(MuseumConstants.ON_PARADE_TAG);
+            ParadeFleetAssignmentAI ai = ParadeFleetAssignmentAI.get(fleet);
+            MarketAPI targetMarket = Global.getSector().getEconomy().getMarket(ai.getTargetMarketId()); //can't be null: fleet always has AI. If null = mod conflict.
+            boolean paradeOver = ai.isReturning();
+            if (targetMarket != null && !paradeOver) targetMarket.removeTag(MuseumConstants.ON_PARADE_TAG);
 
             if (reason == CampaignEventListener.FleetDespawnReason.REACHED_DESTINATION && originMarket != null) Global.getSector().getCampaignUI().addMessage("%s has returned to %s.", Misc.getTextColor(),
                     fleet.getName(),
@@ -201,18 +236,12 @@ public class ParadeFleetProfile implements FleetEventListener {
                     null,
                     Misc.getHighlightColor(), null);
 
-            if (targetMarket != null){
-                SubmarketAPI sub = spawningMuseum.getSubmarket();
-                CargoAPI cargo = sub.getCargo();
+            //the target colony can be gone by now, the ships still come back
+            //go through the preset - members in fleet are copies
+            for (FleetMemberAPI m : getStoredShips()) if (fleetMembersOnParade.contains(m.getId())) m.getVariant().removeTag(MuseumConstants.ON_PARADE_TAG);
+            fleetMembersOnParade.clear();
 
-                cargo.initMothballedShips(Factions.PLAYER);
-                List<FleetMemberAPI> shipsInStorage = cargo.getMothballedShips().getMembersListCopy();
-
-                //go through the preset - members in fleet are copies
-                for (FleetMemberAPI m : shipsInStorage) if (fleetMembersOnParade.contains(m.getId())) m.getVariant().removeTag(MuseumConstants.ON_PARADE_TAG);
-            }
-
-            if (targetMarket != null) ParadeFleetAssignmentAI.get(fleet).removeParadeConditionFromMarket(targetMarket);
+            if (targetMarket != null && !paradeOver) ParadeFleetAssignmentAI.removeParadeConditionFromMarket(targetMarket);
 
             fleet.removeEventListener(this);
             this.fleet = null;

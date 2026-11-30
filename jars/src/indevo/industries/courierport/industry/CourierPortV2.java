@@ -9,9 +9,10 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.courierport.ShippingContract;
 import indevo.industries.courierport.ShippingContractMemory;
-import indevo.utils.helper.Settings;
 
 import java.awt.*;
 import java.util.List;
@@ -32,12 +33,18 @@ public class CourierPortV2 extends BaseIndustry {
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.PRIVATEPORT);
+        return super.isAvailableToBuild() && Setting.PRIVATEPORT.enabled() && AotdManager.isResearched(this);
+    }
+
+    @Override
+    public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        return research != null ? research : super.getUnavailableReason();
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.PRIVATEPORT);
+        return super.showWhenUnavailable() && Setting.PRIVATEPORT.enabled();
     }
 
     @Override

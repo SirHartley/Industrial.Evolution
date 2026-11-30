@@ -59,12 +59,16 @@ public class SpawnStation implements BaseCommand {
                 type = Ids.LAB_ENTITY;
                 break;
             default:
-                Console.showMessage("Invalid Station hullSize. [mining] [habitat] [research]");
+                Console.showMessage("Invalid station type. [mining] [habitat] [research] [arsenal] [lab]");
                 return CommandResult.BAD_SYNTAX;
         }
 
         SectorEntityToken fleet = Global.getSector().getPlayerFleet();
-        StarSystemAPI sys = (StarSystemAPI) fleet.getContainingLocation();
+        if (!(fleet.getContainingLocation() instanceof StarSystemAPI sys)) {
+            Console.showMessage("Stations can only be spawned in a star system.");
+            return CommandResult.WRONG_CONTEXT;
+        }
+
         SectorEntityToken entity = fleet.getContainingLocation().addCustomEntity(null, null, type, "neutral");
 
         float orbitRadius = Misc.getDistance(fleet, sys.getCenter());

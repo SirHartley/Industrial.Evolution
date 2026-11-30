@@ -24,14 +24,14 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
+import indevo.economy.RelicSpeedUpTarget;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.items.EmptyForgeTemplateItemPlugin;
 import indevo.items.ForgeTemplateItemPlugin;
-import indevo.items.installable.ForgeTemplateInstallableItemPlugin;
-import indevo.submarkets.script.SubMarketAddOrRemovePlugin;
+import indevo.submarkets.IndustrySubmarkets;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
 import org.apache.log4j.Logger;
@@ -42,7 +42,7 @@ import java.util.*;
 
 import static indevo.utils.helper.MiscIE.addOrIncrement;
 
-public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayListener {
+public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayListener, RelicSpeedUpTarget {
 
     public static Logger log = Global.getLogger(HullDeconstructor.class);
     private boolean debug = false;
@@ -72,10 +72,7 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
     @Override
     public void advance(float amount) {
         super.advance(amount);
-        if (isFunctional() && !market.hasSubmarket(Ids.DECSTORAGE)) {
-            Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.DECSTORAGE, false));
-            addSharedSubmarket();
-        }
+        IndustrySubmarkets.ensure(this, Ids.DECSTORAGE);
     }
 
     @Override
@@ -83,12 +80,6 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
         super.unapply();
 
         Global.getSector().getListenerManager().removeListener(this);
-
-        if (currTooltipMode != IndustryTooltipMode.ADD_INDUSTRY) {
-            Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.DECSTORAGE, true));
-        }
-
-        removeSharedSubmarket();
     }
 
     private void autoFeed() {
@@ -143,8 +134,7 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
             if (getAiCoreIdNotNull().equals(Commodities.ALPHA_CORE)) addBuiltInLogisticsHullmods(1, member, random);
 
             //make new item
-            String id = currentDeconShipVar.getHullSpec().getHullId();
-            SpecialItemData newFT = ForgeTemplateItemPlugin.createForgeTemplateData(getCharges(currentDeconShipVar), id, currentDeconShipVar);
+            SpecialItemData newFT = ForgeTemplateItemPlugin.createForgeTemplate(currentDeconShipVar, getCharges(currentDeconShipVar));
             ForgeTemplateItemPlugin.incrementForgeTemplateQualityLevel(newFT, qualityLevel);
 
             shipToCargo(newFT, 1);
@@ -240,7 +230,7 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
     }
 
     private void shipToCargo(SpecialItemData specialItem, int quantity) {
-        if (Settings.getBoolean(Settings.HULLDECON_AUTO_DELIVER_TO_CLOSEST_FORGE)) {
+        if (Setting.HULLDECON_AUTO_DELIVER_TO_CLOSEST_FORGE.enabled()) {
             MarketAPI target = MiscIE.getClosestMarketWithIndustry(market, Ids.HULLFORGE);
 
             if (target != null) {
@@ -254,7 +244,7 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
             }
         }
 
-        boolean toStorage = !Settings.getBoolean(Settings.DERELICT_DELIVER_TO_GATHERING);
+        boolean toStorage = !Setting.DERELICT_DELIVER_TO_GATHERING.enabled();
 
         MarketAPI gather = market.getFaction().getProduction().getGatheringPoint();
         MarketAPI target = toStorage ? market : gather;
@@ -320,10 +310,10 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
 
     private int getRequiredDaysForHull(ShipVariantAPI ship) {
         Map<ShipAPI.HullSize, Integer> dayMap = new HashMap<>();
-        dayMap.put(ShipAPI.HullSize.FRIGATE, Settings.getInt(Settings.HULLDECON_DAYS_FRIGATE));
-        dayMap.put(ShipAPI.HullSize.DESTROYER, Settings.getInt(Settings.HULLDECON_DAYS_DESTROYER));
-        dayMap.put(ShipAPI.HullSize.CRUISER, Settings.getInt(Settings.HULLDECON_DAYS_CRUISER));
-        dayMap.put(ShipAPI.HullSize.CAPITAL_SHIP, Settings.getInt(Settings.HULLDECON_DAYS_CAPITAL_SHIP));
+        dayMap.put(ShipAPI.HullSize.FRIGATE, Setting.HULLDECON_DAYS_FRIGATE.intValue());
+        dayMap.put(ShipAPI.HullSize.DESTROYER, Setting.HULLDECON_DAYS_DESTROYER.intValue());
+        dayMap.put(ShipAPI.HullSize.CRUISER, Setting.HULLDECON_DAYS_CRUISER.intValue());
+        dayMap.put(ShipAPI.HullSize.CAPITAL_SHIP, Setting.HULLDECON_DAYS_CAPITAL_SHIP.intValue());
 
         return dayMap.get(ship.getHullSize());
     }
@@ -336,12 +326,8 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
 
     @Override
     public java.util.List<InstallableIndustryItemPlugin> getInstallableItems() {
-        ArrayList<InstallableIndustryItemPlugin> list = new ArrayList<>();
-
-        if (currentDeconShipVar == null) {
-            list.add(new ForgeTemplateInstallableItemPlugin(this));
-        }
-        return list;
+        if (currentDeconShipVar != null) return new ArrayList<>();
+        return super.getInstallableItems();
     }
 
     private String getAiCoreIdNotNull() {
@@ -412,10 +398,9 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "aCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "aCoreEffect", "$aCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String coreHighlights = "increased scanning errors.";
+        String effect = "Adds a permanent logistics hullmod to the ship. The AI will try to integrate a fitting modification, causing " + coreHighlights;
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
@@ -431,10 +416,9 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "bCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "bCoreEffect", "$bCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String coreHighlights = "increased scanning errors.";
+        String effect = "Forge templates gain an additional charge, but will have " + coreHighlights;
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
@@ -450,10 +434,9 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "gCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "gCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "gCoreEffect", "$gCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Gamma-level AI core. " : "Gamma-level AI core currently assigned. ";
+        String coreHighlights = "decreased scanning errors.";
+        String effect = "Reduces upkeep by %s while no ship is being deconstructed, and Forge Templates have " + coreHighlights;
         String[] highlightString = new String[]{StringHelper.getAbsPercentString(GAMMA_CORE_UPKEEP_RED_MULT, true), coreHighlights};
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -492,7 +475,7 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
 
         switch (MiscIE.getAiCoreIdNotNull(this)) {
             case Commodities.GAMMA_CORE:
-                name = StringHelper.getString("IndEvo_AICores", "gCoreStatModAssigned");
+                name = "Gamma Core assigned";
 
                 if (currentDeconShipVar == null)
                     this.getUpkeep().modifyMult("ind_core", GAMMA_CORE_UPKEEP_RED_MULT, name);
@@ -514,5 +497,35 @@ public class HullDeconstructor extends BaseForgeTemplateUser implements NewDayLi
     @Override
     public void addTooltipLine(TooltipMakerAPI tooltip, boolean expanded) {
         tooltip.addPara("Hull Deconstructor: pulls %s from this storage to use.", 10f, Misc.getHighlightColor(), "Empty Forge Templates");
+    }
+
+    @Override
+    public String getSpeedUpId() {
+        return getId();
+    }
+
+    @Override
+    public String getSpeedUpLabel() {
+        return "Accelerate";
+    }
+
+    @Override
+    public String getSpeedUpLore() {
+        return "The hull was built to withstand modern weapons. The relic cutting heads were built to take it apart.";
+    }
+
+    @Override
+    public int getSpeedUpDaysLeft() {
+        return currentDeconShipVar != null ? Math.max(daysRequired - daysPassed, 0) : 0;
+    }
+
+    @Override
+    public int getSpeedUpDaysTotal() {
+        return currentDeconShipVar != null ? daysRequired : 0;
+    }
+
+    @Override
+    public void speedUp(int days) {
+        daysPassed += days;
     }
 }

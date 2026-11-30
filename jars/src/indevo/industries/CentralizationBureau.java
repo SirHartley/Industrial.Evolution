@@ -5,29 +5,25 @@ import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.econ.*;
 import com.fs.starfarer.api.campaign.listeners.ColonyOtherFactorsListener;
-import com.fs.starfarer.api.combat.MutableStat;
-import com.fs.starfarer.api.impl.campaign.DebugFlags;
+import com.fs.starfarer.api.campaign.listeners.IndustryApplyListener;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
-import com.fs.starfarer.api.impl.campaign.ids.Industries;
-import com.fs.starfarer.api.impl.campaign.ids.Strings;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
+import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.IconRenderMode;
-import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
+import indevo.config.Setting;
 import indevo.ids.Ids;
+import indevo.industries.compatibility.AotdManager;
 import indevo.items.installable.SpecialItemEffectsRepo;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
-import indevo.utils.helper.StringHelper;
 import org.apache.log4j.Logger;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.*;
-import java.util.List;
 import java.util.*;
 
 import static indevo.items.installable.SpecialItemEffectsRepo.RANGE_LY_TWELVE;
@@ -43,8 +39,6 @@ public class CentralizationBureau extends BaseIndustry {
 
     private boolean aiCoreHasBeenSet = false;
     private Map<String, Integer> industryExistOnMultipleMap = new HashMap<>();
-    private Map<String, Integer> currentModSupply = new HashMap<>();
-    private Map<String, Integer> currentModDemand = new HashMap<>();
 
     @Override
     public void init(String id, MarketAPI market) {
@@ -62,23 +56,74 @@ public class CentralizationBureau extends BaseIndustry {
 
         industryExistOnMultipleMap = getIndustryExistOnMultipleMap();
 
-        if (market.isPlayerOwned() && isFunctional()) setCommoditySupply();
+        for (Industry ind : market.getIndustries()) applyBonus(ind);
         if (!market.isPlayerOwned()) AImode();
     }
 
     @Override
     public void unapply() {
         super.unapply();
-        unmodifyMutableSupDemStats();
+        for (Industry ind : market.getIndustries()) unmodify(ind);
+    }
+
+    // also called by BureauApplyListener after every industry apply, so the apply order does not matter
+    public void applyBonus(Industry ind) {
+        unmodify(ind);
+
+        int bonus = getBonus(ind);
+        if (bonus <= 0) return;
+
+        for (MutableCommodityQuantity sup : ind.getAllSupply()) {
+            sup.getQuantity().modifyFlatAlways(getModId(), bonus, getNameForModifier());
+        }
+
+        for (MutableCommodityQuantity dem : ind.getAllDemand()) {
+            dem.getQuantity().modifyFlatAlways(getModId(), bonus, getNameForModifier());
+        }
+    }
+
+    private void unmodify(Industry ind) {
+        if (ind == this) return;
+
+        for (MutableCommodityQuantity sup : ind.getAllSupply()) {
+            sup.getQuantity().unmodify(getModId());
+        }
+
+        for (MutableCommodityQuantity dem : ind.getAllDemand()) {
+            dem.getQuantity().unmodify(getModId());
+        }
+    }
+
+    private int getBonus(Industry ind) {
+        if (ind == this || !market.isPlayerOwned() || !isFunctional() || !ind.isFunctional()) return 0;
+        if (!MiscIE.getCSVSetFromMemory(Ids.BUREAU_LIST).contains(ind.getId())) return 0;
+
+        Integer count = industryExistOnMultipleMap.get(getFamilyId(ind.getId()));
+        return count == null ? 0 : clampToPermittedVal(count);
+    }
+
+    // upgrade chains count as one industry (heavyindustry/orbitalworks), only through whitelisted ids
+    private static String getFamilyId(String id) {
+        Set<String> allowedIds = MiscIE.getCSVSetFromMemory(Ids.BUREAU_LIST);
+        Set<String> seen = new HashSet<>();
+        String current = id;
+
+        while (seen.add(current)) {
+            IndustrySpecAPI spec = Global.getSettings().getIndustrySpec(current);
+            if (spec == null) break;
+
+            String downgrade = spec.getDowngrade();
+            if (downgrade == null || !allowedIds.contains(downgrade)) break;
+            current = downgrade;
+        }
+
+        return current;
     }
 
     private Map<String, Integer> getIndustryExistOnMultipleMap() {
-
-        //check other in system colonies for industries and compare to this one
-        //make a list with a key that contains every Industry with in system multiples found + amount
-
         Map<String, Integer> industryCountMap = new HashMap<>();
-        Set<String> targetIds = convertToLegalIDSet(market.getIndustries());
+        Set<String> localFamilies = getLocalFamilyIds();
+        if (localFamilies.isEmpty()) return industryCountMap;
 
         Set<MarketAPI> targetMarkets = new HashSet<>(MiscIE.getMarketsInLocation(market.getStarSystem(), market.getFactionId()));
 
@@ -94,76 +139,31 @@ public class CentralizationBureau extends BaseIndustry {
         for (MarketAPI m : targetMarkets) {
             if (m.getId().equals(market.getId())) continue;
 
-            for (String id : targetIds) {
-                if (id.equals(Ids.ADMANUF) && m.hasIndustry(Ids.ADMANUF)) {
-                    String localData = market.getIndustry(id).getSpecialItem().getId();
-                    String foreignData = m.getIndustry(id).getSpecialItem().getId();
+            Set<String> foreignFamilies = new HashSet<>();
+            for (Industry ind : m.getIndustries()) foreignFamilies.add(getFamilyId(ind.getId()));
 
-                    if (localData.equals(foreignData)) addOrIncrement(industryCountMap, id);
-
-                    //check for the opposite if it's HI/OW
-                } else if (id.equals(Industries.HEAVYINDUSTRY) || id.equals(Industries.ORBITALWORKS)) {
-                    if (m.hasIndustry(Industries.HEAVYINDUSTRY))
-                        addOrIncrement(industryCountMap, Industries.HEAVYINDUSTRY);
-                    if (m.hasIndustry(Industries.ORBITALWORKS))
-                        addOrIncrement(industryCountMap, Industries.ORBITALWORKS);
-                } else if (m.hasIndustry(id)) {
-                    addOrIncrement(industryCountMap, id);
-                }
+            for (String family : localFamilies) {
+                if (foreignFamilies.contains(family)) addOrIncrement(industryCountMap, family);
             }
         }
 
         return industryCountMap;
     }
 
+    private Set<String> getLocalFamilyIds() {
+        Set<String> s = new HashSet<>();
+        Set<String> allowedIds = MiscIE.getCSVSetFromMemory(Ids.BUREAU_LIST);
+
+        for (Industry industry : market.getIndustries()) {
+            if (allowedIds.contains(industry.getId())) s.add(getFamilyId(industry.getId()));
+        }
+
+        return s;
+    }
+
     @Override
     public boolean canInstallAICores() {
         return getSpecialItem() == null;
-    }
-
-    private void setCommoditySupply() {
-        unmodifyMutableSupDemStats();
-
-        //need two maps with the commodity id and the mod int value to bring to tooltip
-        Map<String, Integer> supplyMap = new HashMap<>();
-        Map<String, Integer> demandMap = new HashMap<>();
-
-        for (Map.Entry<String, Integer> industryExistMapEntry : industryExistOnMultipleMap.entrySet()) {
-            String key = industryExistMapEntry.getKey();
-            int val = industryExistMapEntry.getValue();
-
-            if (!market.hasIndustry(key)) continue;
-            Industry ind = market.getIndustry(key);
-
-            for (MutableCommodityQuantity sup : ind.getAllSupply()) {
-                int maxMod = clampToPermittedVal(val);
-                String commodityID = sup.getCommodityId();
-
-                if (!supplyMap.containsKey(commodityID) || supplyMap.get(commodityID) < maxMod)
-                    supplyMap.put(commodityID, maxMod);
-
-                sup.getQuantity().modifyFlatAlways(
-                        getModId(),
-                        maxMod,
-                        getNameForModifier());
-            }
-
-            for (MutableCommodityQuantity dem : ind.getAllDemand()) {
-                int maxMod = clampToPermittedVal(val);
-                String commodityID = dem.getCommodityId();
-
-                if (!demandMap.containsKey(commodityID) || demandMap.get(commodityID) < maxMod)
-                    demandMap.put(commodityID, maxMod);
-
-                dem.getQuantity().modifyFlatAlways(
-                        getModId(),
-                        maxMod,
-                        getNameForModifier());
-            }
-        }
-
-        currentModSupply = supplyMap;
-        currentModDemand = demandMap;
     }
 
     private boolean coreIdIsAtWorst(String id) {
@@ -218,36 +218,8 @@ public class CentralizationBureau extends BaseIndustry {
         }
     }
 
-    private void unmodifyMutableSupDemStats() {
-        for (Map.Entry<String, Integer> industryExistMapEntry : industryExistOnMultipleMap.entrySet()) {
-            String key = industryExistMapEntry.getKey();
-
-            if (!market.hasIndustry(key)) continue;
-            Industry ind = market.getIndustry(key);
-
-            for (MutableCommodityQuantity sup : ind.getAllSupply()) {
-                sup.getQuantity().unmodify(getModId());
-            }
-
-            for (MutableCommodityQuantity dem : ind.getAllDemand()) {
-                dem.getQuantity().unmodify(getModId());
-            }
-        }
-    }
-
     private int getHighestIndAmt() {
         return industryExistOnMultipleMap == null || industryExistOnMultipleMap.isEmpty() ? 0 : Collections.max(industryExistOnMultipleMap.values());
-    }
-
-    private Set<String> convertToLegalIDSet(List<Industry> indList) {
-        Set<String> s = new HashSet<>();
-        Set<String> allowedIds = MiscIE.getCSVSetFromMemory(Ids.BUREAU_LIST);
-
-        for (Industry industry : indList) {
-            if (allowedIds.contains(industry.getId())) s.add(industry.getId());
-        }
-
-        return s;
     }
 
     private void addOrIncrement(Map<String, Integer> map, String id) {
@@ -265,14 +237,15 @@ public class CentralizationBureau extends BaseIndustry {
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.ADINFRA)
+        return Setting.ADINFRA.enabled()
                 && super.isAvailableToBuild()
-                && isOnlyInfraInSystem();
+                && isOnlyInfraInSystem()
+                && AotdManager.isResearched(this);
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.ADINFRA);
+        return super.showWhenUnavailable() && Setting.ADINFRA.enabled();
     }
 
     private boolean isOnlyInfraInSystem() {
@@ -281,12 +254,15 @@ public class CentralizationBureau extends BaseIndustry {
 
     @Override
     public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
         if (!super.isAvailableToBuild()) {
             return super.getUnavailableReason();
         }
 
         if (!isOnlyInfraInSystem()) {
-            return StringHelper.getString(getId(), "onlyOneInstanceAllowed");
+            return "There can only be one Centralization Bureau in a star system.";
         } else {
             return super.getUnavailableReason();
         }
@@ -299,6 +275,10 @@ public class CentralizationBureau extends BaseIndustry {
 
     @Override
     protected void addRightAfterDescriptionSection(TooltipMakerAPI tooltip, IndustryTooltipMode mode) {
+        if (mode != IndustryTooltipMode.QUEUED && !isBuilding() && getAICoreId() == null && getSpecialItem() == null) {
+            tooltip.addPara("%s", 10f, Misc.getHighlightColor(), "This structure requires an AI core to function.");
+        }
+
         if (!market.isPlayerOwned()) {
             return;
         }
@@ -309,24 +289,24 @@ public class CentralizationBureau extends BaseIndustry {
             Color bad = Misc.getNegativeHighlightColor();
 
             if (industryExistOnMultipleMap.isEmpty()) {
-                String s = StringHelper.getString(getId(), "noDuplicates");
+                String s = "There are no duplicate industries in this system.";
                 Color c = currTooltipMode == IndustryTooltipMode.ADD_INDUSTRY ? highlight : bad;
                 tooltip.addPara("%s", opad, c, s);
             }
 
             if (isFunctional()) {
                 if (coreIsSufficient()) {
-                    String sufficient = StringHelper.getString(getId(), "sufficient");
+                    String sufficient = "sufficient";
                     tooltip.addPara(
-                            StringHelper.getStringAndSubstituteToken(getId(), "aiCoreSufficient", "$sufficient", sufficient),
+                            "The AI core installed in this structure is " + sufficient + ".",
                             opad,
                             Misc.getPositiveHighlightColor(),
                             sufficient);
 
                 } else if (!industryExistOnMultipleMap.isEmpty()) {
-                    String insufficient = StringHelper.getString(getId(), "insufficient");
+                    String insufficient = "insufficient";
                     tooltip.addPara(
-                            StringHelper.getStringAndSubstituteToken(getId(), "aiCoreInsufficient", "$insufficient", insufficient),
+                            "The AI core installed in this structure is " + insufficient + ". Maximum supported bonus: %s",
                             opad,
                             Misc.getNegativeHighlightColor(),
                             getMaxSupportedInd() + "");
@@ -335,14 +315,59 @@ public class CentralizationBureau extends BaseIndustry {
         }
     }
 
+    @Override
+    protected void addPostSupplySection(TooltipMakerAPI tooltip, boolean hasSupply, IndustryTooltipMode mode) {
+        super.addPostSupplySection(tooltip, hasSupply, mode);
+        addBoostSection(tooltip, getBoosts(true), "Additional production output", IconRenderMode.GREEN);
+    }
+
+    @Override
+    protected void addPostDemandSection(TooltipMakerAPI tooltip, boolean hasDemand, IndustryTooltipMode mode) {
+        super.addPostDemandSection(tooltip, hasDemand, mode);
+        addBoostSection(tooltip, getBoosts(false), "Additional demand requirements", IconRenderMode.NORMAL);
+    }
+
+    private Map<String, Integer> getBoosts(boolean supply) {
+        Map<String, Integer> boosts = new HashMap<>();
+
+        for (Industry ind : market.getIndustries()) {
+            int bonus = getBonus(ind);
+            if (bonus <= 0) continue;
+
+            for (MutableCommodityQuantity q : supply ? ind.getAllSupply() : ind.getAllDemand()) {
+                Integer current = boosts.get(q.getCommodityId());
+                if (current == null || current < bonus) boosts.put(q.getCommodityId(), bonus);
+            }
+        }
+
+        return boosts;
+    }
+
+    private void addBoostSection(TooltipMakerAPI tooltip, Map<String, Integer> boosts, String heading, IconRenderMode iconMode) {
+        if (boosts.isEmpty() || !isFunctional()) return;
+
+        float opad = 10f;
+        FactionAPI faction = market.getFaction();
+
+        tooltip.addSectionHeading(heading, faction.getBaseUIColor(), faction.getDarkUIColor(), Alignment.MID, opad);
+        tooltip.beginIconGroup();
+        tooltip.setIconSpacingMedium();
+
+        for (Map.Entry<String, Integer> curr : boosts.entrySet()) {
+            int qty = curr.getValue();
+            if (qty > 0) tooltip.addIcons(market.getCommodityData(curr.getKey()), qty, iconMode);
+        }
+
+        tooltip.addIconGroup(32, 3, opad);
+    }
+
 //AI core handling
 
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "aCoreEffect");
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String effect = "The maximum bonus production this high level intelligence can provide is %s";
         String highlightString = ALPHA_MAX_IND + "";
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -359,9 +384,8 @@ public class CentralizationBureau extends BaseIndustry {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "bCoreEffect");
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String effect = "The maximum bonus production this intelligence can provide is %s";
         String highlightString = BETA_MAX_IND + "";
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -378,9 +402,8 @@ public class CentralizationBureau extends BaseIndustry {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "gCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "gCoreEffect");
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Gamma-level AI core. " : "Gamma-level AI core currently assigned. ";
+        String effect = "The maximum bonus production this low level intelligence can provide is %s";
         String highlightString = GAMMA_MAX_IND + "";
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -399,288 +422,6 @@ public class CentralizationBureau extends BaseIndustry {
 
     @Override
     protected void updateAICoreToSupplyAndDemandModifiers() {
-    }
-
-//Tooltip and descriptions:
-
-    @Override
-    public void createTooltip(IndustryTooltipMode mode, TooltipMakerAPI tooltip, boolean expanded) {
-        currTooltipMode = mode;
-        String cat = "IndEvo_BaseIndustryTooltips";
-
-        float pad = 3f;
-        float opad = 10f;
-
-        FactionAPI faction = market.getFaction();
-        Color color = faction.getBaseUIColor();
-        Color dark = faction.getDarkUIColor();
-
-        Color gray = Misc.getGrayColor();
-        Color highlight = Misc.getHighlightColor();
-        Color bad = Misc.getNegativeHighlightColor();
-
-
-        MarketAPI copy = market.clone();
-        MarketAPI orig = market;
-
-        market = copy;
-        boolean needToAddIndustry = !market.hasIndustry(getId());
-        //addDialogMode = true;
-        if (needToAddIndustry) market.getIndustries().add(this);
-
-        if (mode != IndustryTooltipMode.NORMAL) {
-            market.clearCommodities();
-            for (CommodityOnMarketAPI curr : market.getAllCommodities()) {
-                curr.getAvailableStat().setBaseValue(100);
-            }
-        }
-
-        market.reapplyConditions();
-        reapply();
-
-        String type = "";
-        if (isIndustry()) type = StringHelper.getString(cat, "t1");
-        if (isStructure()) type = StringHelper.getString(cat, "t2");
-
-        tooltip.addTitle(getCurrentName() + type, color);
-
-        String desc = spec.getDesc();
-        String override = getDescriptionOverride();
-        if (override != null) {
-            desc = override;
-        }
-        desc = Global.getSector().getRules().performTokenReplacement(null, desc, market.getPrimaryEntity(), null);
-
-        tooltip.addPara(desc, opad);
-
-        if (isIndustry() && (mode == IndustryTooltipMode.ADD_INDUSTRY ||
-                mode == IndustryTooltipMode.UPGRADE ||
-                mode == IndustryTooltipMode.DOWNGRADE)
-        ) {
-            int num = Misc.getNumIndustries(market);
-            int max = Misc.getMaxIndustries(market);
-
-            // during the creation of the tooltip, the market has both the current industry
-            // and the upgrade/downgrade. So if this upgrade/downgrade counts as an industry, it'd count double if
-            // the current one is also an industry. Thus reduce num by 1 if that's the case.
-            if (isIndustry()) {
-                if (mode == IndustryTooltipMode.UPGRADE) {
-                    for (Industry curr : market.getIndustries()) {
-                        if (getSpec().getId().equals(curr.getSpec().getUpgrade())) {
-                            if (curr.isIndustry()) {
-                                num--;
-                            }
-                            break;
-                        }
-                    }
-                } else if (mode == IndustryTooltipMode.DOWNGRADE) {
-                    for (Industry curr : market.getIndustries()) {
-                        if (getSpec().getId().equals(curr.getSpec().getDowngrade())) {
-                            if (curr.isIndustry()) {
-                                num--;
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-
-            Color c = gray;
-            c = Misc.getTextColor();
-            Color h1 = highlight;
-            if (num > max) {// || (num >= max && mode == IndustryTooltipMode.ADD_INDUSTRY)) {
-                //c = bad;
-                h1 = bad;
-                num--;
-
-                tooltip.addPara(StringHelper.getString(cat, "t3"), bad, opad);
-            }
-        }
-
-        addRightAfterDescriptionSection(tooltip, mode);
-
-        if (isDisrupted()) {
-            int left = (int) getDisruptedDays();
-            if (left < 1) left = 1;
-
-            tooltip.addPara(StringHelper.getStringAndSubstituteToken(cat, "t4", "$days", StringHelper.getDayOrDays(left)),
-                    opad, Misc.getNegativeHighlightColor(), highlight, "" + left);
-        }
-
-        if (DebugFlags.COLONY_DEBUG || market.isPlayerOwned()) {
-            if (mode == IndustryTooltipMode.NORMAL) {
-                if (getSpec().getUpgrade() != null && !isBuilding()) {
-                    tooltip.addPara(StringHelper.getString(cat, "t5"), Misc.getPositiveHighlightColor(), opad);
-                } else {
-                    tooltip.addPara(StringHelper.getString(cat, "t6"), Misc.getPositiveHighlightColor(), opad);
-                }
-                //tooltip.addPara("Click to manage", market.getFaction().getBrightUIColor(), opad);
-            }
-        }
-
-        if (mode == IndustryTooltipMode.QUEUED) {
-            tooltip.addPara(StringHelper.getString(cat, "t7"), Misc.getPositiveHighlightColor(), opad);
-            tooltip.addPara(StringHelper.getString(cat, "t8"), opad);
-
-            int left = (int) (getSpec().getBuildTime());
-            if (left < 1) left = 1;
-            tooltip.addPara(StringHelper.getStringAndSubstituteToken(cat, "t9", "$days", StringHelper.getDayOrDays(left)), opad, highlight, "" + left);
-
-            //return;
-        } else if (!isFunctional() && mode == IndustryTooltipMode.NORMAL && isBuilding()) {
-            tooltip.addPara(StringHelper.getString(cat, "t10"), opad);
-
-            int left = (int) (buildTime - buildProgress);
-            if (left < 1) left = 1;
-            tooltip.addPara(StringHelper.getStringAndSubstituteToken(cat, "t11", "$days", StringHelper.getDayOrDays(left)), opad, highlight, "" + left);
-        } else if (!isFunctional() && getAICoreId() == null) {
-            tooltip.addPara("%s", opad, highlight, StringHelper.getString(getId(), "noAICore"));
-        }
-
-        if (!isAvailableToBuild() &&
-                (mode == IndustryTooltipMode.ADD_INDUSTRY ||
-                        mode == IndustryTooltipMode.UPGRADE ||
-                        mode == IndustryTooltipMode.DOWNGRADE)) {
-            String reason = getUnavailableReason();
-            if (reason != null) {
-                tooltip.addPara(reason, bad, opad);
-            }
-        }
-
-        boolean category = getSpec().hasTag(Industries.TAG_PARENT);
-
-        if (!category) {
-            int credits = (int) Global.getSector().getPlayerFleet().getCargo().getCredits().get();
-            String creditsStr = Misc.getDGSCredits(credits);
-            if (mode == IndustryTooltipMode.UPGRADE || mode == IndustryTooltipMode.ADD_INDUSTRY) {
-                int cost = (int) getBuildCost();
-                String costStr = Misc.getDGSCredits(cost);
-
-                int days = (int) getBuildTime();
-
-                LabelAPI label = null;
-                if (mode == IndustryTooltipMode.UPGRADE) {
-                    label = tooltip.addPara(StringHelper.getStringAndSubstituteToken(cat, "t12", "$days", StringHelper.getDayOrDays(days)), opad,
-                            highlight, costStr, "" + days, creditsStr);
-                } else {
-                    label = tooltip.addPara(StringHelper.getStringAndSubstituteToken(cat, "t13", "$days", StringHelper.getDayOrDays(days)), opad,
-                            highlight, costStr, "" + days, creditsStr);
-                }
-                label.setHighlight(costStr, "" + days, creditsStr);
-                if (credits >= cost) {
-                    label.setHighlightColors(highlight, highlight, highlight);
-                } else {
-                    label.setHighlightColors(bad, highlight, highlight);
-                }
-            } else if (mode == IndustryTooltipMode.DOWNGRADE) {
-                float refundFraction = Global.getSettings().getFloat("industryRefundFraction");
-                int cost = (int) (getBuildCost() * refundFraction);
-                String refundStr = Misc.getDGSCredits(cost);
-
-                tooltip.addPara(StringHelper.getString(cat, "t14"), opad, highlight, refundStr);
-            }
-
-
-            addPostDescriptionSection(tooltip, mode);
-
-            if (!getIncome().isUnmodified()) {
-                int income = getIncome().getModifiedInt();
-                tooltip.addPara(StringHelper.getString(cat, "t15"), opad, highlight, Misc.getDGSCredits(income));
-                tooltip.addStatModGrid(250, 65, 10, pad, getIncome(), true, new TooltipMakerAPI.StatModValueGetter() {
-                    public String getPercentValue(MutableStat.StatMod mod) {
-                        return null;
-                    }
-
-                    public String getMultValue(MutableStat.StatMod mod) {
-                        return null;
-                    }
-
-                    public Color getModColor(MutableStat.StatMod mod) {
-                        return null;
-                    }
-
-                    public String getFlatValue(MutableStat.StatMod mod) {
-                        return Misc.getWithDGS(mod.value) + Strings.C;
-                    }
-                });
-            }
-
-            if (!getUpkeep().isUnmodified()) {
-                int upkeep = getUpkeep().getModifiedInt();
-                tooltip.addPara(StringHelper.getString(cat, "t16"), opad, highlight, Misc.getDGSCredits(upkeep));
-                tooltip.addStatModGrid(250, 65, 10, pad, getUpkeep(), true, new TooltipMakerAPI.StatModValueGetter() {
-                    public String getPercentValue(MutableStat.StatMod mod) {
-                        return null;
-                    }
-
-                    public String getMultValue(MutableStat.StatMod mod) {
-                        return null;
-                    }
-
-                    public Color getModColor(MutableStat.StatMod mod) {
-                        return null;
-                    }
-
-                    public String getFlatValue(MutableStat.StatMod mod) {
-                        return Misc.getWithDGS(mod.value) + Strings.C;
-                    }
-                });
-            }
-
-            addPostUpkeepSection(tooltip, mode);
-
-            boolean hasSupply = !currentModSupply.isEmpty();
-            boolean hasDemand = !currentModDemand.isEmpty();
-
-            float maxIconsPerRow = 10f;
-
-            if (hasSupply && isFunctional()) {
-                tooltip.addSectionHeading(StringHelper.getString(getId(), "additionalOutputs"), color, dark, Alignment.MID, opad);
-                tooltip.beginIconGroup();
-                tooltip.setIconSpacingMedium();
-
-                for (Map.Entry<String, Integer> curr : currentModSupply.entrySet()) {
-                    int qty = curr.getValue();
-                    if (qty > 0) tooltip.addIcons(market.getCommodityData(curr.getKey()), qty, IconRenderMode.GREEN);
-                }
-
-                int rows = 3;
-                tooltip.addIconGroup(32, rows, opad);
-            }
-
-            addPostSupplySection(tooltip, hasSupply, mode);
-
-            if (hasDemand && isFunctional()) {
-                tooltip.addSectionHeading(StringHelper.getString(getId(), "additionalDemands"), color, dark, Alignment.MID, opad);
-                tooltip.beginIconGroup();
-                tooltip.setIconSpacingMedium();
-
-                for (Map.Entry<String, Integer> curr : currentModDemand.entrySet()) {
-                    int qty = curr.getValue();
-                    if (qty > 0) tooltip.addIcons(orig.getCommodityData(curr.getKey()), qty, IconRenderMode.NORMAL);
-                }
-
-                int rows = 3;
-                tooltip.addIconGroup(32, rows, opad);
-            }
-
-            addPostDemandSection(tooltip, hasDemand, mode);
-
-            if (!needToAddIndustry) {
-                addInstalledItemsSection(mode, tooltip, expanded);
-            }
-
-            tooltip.addPara(StringHelper.getString(cat, "t19"), gray, opad);
-        }
-
-        if (needToAddIndustry) {
-            unapply();
-            market.getIndustries().remove(this);
-        }
-        market = orig;
-        if (!needToAddIndustry) {
-            reapply();
-        }
     }
 
     public static Pair<MarketAPI, Float> getNearestBureauWithItem(Vector2f locInHyper) {
@@ -725,6 +466,21 @@ public class CentralizationBureau extends BaseIndustry {
         return marketAPISet;
     }
 
+    public static class BureauApplyListener implements IndustryApplyListener {
+        public void reportIndustryAboutToBeApplied(Industry ind) {
+        }
+
+        public void reportIndustryApplied(Industry ind) {
+            if (ind instanceof CentralizationBureau) return;
+
+            MarketAPI market = ind.getMarket();
+            if (market == null) return;
+
+            Industry bureau = market.getIndustry(Ids.ADINFRA);
+            if (bureau instanceof CentralizationBureau) ((CentralizationBureau) bureau).applyBonus(ind);
+        }
+    }
+
     //register this in mod plugin
     public static class BureauFactor implements ColonyOtherFactorsListener {
         public boolean isActiveFactorFor(SectorEntityToken entity) {
@@ -764,5 +520,4 @@ public class CentralizationBureau extends BaseIndustry {
             }
         }
     }
-
 }

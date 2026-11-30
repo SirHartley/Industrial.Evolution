@@ -8,25 +8,25 @@ import com.fs.starfarer.api.campaign.SpecialItemData;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.InstallableIndustryItemPlugin;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
-import com.fs.starfarer.api.campaign.econ.MonthlyReport;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.ShipHullSpecAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.ids.*;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
-import com.fs.starfarer.api.impl.campaign.shared.SharedData;
 import com.fs.starfarer.api.loading.HullModSpecAPI;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.achievements.Achievements;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.items.ForgeTemplateItemPlugin;
-import indevo.items.installable.ForgeTemplateInstallableItemPlugin;
+import indevo.utils.helper.BillingHelper;
+import indevo.utils.helper.ExtModeHelper;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
 import org.apache.log4j.Logger;
@@ -102,17 +102,10 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
     }
 
     @Override
-    public void advance(float amount) {
-        super.advance(amount);
-        addSharedSubmarket();
-    }
-
-    @Override
     public void unapply() {
         super.unapply();
 
         Global.getSector().getListenerManager().removeListener(this);
-        removeSharedSubmarket();
     }
 
     private void autoFeed() {
@@ -141,8 +134,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
         autoFeed();
 
-        if (getSpecialItem() != null
-                && getSpecialItem().getId().contains(ItemIds.FORGETEMPLATE + "_")
+        if (ForgeTemplateItemPlugin.isForgeTemplate(getSpecialItem())
                 && currentShip == null) {
 
             boolean successful = initConstruction();
@@ -155,7 +147,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
         } else if (currentShip != null) {
             if (daysRequired <= daysPassed || debug) {
-                boolean toStorage = !Settings.getBoolean(Settings.DERELICT_DELIVER_TO_GATHERING);
+                boolean toStorage = !Setting.DERELICT_DELIVER_TO_GATHERING.enabled();
 
                 MarketAPI gather = MiscIE.getMarketForStorage(market);
                 MarketAPI target = toStorage ? market : gather;
@@ -166,7 +158,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
                 if (successful) {
                     float cost = getConstructionCost(currentShip);
                     addCompletedMessage(cost, target);
-                    chargeCosts(cost);
+                    BillingHelper.charge(this, "printing", "Hull printing", cost);
 
                     //don't reset before the message has been set, as it uses currentDeconShipVar for reporting!
                     resetConstructionVariables();
@@ -200,7 +192,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
             }
 
             //ship item to target
-            if (Settings.getBoolean(Settings.HULLFORGE_AUTO_DELIVER_TO_CLOSEST_LAB)) {
+            if (Setting.HULLFORGE_AUTO_DELIVER_TO_CLOSEST_LAB.enabled()) {
                 MarketAPI target = MiscIE.getClosestMarketWithIndustry(market, targetIndustryId);
 
                 if (target != null) {
@@ -215,7 +207,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
             }
 
             //else deposit in target cargo
-            boolean toStorage = !Settings.getBoolean(Settings.DERELICT_DELIVER_TO_GATHERING);
+            boolean toStorage = !Setting.DERELICT_DELIVER_TO_GATHERING.enabled();
 
             MarketAPI gather = market.getFaction().getProduction().getGatheringPoint();
             MarketAPI target = toStorage ? market : gather;
@@ -228,7 +220,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
             }
 
             //deposit template if not on autobuild
-        } else if (!Settings.getBoolean(Settings.HULLFORGE_AUTO_QUEUE_SHIPS_UNTIL_EMPTY)) {
+        } else if (!Setting.HULLFORGE_AUTO_QUEUE_SHIPS_UNTIL_EMPTY.enabled()) {
             if (market.hasSubmarket(Submarkets.SUBMARKET_STORAGE)) {
                 market.getSubmarket(Submarkets.SUBMARKET_STORAGE).getCargo().addSpecial(getSpecialItem(), 1);
                 setSpecialItem(null);
@@ -243,8 +235,9 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
     }
 
     private boolean initConstruction() {
-        if (Global.getSettings().getHullSpec(getSpecialItem().getData()) != null) {
-            currentShip = Global.getSettings().getHullSpec(getSpecialItem().getData());
+        String hullId = ForgeTemplateItemPlugin.getHullId(getSpecialItem());
+        if (hullId != null && Global.getSettings().getHullSpec(hullId) != null) {
+            currentShip = Global.getSettings().getHullSpec(hullId);
             daysRequired = getRequiredDaysForHull(currentShip);
             return true;
         }
@@ -267,10 +260,10 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
     private int getRequiredDaysForHull(ShipHullSpecAPI ship) {
         Map<ShipAPI.HullSize, Integer> dayMap = new HashMap<>();
-        dayMap.put(ShipAPI.HullSize.FRIGATE, Settings.getInt(Settings.HULLFORGE_DAYS_FRIGATE));
-        dayMap.put(ShipAPI.HullSize.DESTROYER, Settings.getInt(Settings.HULLFORGE_DAYS_DESTROYER));
-        dayMap.put(ShipAPI.HullSize.CRUISER, Settings.getInt(Settings.HULLFORGE_DAYS_CRUISER));
-        dayMap.put(ShipAPI.HullSize.CAPITAL_SHIP, Settings.getInt(Settings.HULLFORGE_DAYS_CAPITAL_SHIP));
+        dayMap.put(ShipAPI.HullSize.FRIGATE, Setting.HULLFORGE_DAYS_FRIGATE.intValue());
+        dayMap.put(ShipAPI.HullSize.DESTROYER, Setting.HULLFORGE_DAYS_DESTROYER.intValue());
+        dayMap.put(ShipAPI.HullSize.CRUISER, Setting.HULLFORGE_DAYS_CRUISER.intValue());
+        dayMap.put(ShipAPI.HullSize.CAPITAL_SHIP, Setting.HULLFORGE_DAYS_CAPITAL_SHIP.intValue());
 
         return dayMap.get(ship.getHullSize());
     }
@@ -282,6 +275,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
             FleetMemberAPI ship = ForgeTemplateItemPlugin.createNakedFleetMemberFromForgeTemplate(data);
             ForgeTemplateItemPlugin.addPrintDefectDMods(ship, ftQualityLevel, random);
+            if (market.isPlayerOwned() && ship.getVariant().hasHullMod(Ids.DEFECTS_HIGH)) Achievements.complete(Achievements.ITS_A_FEATURE);
 
             if (getAiCoreIdNotNull().equals(Commodities.ALPHA_CORE)) {
                 if (market.getName().toLowerCase().equals("eurobeat") || Global.getSettings().getBoolean("IndEvo_ToggleMagicRandomSelector"))
@@ -292,7 +286,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
             toMarket.getSubmarket(Submarkets.SUBMARKET_STORAGE).getCargo().getMothballedShips().addFleetMember(ship);
 
             //reduce charge count
-            setSpecialItem(ForgeTemplateItemPlugin.incrementForgeTemplateData(getSpecialItem(), -1));
+            setSpecialItem(ForgeTemplateItemPlugin.useCharge(getSpecialItem()));
         } else {
             return false;
         }
@@ -443,17 +437,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
     private float getConstructionCost(ShipHullSpecAPI ship) {
         float bonus = getAiCoreIdNotNull().equals(Commodities.BETA_CORE) ? BETA_CORE_COST_RED_MULT : 1f;
-        return (ship.getBaseValue() * 0.2f) * bonus;
-    }
-
-    private void chargeCosts(float cost) {
-        MonthlyReport report = SharedData.getData().getCurrentReport();
-        MonthlyReport.FDNode marketsNode = report.getNode(MonthlyReport.OUTPOSTS);
-        MonthlyReport.FDNode mNode = report.getNode(marketsNode, market.getId());
-        MonthlyReport.FDNode indNode = report.getNode(mNode, "industries");
-        MonthlyReport.FDNode iNode = report.getNode(indNode, getId());
-
-        iNode.upkeep += cost;
+        return (ship.getBaseValue() * 0.2f) * ExtModeHelper.shipBuyPriceMult(ship.getHullSize()) * bonus;
     }
 
     @Override
@@ -480,13 +464,8 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
     @Override
     public java.util.List<InstallableIndustryItemPlugin> getInstallableItems() {
-
-        ArrayList<InstallableIndustryItemPlugin> list = new ArrayList<>();
-        if (currentShip == null) {
-            list.add(new ForgeTemplateInstallableItemPlugin(this));
-        }
-
-        return list;
+        if (currentShip != null) return new ArrayList<>();
+        return super.getInstallableItems();
     }
 
     private String getAiCoreIdNotNull() {
@@ -532,7 +511,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
     }
 
     private void addCompletedMessage(float cost, MarketAPI target) {
-        int c = ForgeTemplateItemPlugin.getForgeTemplateCharges(getSpecialItem().getId());
+        int c = ForgeTemplateItemPlugin.getCharges(getSpecialItem());
         String s = c > 1 ? c + " charges" : c + " charge";
         s = c < 1 ? "no charges" : s;
 
@@ -570,10 +549,9 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "aCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "aCoreEffect", "$aCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String coreHighlights = "increased construction errors.";
+        String effect = "Adds two permanent hullmods to the ship. The AI will try to integrate fitting modifications, causing " + coreHighlights;
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
@@ -589,10 +567,9 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "bCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "bCoreEffect", "$bCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String coreHighlights = "increase construction errors.";
+        String effect = "Causes Forge Templates to have a chance not to degrade when empty, and reduces construction costs - but will " + coreHighlights;
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
@@ -608,10 +585,9 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "gCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "gCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "gCoreEffect", "$gCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Gamma-level AI core. " : "Gamma-level AI core currently assigned. ";
+        String coreHighlights = "decreased construction errors.";
+        String effect = "Reduces upkeep by %s while no ship is being deconstructed, and Forge Templates have " + coreHighlights;
         String[] highlightString = new String[]{StringHelper.getAbsPercentString(GAMMA_CORE_UPKEEP_RED_MULT, true), coreHighlights};
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -650,7 +626,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
 
         switch (MiscIE.getAiCoreIdNotNull(this)) {
             case Commodities.GAMMA_CORE:
-                name = StringHelper.getString("IndEvo_AICores", "gCoreStatModAssigned");
+                name = "Gamma Core assigned";
 
                 if (currentShip == null)
                     this.getUpkeep().modifyMult("ind_core", GAMMA_CORE_UPKEEP_RED_MULT, name);
@@ -666,7 +642,7 @@ public class HullForge extends BaseForgeTemplateUser implements NewDayListener {
     @Override
     public boolean isLegalOnSharedSubmarket(CargoStackAPI stack) {
         if (!stack.isSpecialStack()) return false;
-        return stack.getSpecialItemSpecIfSpecial().getId().contains(ItemIds.FORGETEMPLATE);
+        return ForgeTemplateItemPlugin.isForgeTemplate(stack.getSpecialDataIfSpecial());
     }
 
     @Override

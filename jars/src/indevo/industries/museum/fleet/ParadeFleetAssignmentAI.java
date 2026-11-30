@@ -62,11 +62,11 @@ public class ParadeFleetAssignmentAI extends BaseAssignmentAI implements FleetEv
 
         fleet.addAssignment(FleetAssignment.ORBIT_PASSIVE,
                 targetMarket.getPrimaryEntity(),
-                31f,
+                paradeOrbitTimeDays,
                 "Parading",
                 false,
-                () -> addParadeConditionToMarket(targetMarket),
-                () -> removeParadeConditionFromMarket(targetMarket));
+                new ParadeConditionScript(targetMarketId, true),
+                new ParadeConditionScript(targetMarketId, false));
 
         fleet.addAssignment(FleetAssignment.GO_TO_LOCATION_AND_DESPAWN,
                 sourceMarket.getPrimaryEntity(),
@@ -90,15 +90,20 @@ public class ParadeFleetAssignmentAI extends BaseAssignmentAI implements FleetEv
         fleet.addTag(FLEET_RETURNING_TAG);
     }
 
+    //the parade ended when the fleet left, the target can host the next one by now
+    public boolean isReturning() {
+        return fleet.getCurrentAssignment() != null && fleet.getCurrentAssignment().getAssignment() == FleetAssignment.GO_TO_LOCATION_AND_DESPAWN;
+    }
+
     public String getTargetMarketId() {
         return targetMarketId;
     }
 
-    public void addParadeConditionToMarket(MarketAPI market){
+    public static void addParadeConditionToMarket(MarketAPI market){
         market.addCondition(Ids.COND_PARADE);
     }
 
-    public void removeParadeConditionFromMarket(MarketAPI market){
+    public static void removeParadeConditionFromMarket(MarketAPI market){
 
         for(MarketConditionAPI cond : new ArrayList<>(market.getConditions())){
             if (cond.getId().equals(Ids.COND_PARADE)) market.removeSpecificCondition(cond.getIdForPluginModifications());
@@ -113,11 +118,8 @@ public class ParadeFleetAssignmentAI extends BaseAssignmentAI implements FleetEv
         if (fleet != null) {
             fleet.removeEventListener(this);
 
-            MarketAPI sourceMarket = Global.getSector().getEconomy().getMarket(sourceMarketId);
             MarketAPI targetMarket = Global.getSector().getEconomy().getMarket(targetMarketId);
-
-            if (sourceMarket != null) removeParadeConditionFromMarket(sourceMarket);
-            if (targetMarket != null) removeParadeConditionFromMarket(targetMarket);
+            if (targetMarket != null && !isReturning()) removeParadeConditionFromMarket(targetMarket);
         }
     }
 

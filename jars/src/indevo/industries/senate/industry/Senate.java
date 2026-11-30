@@ -4,15 +4,16 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
-import com.fs.starfarer.api.campaign.econ.MarketConditionAPI;
 import com.fs.starfarer.api.campaign.listeners.ColonyOtherFactorsListener;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
+import indevo.config.Setting;
 import indevo.ids.Ids;
+import indevo.industries.compatibility.AotdManager;
+import indevo.industries.senate.EdictHelper;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.*;
@@ -35,12 +36,21 @@ public class Senate extends BaseIndustry {
     }
 
     @Override
+    public void notifyBeingRemoved(MarketAPI.MarketInteractionMode mode, boolean forUpgrade) {
+        super.notifyBeingRemoved(mode, forUpgrade);
+        if (!forUpgrade) EdictHelper.cancelEdictsOf(market);
+    }
+
+    @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.SENATE) && MiscIE.isOnlyInstanceInSystemExcludeMarket(getId(), market.getStarSystem(), market, market.getFaction()) && super.isAvailableToBuild();
+        return Setting.SENATE.enabled() && MiscIE.isOnlyInstanceInSystemExcludeMarket(getId(), market.getStarSystem(), market, market.getFaction()) && super.isAvailableToBuild() && AotdManager.isResearched(this);
     }
 
     @Override
     public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
         if (!super.isAvailableToBuild()) {
             return super.getUnavailableReason();
         }
@@ -54,18 +64,14 @@ public class Senate extends BaseIndustry {
 
     private boolean systemHasEdict() {
         for (MarketAPI market : MiscIE.getMarketsInLocation(this.market.getStarSystem(), this.market.getFactionId())) {
-            for (MarketConditionAPI cond : market.getConditions()) {
-                if (cond.getIdForPluginModifications().contains("edict")) {
-                    return true;
-                }
-            }
+            if (EdictHelper.getActiveEdict(market) != null) return true;
         }
         return false;
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.SENATE);
+        return super.showWhenUnavailable() && Setting.SENATE.enabled();
     }
 
     @Override
@@ -81,7 +87,7 @@ public class Senate extends BaseIndustry {
                 if (currTooltipMode == IndustryTooltipMode.ADD_INDUSTRY) {
                     tooltip.addPara("%s", 10F, Misc.getHighlightColor(), new String[]{"A senate allows you to issue Edicts on all colonies in the system."});
                 } else {
-                    tooltip.addPara("%s", 10F, Misc.getPositiveHighlightColor(), new String[]{"You can issue an edict from the main colony menu."});
+                    tooltip.addPara("%s", 10F, Misc.getPositiveHighlightColor(), new String[]{"Visit the Senate to issue Edicts on the colonies in its range."});
                 }
             }
         }

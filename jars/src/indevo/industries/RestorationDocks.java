@@ -4,7 +4,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.comm.CommMessageAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
-import com.fs.starfarer.api.campaign.econ.MonthlyReport;
+import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.campaign.listeners.EconomyTickListener;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
@@ -19,17 +19,19 @@ import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
-import com.fs.starfarer.api.impl.campaign.shared.SharedData;
 import com.fs.starfarer.api.loading.HullModSpecAPI;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
-import indevo.submarkets.script.SubMarketAddOrRemovePlugin;
+import indevo.industries.compatibility.AotdManager;
+import indevo.submarkets.IndustrySubmarkets;
+import indevo.utils.helper.BillingHelper;
+import indevo.utils.helper.ExtModeHelper;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 
 import java.awt.*;
@@ -46,7 +48,6 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
     private static final float BASE_COST_RED_MULT = 1F;
     private static final int GAMMA_CORE_MAX_REPAIR = 1;
     private static final String MAX_DMOD_MEMORY = "$IndEvo_maxDModMemory";
-    private static final String REPAIR_IDENT = "IndEvo_repairIdent";
 
     private float aiCoreBonusMult = 1f;
     private Map<FleetMemberAPI, Float> repairedShipsTooltipList = new HashMap<>();
@@ -71,9 +72,13 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
     @Override
     public void advance(float amount) {
         super.advance(amount);
-        if (isFunctional() && !market.hasSubmarket(Ids.REPSTORAGE)) {
-            Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.REPSTORAGE, false));
-        }
+        IndustrySubmarkets.ensure(this, Ids.REPSTORAGE);
+    }
+
+    @Override
+    public void notifyBeingRemoved(MarketAPI.MarketInteractionMode mode, boolean forUpgrade) {
+        super.notifyBeingRemoved(mode, forUpgrade);
+        IndustrySubmarkets.release(this);
     }
 
     private void applyImports() {
@@ -89,17 +94,22 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
 
         demand.clear();
         Global.getSector().getListenerManager().removeListener(this);
-        Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.REPSTORAGE, true));
     }
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.DRYDOCK);
+        return super.isAvailableToBuild() && Setting.DRYDOCK.enabled() && AotdManager.isResearched(this);
+    }
+
+    @Override
+    public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        return research != null ? research : super.getUnavailableReason();
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.DRYDOCK);
+        return super.showWhenUnavailable() && Setting.DRYDOCK.enabled();
     }
 
     public void reportEconomyTick(int iterIndex) {
@@ -107,21 +117,19 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
 
         int lastIterInMonth = (int) Global.getSettings().getFloat("economyIterPerMonth") - 1;
         if (iterIndex != lastIterInMonth) return;
-        getUpkeep().unmodify(REPAIR_IDENT);
 
         if (isFunctional()) {
             boolean aiMode = !market.isPlayerOwned();
             if (aiMode && (market.getFaction().isHostileTo(Global.getSector().getPlayerFaction()) && !market.getFaction().getId().equals(Factions.PIRATES)))
                 return;
 
-            MonthlyReport.FDNode iNode = aiMode ? MiscIE.createMonthlyReportNode(this, market, getCurrentName(), Ids.ACADEMY, Ids.REPAIRDOCKS, Ids.PET_STORE) : null;
-            Map<FleetMemberAPI, Float> fixedShips = removeDMods(aiMode);
+            Map<FleetMemberAPI, Float> fixedShips = removeDMods();
 
             if (fixedShips.size() > 0) {
                 float totalAmount = 0f;
                 float feeAmount = 0f;
 
-                MessageIntel intel = new MessageIntel(StringHelper.getString(getId(), "repairedAt"),
+                MessageIntel intel = new MessageIntel("Ships have been repaired at %s:",
                         Misc.getTextColor(), new String[]{(market.getName())}, Global.getSector().getPlayerFaction().getBrightUIColor());
 
                 for (Map.Entry<FleetMemberAPI, Float> entry : fixedShips.entrySet()) {
@@ -135,8 +143,10 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
                     intel.addLine(BaseIntelPlugin.BULLET + name + ": %s", Misc.getTextColor(), new String[]{(Misc.getDGSCredits(amount))}, Misc.getHighlightColor());
                 }
 
-                if (aiMode) iNode.upkeep += feeAmount;
-                String header = aiMode ? StringHelper.getString(getId(), "totalCostWIthFee") : StringHelper.getString(getId(), "totalCost");
+                BillingHelper.charge(this, "repairs", "Ship repairs", totalAmount);
+                BillingHelper.charge(this, "fees", "Dock fees", feeAmount);
+
+                String header = aiMode ? "Total cost: %s, plus %s in repair fees." : "Total cost: %s";
 
                 intel.addLine(header, Misc.getTextColor(), new String[]{Misc.getDGSCredits(totalAmount), Misc.getDGSCredits(feeAmount)}, Misc.getHighlightColor());
                 intel.setIcon(Global.getSettings().getSpriteName("intel", "repairs_finished"));
@@ -149,9 +159,8 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
     public void reportEconomyMonthEnd() {
     }
 
-    private Map<FleetMemberAPI, Float> removeDMods(boolean aiMode) {
+    private Map<FleetMemberAPI, Float> removeDMods() {
         Map<FleetMemberAPI, Float> fixedShips = new HashMap<>();
-        getUpkeep().unmodify(REPAIR_IDENT);
 
         repairedShipsAmountList = new HashMap<>();
 
@@ -166,17 +175,8 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
 
             ArrayList<FleetMemberAPI> eligibleShips = getEligibleShips(storage);
 
-            //get report node
-            String path = aiMode ? "dryDock" : "industries";
-
-            MonthlyReport report = SharedData.getData().getCurrentReport();
-            MonthlyReport.FDNode marketsNode = report.getNode(MonthlyReport.OUTPOSTS);
-            MonthlyReport.FDNode mNode = report.getNode(marketsNode, market.getId());
-            MonthlyReport.FDNode indNode = report.getNode(mNode, path);
-            MonthlyReport.FDNode iNode = report.getNode(indNode, getId());
-
             //run the removal
-            while (removalBudget >= 0 && !eligibleShips.isEmpty() && playerCredits > 0) {
+            while (removalBudget > 0 && !eligibleShips.isEmpty() && playerCredits > 0) {
                 FleetMemberAPI ship;
                 //if there's a beta core, pick ship with least Dmods
                 if (aicoreId.equals(Commodities.BETA_CORE)) {
@@ -205,22 +205,17 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
                     ship = eligibleShips.get(rnd);
                 }
 
-                //pick and a random dmod
-                List<HullModSpecAPI> DModList = getListNonBuiltInDMods(ship.getVariant());
-                int rnd = new Random().nextInt(DModList.size());
-
                 //cost/dmod memory handing
-                int dModAmount = DModList.size();
+                int dModAmount = getListNonBuiltInDMods(ship.getVariant()).size();
                 if (!maxDModMemory.containsKey(ship) || maxDModMemory.get(ship) < dModAmount)
                     maxDModMemory.put(ship, dModAmount);
 
                 log("maxDModMemory: " + maxDModMemory.get(ship));
 
                 //remove the dmod and add costs
-                ship.getVariant().removePermaMod(DModList.get(rnd).getId());
+                removeOneDMod(ship.getVariant(), new Random());
 
                 float cost = getSingleDModRepairCost(ship, maxDModMemory);
-                iNode.upkeep += cost;
 
                 log("Repair cost: " + cost);
                 log("BetaCoreBonus: " + aiCoreBonusMult);
@@ -245,11 +240,7 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
             }
         }
 
-        //restore the hull to base if no dmod remains
-        for (Map.Entry<FleetMemberAPI, Float> ship : fixedShips.entrySet()) {
-            ShipVariantAPI shipVar = ship.getKey().getVariant();
-            if (getNumNonBuiltInDMods(shipVar) == 0) shipVar.setHullSpecAPI(getBaseShipHullSpec(shipVar, false));
-        }
+        for (Map.Entry<FleetMemberAPI, Float> ship : fixedShips.entrySet()) restoreHullIfClean(ship.getKey().getVariant());
 
         memory.set(MAX_DMOD_MEMORY, maxDModMemory);
         repairedShipsTooltipList = fixedShips;
@@ -260,16 +251,16 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
         float cost;
         switch (size) {
             case FRIGATE:
-                cost = Settings.getFloat(Settings.RESTO_FEE_FRIGATE);
+                cost = Setting.RESTO_FEE_FRIGATE.value();
                 break;
             case DESTROYER:
-                cost = Settings.getFloat(Settings.RESTO_FEE_DESTROYER);
+                cost = Setting.RESTO_FEE_DESTROYER.value();
                 break;
             case CRUISER:
-                cost = Settings.getFloat(Settings.RESTO_FEE_CRUISER);
+                cost = Setting.RESTO_FEE_CRUISER.value();
                 break;
             case CAPITAL_SHIP:
-                cost = Settings.getFloat(Settings.RESTO_FEE_CAPITAL);
+                cost = Setting.RESTO_FEE_CAPITAL.value();
                 break;
             default:
                 cost = 10000f;
@@ -305,12 +296,27 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
     }
 
     public float getSingleDModRepairCost(FleetMemberAPI ship, Map<FleetMemberAPI, Integer> maxDModMemory) {
-        float baseVal = getBaseShipHullSpec(ship.getVariant(), true).getBaseValue();
-
         //add it to the memory if the ship is not in it, does not account for increases in d-mods as it never saves back
         if (!maxDModMemory.containsKey(ship)) maxDModMemory.put(ship, getNumNonBuiltInDMods(ship.getVariant()));
 
-        return (float) (((baseVal / 2) * (Math.pow(1.2, maxDModMemory.get(ship) + 1))) / maxDModMemory.get(ship)) * aiCoreBonusMult;
+        return getSingleDModRepairCost(ship, maxDModMemory.get(ship), aiCoreBonusMult);
+    }
+
+    // also used by the rat settlement Restoration Bay
+    public static float getSingleDModRepairCost(FleetMemberAPI ship, int maxDMods, float mult) {
+        float baseVal = getBaseShipHullSpec(ship.getVariant(), true).getBaseValue();
+        return (float) (((baseVal / 2) * (Math.pow(1.2, maxDMods + 1))) / maxDMods) * mult * ExtModeHelper.commodityPriceMult(Commodities.PARTS);
+    }
+
+    public static void removeOneDMod(ShipVariantAPI variant, Random random) {
+        List<HullModSpecAPI> dMods = getListNonBuiltInDMods(variant);
+        if (dMods.isEmpty()) throw new IllegalStateException("no removable d-mod on " + variant.getHullSpec().getHullId());
+        variant.removePermaMod(dMods.get(random.nextInt(dMods.size())).getId());
+    }
+
+    // back to the base hull once no d-mod remains
+    public static void restoreHullIfClean(ShipVariantAPI variant) {
+        if (DModManager.getNumNonBuiltInDMods(variant) == 0) variant.setHullSpecAPI(getBaseShipHullSpec(variant, false));
     }
 
     public static ShipHullSpecAPI getBaseShipHullSpec(ShipVariantAPI shipVar, boolean forceBaseHull) {
@@ -343,7 +349,7 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
     public float getBaseRepairPrice() {
         float baseRepairPrice = 0.5f;
         if (MiscIE.getAiCoreIdNotNull(this).equals(Commodities.BETA_CORE))
-            baseRepairPrice /= BETA_CORE_COST_RED_MULT;
+            baseRepairPrice *= BETA_CORE_COST_RED_MULT;
 
         return baseRepairPrice;
     }
@@ -372,43 +378,40 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
             String s = StringHelper.getAbsPercentString(discount, true);
             Pair<String, Color> repInt = StringHelper.getRepIntTooltipPair(market.getFaction());
 
-            Map<String, String> toReplace = new HashMap<>();
-            toReplace.put("$factionName", faction.getDisplayName());
-            toReplace.put("$dModAmt", getMaxDModRepairAmt() + " " + StringHelper.getString("dmods"));
-            toReplace.put("$discountAmt", s + "%");
-            toReplace.put("$repInt", repInt.one);
+            String dModAmt = getMaxDModRepairAmt() + " D-Mods";
+            String discountAmt = s + "%";
 
             if (currTooltipMode == IndustryTooltipMode.NORMAL) {
-                if (getAICoreId() == null) tooltip.addPara(StringHelper.getString(getId(), "capTooltip"), opad);
-                tooltip.addPara(StringHelper.getStringAndSubstituteTokens(getId(), "currentCap", toReplace),
+                if (getAICoreId() == null) tooltip.addPara("No AI core - will remove D-Mods from random ships until capacity is reached.", opad);
+                tooltip.addPara("Current capacity: " + dModAmt + " per month, repaired at " + discountAmt + " base price.",
                         2f,
                         Misc.getHighlightColor(),
-                        new String[]{toReplace.get("$dModAmt"), StringHelper.getAbsPercentString(baseRepairPrice, true)});
+                        new String[]{dModAmt, StringHelper.getAbsPercentString(baseRepairPrice, true)});
             }
 
             if (!market.isPlayerOwned()
                     && currTooltipMode == IndustryTooltipMode.NORMAL
                     && (!faction.isHostileTo(Global.getSector().getPlayerFaction()) || faction.getId().equals(Factions.PIRATES))) {
 
-                tooltip.addPara(StringHelper.getStringAndSubstituteTokens(getId(), "addFee", toReplace), opad, Misc.getTextColor(),
+                tooltip.addPara("Restoring ships here will cost an additional fee depending on your standing with " + faction.getDisplayName() + ".", opad, Misc.getTextColor(),
                         faction.getColor(),
                         faction.getDisplayNameWithArticle());
 
                 Map<String, Float> sizeList = new LinkedHashMap<>();
-                sizeList.put(StringHelper.getString("frig"), getHullSizeRepairFee(ShipAPI.HullSize.FRIGATE));
-                sizeList.put(StringHelper.getString("dest"), getHullSizeRepairFee(ShipAPI.HullSize.DESTROYER));
-                sizeList.put(StringHelper.getString("cruiser"), getHullSizeRepairFee(ShipAPI.HullSize.CRUISER));
-                sizeList.put(StringHelper.getString("cap"), getHullSizeRepairFee(ShipAPI.HullSize.CAPITAL_SHIP));
+                sizeList.put("Frigate", getHullSizeRepairFee(ShipAPI.HullSize.FRIGATE));
+                sizeList.put("Destroyer", getHullSizeRepairFee(ShipAPI.HullSize.DESTROYER));
+                sizeList.put("Cruiser", getHullSizeRepairFee(ShipAPI.HullSize.CRUISER));
+                sizeList.put("Capital", getHullSizeRepairFee(ShipAPI.HullSize.CAPITAL_SHIP));
 
-                tooltip.addPara(StringHelper.getString(getId(), "repFee"), opad, repInt.two, new String[]{toReplace.get("$discountAmt"), toReplace.get("$repInt")});
+                tooltip.addPara("Additional repair fees: %s: %s", opad, repInt.two, new String[]{discountAmt, repInt.one});
                 for (Map.Entry<String, Float> e : sizeList.entrySet()) {
-                    tooltip.addPara(StringHelper.getString(getId(), "hsCost"), 2f, Misc.getHighlightColor(), new String[]{e.getKey(), Misc.getDGSCredits(e.getValue())});
+                    tooltip.addPara("Hull size: %s: %s per D-Mod", 2f, Misc.getHighlightColor(), new String[]{e.getKey(), Misc.getDGSCredits(e.getValue())});
                 }
             } else if (!market.isPlayerOwned()
                     && currTooltipMode == IndustryTooltipMode.NORMAL
                     && (faction.isHostileTo(Global.getSector().getPlayerFaction()) || !faction.getId().equals(Factions.PIRATES))) {
 
-                tooltip.addPara(StringHelper.getStringAndSubstituteTokens(getId(), "hostile", toReplace), 2f, Misc.getNegativeHighlightColor(),
+                tooltip.addPara("You are hostile to " + faction.getDisplayName() + " - no repairs will be performed.", 2f, Misc.getNegativeHighlightColor(),
                         faction.getColor(),
                         faction.getDisplayName());
             }
@@ -427,44 +430,42 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
         float repairCost = 0f;
         float feeAmount = 0f;
 
-        tooltip.addSectionHeading(StringHelper.getString(getId(), "lastMonthHeader"), color, faction.getDarkUIColor(), Alignment.MID, opad);
-        tooltip.addPara(StringHelper.getString(getId(), "lastMonthText"), opad);
+        tooltip.addSectionHeading("Repaired last month:", color, faction.getDarkUIColor(), Alignment.MID, opad);
+        tooltip.addPara("The following ships have been worked on:", opad);
         //add repair costs here
         for (Map.Entry<FleetMemberAPI, Float> ship : repairedShipsTooltipList.entrySet()) {
             repairCost += ship.getValue();
             feeAmount += getHullSizeRepairFee(ship.getKey().getHullSpec().getHullSize()) * repairedShipsAmountList.get(ship.getKey());
 
-            Map<String, String> toReplace = new HashMap<>();
-            toReplace.put("$hullName", ship.getKey().getHullSpec().getHullName());
-            toReplace.put("$dModAmt", repairedShipsAmountList.get(ship.getKey()) + " " + StringHelper.getString("dmods"));
-            toReplace.put("$amt", Misc.getDGSCredits(ship.getValue()));
+            String hullName = ship.getKey().getHullSpec().getHullName();
+            String dModAmt = repairedShipsAmountList.get(ship.getKey()) + " D-Mods";
+            String amt = Misc.getDGSCredits(ship.getValue());
 
-            tooltip.addPara(BaseIntelPlugin.BULLET + StringHelper.getStringAndSubstituteTokens(getId(), "repairBullet", toReplace), 2f, Misc.getHighlightColor(),
+            tooltip.addPara(BaseIntelPlugin.BULLET + hullName + ": repaired " + dModAmt + ", cost: " + amt, 2f, Misc.getHighlightColor(),
                     new String[]{
-                            toReplace.get("$hullName"),
-                            toReplace.get("$dModAmt"),
-                            toReplace.get("$amt")});
+                            hullName,
+                            dModAmt,
+                            amt});
         }
 
         if (!market.isPlayerOwned()) {
-            tooltip.addPara(StringHelper.getString(getId(), "commissionFee"), opad, Misc.getHighlightColor(), new String[]{Misc.getDGSCredits(feeAmount)});
-            tooltip.addPara(StringHelper.getString(getId(), "totalRepairCost"), 2F, Misc.getHighlightColor(), new String[]{Misc.getDGSCredits(repairCost + feeAmount)});
-            tooltip.addPara(StringHelper.getString(getId(), "expensesBilled"), 2F);
+            tooltip.addPara("Repair commission fees: %s", opad, Misc.getHighlightColor(), new String[]{Misc.getDGSCredits(feeAmount)});
+            tooltip.addPara("Total repair cost: %s", 2F, Misc.getHighlightColor(), new String[]{Misc.getDGSCredits(repairCost + feeAmount)});
+            tooltip.addPara("Expenses have been billed to you on month end.", 2F);
             return true;
         }
 
-        tooltip.addPara(StringHelper.getString(getId(), "totalRepairCost"), opad, Misc.getHighlightColor(), new String[]{Misc.getDGSCredits(repairCost)});
-        tooltip.addPara(StringHelper.getString(getId(), "expensesDetracted"), 2F);
+        tooltip.addPara("Total repair cost: %s", opad, Misc.getHighlightColor(), new String[]{Misc.getDGSCredits(repairCost)});
+        tooltip.addPara("Expenses have been subtracted with upkeep on month end.", 2F);
         return true;
     }
 
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "aCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "aCoreEffect", "$aCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String coreHighlights = "total repaired D-Mod amount";
+        String effect = "Increases the " + coreHighlights + " by %s, decreases upkeep by %s while no ship is being repaired.";
         String[] highlightString = new String[]{Integer.toString(ALPHA_CORE_BONUS_REPAIR), StringHelper.getAbsPercentString(ALPHA_CORE_UPKEEP_RED_MULT, true), coreHighlights};
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -481,10 +482,9 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "bCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "bCoreEffect", "$bCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String coreHighlights = "the least damaged ships";
+        String effect = "Reduces the repair cost by %s, changes behaviour to prioritize " + coreHighlights + ".";
         String[] highlightString = new String[]{StringHelper.getAbsPercentString(BETA_CORE_COST_RED_MULT, true), coreHighlights};
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -501,10 +501,9 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "gCoreAssigned" + suffix);
-        String coreHighlights = StringHelper.getString(getId(), "gCoreHighlights");
-        String effect = StringHelper.getStringAndSubstituteToken(getId(), "gCoreEffect", "$gCoreHighlights", coreHighlights);
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Gamma-level AI core. " : "Gamma-level AI core currently assigned. ";
+        String coreHighlights = "D-Mod per ship";
+        String effect = "Caps the repairs to %s " + coreHighlights + " per month.";
         String[] highlightString = new String[]{Integer.toString(GAMMA_CORE_MAX_REPAIR), coreHighlights};
 
 
@@ -527,7 +526,7 @@ public class RestorationDocks extends BaseIndustry implements EconomyTickListene
 
         switch (MiscIE.getAiCoreIdNotNull(this)) {
             case Commodities.ALPHA_CORE:
-                name = StringHelper.getString("IndEvo_AICores", "aCoreStatModAssigned");
+                name = "Alpha Core assigned";
                 getUpkeep().modifyMult("ind_core", ALPHA_CORE_UPKEEP_RED_MULT, name);
                 break;
             default:

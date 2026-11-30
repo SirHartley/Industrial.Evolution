@@ -3,6 +3,7 @@ package indevo.items.listeners;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
 import com.fs.starfarer.api.campaign.listeners.ShowLootListener;
+import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.DerelictShipEntityPlugin;
 import com.fs.starfarer.api.impl.campaign.ids.Entities;
@@ -11,9 +12,9 @@ import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.special.ShipRecoverySp
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
 import indevo.abilities.splitfleet.FleetUtils;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
-import indevo.utils.helper.Settings;
 
 import java.util.HashMap;
 import java.util.List;
@@ -25,9 +26,7 @@ public class ShipComponentLootManager {
         Global.getLogger(ShipComponentLootManager.class).info(Text);
     }
 
-    public static float MIN_FLEET_POINT_ADVANTAGE_FOR_DROP = Settings.getFloat(Settings.RELIC_COMPONENT_HARD_BATTLE_FP_ADVANTAGE);
     public static float HARD_BATTLE_FP_TO_PARTS_RATION = 0.3f;
-    public static float FP_DESTROYED_FRACTION = Settings.getFloat(Settings.RELIC_COMPONENT_FP_DESTROYED_FRACT);
 
     public static final Map<String, Float> RARE_PARTS_FACTIONS_AND_WEIGHTS = new HashMap<String, Float>() {{
         put(Factions.OMEGA, 0.5f);
@@ -42,6 +41,9 @@ public class ShipComponentLootManager {
     }};
 
     public static final float DEFAULT_AI_SHIP_RARE_PARTS_DROP_DP_FRACTION = 0.2f;
+    public static final float STATION_RELICS_PER_FP_MIN = 1.25f;
+    public static final float STATION_RELICS_PER_FP_MAX = 2f;
+    public static final float DAMAGED_STATION_RELIC_MULT = 0.5f;
 
     public static class PartsLootAdder extends BaseCampaignEventListener {
 
@@ -66,7 +68,7 @@ public class ShipComponentLootManager {
                 fleet.getCargo().addCommodity(ItemIds.RARE_PARTS, amt);
             }
 
-            if (Settings.getBoolean(Settings.PARTS_DROP_IN_CAMPAIGN) && Settings.getBoolean(Settings.SCRAPYARD)) {
+            if (Setting.PARTS_DROP_IN_CAMPAIGN.enabled() && Setting.SCRAPYARD.enabled()) {
                 int amt = (int) Math.round(fp * 0.5f + (0.4 * random.nextFloat() * fp));
                 fleet.getCargo().addCommodity(ItemIds.PARTS, amt);
             }
@@ -80,11 +82,12 @@ public class ShipComponentLootManager {
 
         @Override
         public void reportAboutToShowLootToPlayer(CargoAPI loot, InteractionDialogAPI dialog) {
-            if (Settings.getBoolean(Settings.PARTS_DROP_IN_CAMPAIGN) && Settings.getBoolean(Settings.SCRAPYARD)) {
+            if (Setting.PARTS_DROP_IN_CAMPAIGN.enabled() && Setting.SCRAPYARD.enabled()) {
                 if (Entities.WRECK.equals(dialog.getInteractionTarget().getCustomEntityType())) {
                     DerelictShipEntityPlugin plugin = (DerelictShipEntityPlugin) dialog.getInteractionTarget().getCustomPlugin();
                     ShipRecoverySpecial.PerShipData shipData = plugin.getData().ship;
-                    Random random = new Random(dialog.getInteractionTarget().getClass().hashCode());
+                    //entity ids are sequential, seeds that close give the same first roll
+                    Random random = new Random(Misc.getSalvageSeed(dialog.getInteractionTarget()));
 
                     if (shipData != null && shipData.getVariant() != null && shipData.getVariant().getHullSpec() != null) {
                         int fp = shipData.getVariant().getHullSpec().getFleetPoints();
@@ -108,6 +111,8 @@ public class ShipComponentLootManager {
                     int amt = (int) Math.round(destroyedAiFp * DEFAULT_AI_SHIP_RARE_PARTS_DROP_DP_FRACTION + (0.15 * new Random().nextFloat() * destroyedAiFp));
                     loot.addCommodity(ItemIds.RARE_PARTS, amt);
                 }
+
+                addDestroyedStationRelics(fleet, loot);
             }
 
             SectorEntityToken target = dialog.getInteractionTarget();
@@ -140,6 +145,29 @@ public class ShipComponentLootManager {
             loot.addCommodity(ItemIds.RARE_PARTS, amt);
         }
 
+        // station hulls have no cargo or fuel space, so vanilla never loots the relics put into their fleet cargo
+        private static void addDestroyedStationRelics(CampaignFleetAPI fleet, CargoAPI loot) {
+            if (!Factions.REMNANTS.equals(fleet.getFaction().getId())) return;
+
+            List<FleetMemberAPI> currentMembers = fleet.getFleetData().getMembersListCopy();
+            Random random = new Random(Misc.getSalvageSeed(fleet));
+
+            for (FleetMemberAPI member : fleet.getFleetData().getSnapshot()) {
+                if (!member.isStation() || currentMembers.contains(member)) continue;
+
+                float perFp = STATION_RELICS_PER_FP_MIN + random.nextFloat() * (STATION_RELICS_PER_FP_MAX - STATION_RELICS_PER_FP_MIN);
+                if (isDamagedStation(member)) perFp *= DAMAGED_STATION_RELIC_MULT;
+                loot.addCommodity(ItemIds.RARE_PARTS, Math.round(member.getHullSpec().getFleetPoints() * perFp));
+            }
+        }
+
+        // vanilla seeds suppressed remnant systems with remnant_station2_Damaged, resurgent ones with remnant_station2_Standard
+        private static boolean isDamagedStation(FleetMemberAPI member) {
+            ShipVariantAPI variant = member.getVariant();
+            String id = variant.getOriginalVariant() != null ? variant.getOriginalVariant() : variant.getHullVariantId();
+            return id != null && id.endsWith("_Damaged");
+        }
+
         private static float getDestroyedAiFp(CampaignFleetAPI fleet) {
             float destroyedAiFp = 0f;
             List<FleetMemberAPI> currentMembers = fleet.getFleetData().getMembersListCopy();
@@ -166,9 +194,11 @@ public class ShipComponentLootManager {
             }
 
             log("Before Player: " + originalPlayerFP + " before enemy: " + totalFPbefore + " destroyed: " + fpDestroyed);
-            log("FP Qualification:" + (totalFPbefore > (originalPlayerFP * MIN_FLEET_POINT_ADVANTAGE_FOR_DROP)) + " destroyed qualification: " + (fpDestroyed > originalPlayerFP * 0.5f));
+            boolean hardBattle = totalFPbefore > originalPlayerFP * Setting.RELIC_COMPONENT_HARD_BATTLE_FP_ADVANTAGE.value();
+            boolean enoughDestroyed = fpDestroyed > originalPlayerFP * Setting.RELIC_COMPONENT_FP_DESTROYED_FRACT.value();
+            log("FP Qualification:" + hardBattle + " destroyed qualification: " + enoughDestroyed);
 
-            if (totalFPbefore > (originalPlayerFP * MIN_FLEET_POINT_ADVANTAGE_FOR_DROP) && fpDestroyed > originalPlayerFP * FP_DESTROYED_FRACTION) {
+            if (hardBattle && enoughDestroyed) {
                 loot.addCommodity(ItemIds.RARE_PARTS, fpDestroyed * HARD_BATTLE_FP_TO_PARTS_RATION);
             }
         }

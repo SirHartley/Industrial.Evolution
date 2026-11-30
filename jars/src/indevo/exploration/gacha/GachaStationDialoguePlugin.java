@@ -24,11 +24,11 @@ import com.fs.starfarer.api.ui.ValueDisplayMode;
 import com.fs.starfarer.api.util.ListMap;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
-import com.fs.starfarer.campaign.rules.Memory;
+import indevo.achievements.Achievements;
+import indevo.config.Setting;
 import indevo.exploration.gacha.intel.GachaStationIntel;
 import indevo.ids.ItemIds;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import org.lwjgl.input.Keyboard;
 
 import java.util.*;
@@ -219,7 +219,7 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
                 break;
             case CARGO:
                 HashMap<String, MemoryAPI> map = new HashMap<>();
-                map.put(MemKeys.LOCAL, new Memory());
+                map.put(MemKeys.LOCAL, Global.getFactory().createMemory());
                 FireBest.fire(null, dialog,map, "IndEvo_GachaStationCargoOpen");
                 break;
         }
@@ -237,7 +237,10 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
         if (!panel.hasOption(Option.CONFIRM)) return;
 
         partsToSacrifice = panel.getSelectorValue(Option.PARTS_SELECTOR);
-        boolean isEnabled = (!selectedShips.isEmpty() || partsToSacrifice > 0) && Global.getSector().getPlayerFleet().getCargo().getCommodityQuantity(ItemIds.RARE_PARTS) >= RARE_PART_COST_AMT;
+        SubmarketPlugin storage = Misc.getStorage(dialog.getInteractionTarget().getMarket());
+        float rarePartsAvailable = Global.getSector().getPlayerFleet().getCargo().getCommodityQuantity(ItemIds.RARE_PARTS)
+                + (storage != null ? storage.getCargo().getCommodityQuantity(ItemIds.RARE_PARTS) : 0f);
+        boolean isEnabled = (!selectedShips.isEmpty() || partsToSacrifice > 0) && rarePartsAvailable >= RARE_PART_COST_AMT;
         panel.setEnabled(Option.CONFIRM, isEnabled);
     }
 
@@ -297,7 +300,9 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
         CargoAPI storage = Misc.getStorage(dialog.getInteractionTarget().getMarket()).getCargo();
 
         float totalDP = 0;
+        Set<String> fedHulls = new HashSet<>();
         for (FleetMemberAPI member : selectedShips) {
+            fedHulls.add(member.getHullSpec().getBaseHullId());
             totalDP += member.getDeploymentPointsCost();
             stripShipToCargoAndReturnVariant(member, cargo);
             member.updateStats();
@@ -342,6 +347,7 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
             cargo.removeCommodity(itemID, partsToRemove - partsInStorage);
         }
 
+        float partsSacrificed = partsToSacrifice;
         partsToSacrifice = 0;
         selectedShips.clear();
 
@@ -354,10 +360,10 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
             text.addPara("And as the cacophony reaches its apex, the screeching stops, the faces slacken - and nothing remains.");
             text.addPara("\n\nYour offerings have been deemed insignificant.");
             text.setHighlightColorsInLastPara(Misc.getNegativeHighlightColor());
-            text.highlightInLastPara("Your offerings have been deemed insufficient.");
+            text.highlightInLastPara("Your offerings have been deemed insignificant.");
 
-            if (partsToSacrifice > 0)
-                AddRemoveCommodity.addCommodityLossText(ItemIds.PARTS, Math.round(partsToSacrifice), text);
+            if (partsSacrificed > 0)
+                AddRemoveCommodity.addCommodityLossText(ItemIds.PARTS, Math.round(partsSacrificed), text);
             AddRemoveCommodity.addCommodityLossText(ItemIds.RARE_PARTS, RARE_PART_COST_AMT, text);
         }
 
@@ -369,11 +375,12 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
             text.addPara("The machine mind has deemed your offerings sufficient.");
 
             FleetMemberAPI ship = createAndPrepareMember(bestID, 3);
+            if (fedHulls.contains(ship.getHullSpec().getBaseHullId())) Achievements.complete(Achievements.REFUND_POLICY);
 
             dialog.getVisualPanel().showFleetMemberInfo(ship, true);
             playerFleet.getFleetData().addFleetMember(ship);
-            if (partsToSacrifice > 0)
-                AddRemoveCommodity.addCommodityLossText(ItemIds.PARTS, Math.round(partsToSacrifice), text);
+            if (partsSacrificed > 0)
+                AddRemoveCommodity.addCommodityLossText(ItemIds.PARTS, Math.round(partsSacrificed), text);
             AddRemoveCommodity.addCommodityLossText(ItemIds.RARE_PARTS, RARE_PART_COST_AMT, text);
             AddRemoveCommodity.addFleetMemberGainText(ship, text);
         }
@@ -401,7 +408,7 @@ public class GachaStationDialoguePlugin implements InteractionDialogPlugin {
             fleetMemberList.add(m);
         }
 
-        int shipsPerRow = Settings.getInt(Settings.SHIP_PICKER_ROW_COUNT);
+        int shipsPerRow = Setting.SHIP_PICKER_ROW_COUNT.intValue();
         int rows = fleetMemberList.size() > shipsPerRow ? (int) Math.ceil(fleetMemberList.size() / (float) shipsPerRow) : 1;
         int cols = Math.min(fleetMemberList.size(), shipsPerRow);
 

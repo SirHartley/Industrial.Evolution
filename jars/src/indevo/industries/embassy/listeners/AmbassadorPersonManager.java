@@ -17,11 +17,11 @@ import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
 import exerelin.campaign.DiplomacyManager;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.embassy.AmbassadorItemHelper;
 import indevo.industries.embassy.industry.Embassy;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
 import org.apache.log4j.Logger;
@@ -57,13 +57,12 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
 
     @Override
     public void reportEconomyMonthEnd() {
-        if (!Settings.getBoolean(Settings.EMBASSY)) return;
+        if (!Setting.EMBASSY.enabled()) return;
 
         Map<FactionAPI, Float> mergedMap = new HashMap<>();
 
         for (Map.Entry<FactionAPI, Float> e : thisMonthPenaltyRepChanges.entrySet()) {
-            adjustRelationship(e.getKey(), Global.getSector().getPlayerFaction(), e.getValue());
-            addOrIncrement(mergedMap, e.getKey(), e.getValue());
+            addOrIncrement(mergedMap, e.getKey(), adjustOwnRelationship(e.getKey(), e.getValue()));
         }
 
         for (Map.Entry<FactionAPI, Float> e : thisMonthPositiveRepChanges.entrySet()) {
@@ -71,7 +70,7 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
         }
 
         if (!mergedMap.isEmpty()) {
-            MessageIntel intel = new MessageIntel(StringHelper.getString(Ids.EMBASSY, "embassyRepChange"), Misc.getTextColor());
+            MessageIntel intel = new MessageIntel("Your Embassies have caused the following reputation changes:", Misc.getTextColor());
             for (Map.Entry<FactionAPI, Float> e : mergedMap.entrySet()) {
                 FactionAPI faction = e.getKey();
                 String delta = StringHelper.getFloatToIntStrx100(e.getValue());
@@ -100,7 +99,7 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
 
     @Override
     public void onNewDay() {
-        if (!Settings.getBoolean(Settings.EMBASSY)) return;
+        if (!Setting.EMBASSY.enabled()) return;
         logRepChange();
         updateLastDayRep();
         getWarConsequences();
@@ -160,14 +159,14 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
             PersonAPI person = AmbassadorPersonManager.getAmbassador(market);
 
             if (getListOfIncativeFactions().contains(getAmbassador(market).getFaction())) {
-                displayMessage("ambassadorVacated", "ambassadorFactionEradicatedFlavour", person, market, NO_PENALTY);
+                displayMessage("The ambassador to $factionName at $marketName has vacated their office.", "Considering their position, you will probably never see them again.", person, market, NO_PENALTY);
                 AmbassadorPersonManager.deleteAmbassador(market);
                 market.getIndustry(Ids.EMBASSY).setSpecialItem(null);
                 continue;
             }
 
             if (getAmbassador(market).getFaction().isHostileTo(playerFaction)) {
-                displayMessage("ambassadorVacated", "ambassadorFactionAliveFlavour", person, market, NO_PENALTY);
+                displayMessage("The ambassador to $factionName at $marketName has vacated their office.", "You will have to request a new one after the war has ended.", person, market, NO_PENALTY);
                 returnToHome(person, market);
                 continue;
             }
@@ -176,7 +175,7 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
             String memKey = AmbassadorItemHelper.getFactionMemoryKey(getAmbassador(market).getFaction());
             if (Global.getSector().getMemory().contains(memKey) && !Global.getSector().getMemory().getBoolean(memKey)) {
 
-                displayMessage("ambassadorVacated", "ambassadorRecalledFlavour", person, market, NO_PENALTY);
+                displayMessage("The ambassador to $factionName at $marketName has vacated their office.", "He has been recalled by the faction authorities.", person, market, NO_PENALTY);
                 AmbassadorPersonManager.deleteAmbassador(market);
                 market.getIndustry(Ids.EMBASSY).setSpecialItem(null);
             }
@@ -184,6 +183,11 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
     }
 
     public static void ambassadorPresenceAllowedCheck(MarketAPI market) {
+        if (!market.isPlayerOwned() && !Setting.EMBASSY.enabled()) {
+            if (deleteAmbassador(market)) log("removed ambassador at " + market.getName() + ", embassies disabled");
+            return;
+        }
+
         //remove an ambassador from a market if ownership changes or it no longer meets the conditions
         if (!market.isPlayerOwned() && hasAmbassador(market)) {
             if (!getAmbassador(market).getFaction().getId().equals(market.getFactionId())) {
@@ -217,7 +221,7 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
     }
 
     public static void createAmbassadorsOnMarkets(MarketAPI market) {
-        if (market == null) {
+        if (market == null || !Setting.EMBASSY.enabled()) {
             return;
         }
 
@@ -251,22 +255,17 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
         FactionAPI faction = person.getFaction();
 
         Pair<String, Color> repInt = StringHelper.getRepIntTooltipPair(faction);
-        Map<String, String> toReplace = new HashMap<>();
-        if (market != null) toReplace.put("$marketName", market.getName());
-        toReplace.put("$factionName", faction.getDisplayName());
-        toReplace.put("$personName", person.getNameString());
-        toReplace.put("$heOrShe", StringHelper.getHeOrShe(person));
-        toReplace.put("$decreasedByPenalty", StringHelper.getString(Ids.EMBASSY, "decreasedByInt") + StringHelper.getFloatToIntStrx100(-repDropAmount));
+        String factionName = faction.getDisplayName();
+        String decreasedByPenalty = "decreased by " + StringHelper.getFloatToIntStrx100(-repDropAmount);
 
-        String message = StringHelper.getStringAndSubstituteTokens(Ids.EMBASSY, mainText, toReplace);
-        String[] highlights = new String[]{toReplace.get("$factionName"), toReplace.get("$personName")};
-        String flavour = StringHelper.getString(Ids.EMBASSY, flavourText);
+        String message = fillTokens(mainText, person, market);
+        String[] highlights = new String[]{factionName, person.getNameString()};
 
         MessageIntel intel = new MessageIntel(message, color, highlights, faction.getColor());
-        if (flavourText != null) intel.addLine(flavour, color);
+        if (flavourText != null) intel.addLine(fillTokens(flavourText, person, market), color);
         if (repDropAmount != 0f) {
-            intel.addLine(BaseIntelPlugin.BULLET + StringHelper.getStringAndSubstituteTokens(Ids.EMBASSY, "decreaseMessage", toReplace), color, new String[]{toReplace.get("$factionName"), toReplace.get("$decreasedByPenalty")}, faction.getColor(), Misc.getNegativeHighlightColor());
-            intel.addLine(BaseIntelPlugin.BULLET + StringHelper.getString(Ids.EMBASSY, "currentAt"), color, new String[]{repInt.one}, repInt.two);
+            intel.addLine(BaseIntelPlugin.BULLET + "Relationship with the " + factionName + " " + decreasedByPenalty, color, new String[]{factionName, decreasedByPenalty}, faction.getColor(), Misc.getNegativeHighlightColor());
+            intel.addLine(BaseIntelPlugin.BULLET + "Currently at %s", color, new String[]{repInt.one}, repInt.two);
             Global.getSoundPlayer().playUISound("ui_rep_drop", 1, 1);
         } else intel.setSound(BaseIntelPlugin.getSoundMinorMessage());
         intel.setIcon(faction.getCrest());
@@ -274,6 +273,16 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
         if (market != null)
             Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
         else Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.INTEL_TAB);
+    }
+
+    private static String fillTokens(String text, PersonAPI person, MarketAPI market) {
+        String heOrShe = StringHelper.getHeOrShe(person);
+        if (market != null) text = text.replace("$marketName", market.getName());
+
+        return text.replace("$factionName", person.getFaction().getDisplayName())
+                .replace("$personName", person.getNameString())
+                .replace("$HeOrShe", Misc.ucFirst(heOrShe))
+                .replace("$heOrShe", heOrShe);
     }
 
     public static List<MarketAPI> getPlayerMarketsWithEmbassy() {
@@ -293,7 +302,7 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
         for (CommDirectoryEntryAPI dir : market.getCommDirectory().getEntriesCopy()) {
             if (dir.getType() != CommDirectoryEntryAPI.EntryType.PERSON) continue;
             PersonAPI person = (PersonAPI) dir.getEntryData();
-            if (person.getPostId().equals(AmbassadorItemHelper.POST_AMBASSADOR))
+            if (AmbassadorItemHelper.POST_AMBASSADOR.equals(person.getPostId()))
                 return person;
         }
         return null;
@@ -372,8 +381,19 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
         return null;
     }
 
-    public void reportEmbassyRepChange(FactionAPI faction, float delta) {
-        addOrIncrement(thisMonthPositiveRepChanges, faction, delta);
+    public void applyEmbassyRepGain(FactionAPI faction, float delta) {
+        addOrIncrement(thisMonthPositiveRepChanges, faction, adjustOwnRelationship(faction, delta));
+    }
+
+    // shifts the daily baseline so logRepChange does not bill ie's own changes as losses
+    private float adjustOwnRelationship(FactionAPI faction, float delta) {
+        FactionAPI player = Global.getSector().getPlayerFaction();
+        float before = player.getRelationship(faction.getId());
+        adjustRelationship(player, faction, delta);
+        float actual = player.getRelationship(faction.getId()) - before;
+
+        lastDayRep.computeIfPresent(faction, (f, rel) -> rel + actual);
+        return actual;
     }
 
     private void addOrIncrement(Map<FactionAPI, Float> map, FactionAPI key, Float delta) {
@@ -502,15 +522,15 @@ public class AmbassadorPersonManager implements EconomyTickListener, NewDayListe
                         && targetEmbassy.getSpecialItem() == null) {
 
                     //get stuff
-                    SpecialItemData spec = embassy.getAmbassadorItemData();
+                    SpecialItemData spec = embassy.getSpecialItem();
                     PersonAPI pers = AmbassadorPersonManager.getAmbassador(market);
 
                     //remove the amb
-                    embassy.setAmbassadorItemData(null);
+                    embassy.setSpecialItem(null);
                     AmbassadorPersonManager.removeAmbassadorFromMarket(market);
 
                     //add the amb to new loc
-                    targetEmbassy.setAmbassadorItemData(spec);
+                    targetEmbassy.setSpecialItem(spec);
                     AmbassadorPersonManager.addAmbassadorToMarket(pers, targetMarket);
                 }
 

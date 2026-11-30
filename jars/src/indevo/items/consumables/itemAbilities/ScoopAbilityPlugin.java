@@ -4,16 +4,17 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
 import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
+import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.procgen.StarAge;
 import com.fs.starfarer.api.impl.campaign.procgen.StarSystemGenerator;
 import com.fs.starfarer.api.loading.CampaignPingSpec;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
-import com.fs.starfarer.campaign.CampaignClock;
 import indevo.abilities.splitfleet.OrbitFocus;
 import indevo.items.consumables.entities.PlayerTrackingNebulaParticle;
 import indevo.utils.ModPlugin;
+import indevo.utils.helper.ExtModeHelper;
 import org.lazywizard.lazylib.VectorUtils;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -145,8 +146,8 @@ public class ScoopAbilityPlugin extends BaseConsumableAbilityPlugin {
         float starMult = 0.7F;
 
         StarSystemAPI system = getFleet().getStarSystem();
-        StarAge age = system.getAge();
-        String type = system.getStar().getTypeId();
+        StarAge age = system != null ? system.getAge() : null;
+        String type = targetType == TargetType.SUN && sunTarget instanceof PlanetAPI star ? star.getTypeId() : null;
 
         Map<String, Float> starTypes = new HashMap<>();
         starTypes.put("star_yellow", 0.8f);
@@ -174,8 +175,8 @@ public class ScoopAbilityPlugin extends BaseConsumableAbilityPlugin {
             ageMult = (Float) ageTypes.get(age.toString());
         }
 
-        float dur = getDurationDays() * CampaignClock.SECONDS_PER_GAME_DAY;
-        float amt = targetType == TargetType.NEBULA ? (MAX_FUEL_AMT / dur) * ageMult : (MAX_FUEL_AMT / dur) * starMult;
+        float dur = getDurationDays() * Global.getSector().getClock().getSecondsPerDay();
+        float amt = (targetType == TargetType.NEBULA ? (MAX_FUEL_AMT / dur) * ageMult : (MAX_FUEL_AMT / dur) * starMult) / ExtModeHelper.commodityPriceMult(Commodities.FUEL);
 
         CargoAPI cargo = getFleet().getCargo();
         cargo.addFuel(Math.min(amt, cargo.getFreeFuelSpace()));
@@ -185,14 +186,15 @@ public class ScoopAbilityPlugin extends BaseConsumableAbilityPlugin {
         LocationAPI loc = entity.getContainingLocation();
         if (loc instanceof StarSystemAPI) {
 
-            float closest = Float.MIN_VALUE;
+            float closest = Float.MAX_VALUE;
             SectorEntityToken target = null;
 
             for (PlanetAPI planet : loc.getPlanets()) {
                 if (planet.isStar()) {
                     float dist = Misc.getDistance(planet.getLocation(), entity.getLocation());
-                    if (dist < MAX_SUCTION_RANGE && dist > closest) {
+                    if (dist < MAX_SUCTION_RANGE && dist < closest) {
                         target = planet;
+                        closest = dist;
                     }
                 }
             }

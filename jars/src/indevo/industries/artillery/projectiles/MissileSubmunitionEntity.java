@@ -6,6 +6,7 @@ import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.impl.campaign.BaseCustomEntityPlugin;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
 import indevo.utils.trails.MagicCampaignTrailPlugin;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
@@ -23,6 +24,7 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
         public float duration;
         public LocationAPI loc;
         public FactionAPI faction;
+        public boolean remote;
 
         public MissileSubmunitionParams(LocationAPI loc, FactionAPI faction, Vector2f origin, Vector2f target, float duration) {
             this.origin = origin;
@@ -41,7 +43,10 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
     public static final float TRACKING_DISTANCE = 600f;
 
     //trail
-    public static final float TRAIL_TIME = 0.4f;
+    public static final float TRAIL_TIME = 0.3f;
+    public static final float TRAIL_WIDTH = 5f;
+    public static final float PROJECTILE_WIDTH = 8f;
+    public static final float PROJECTILE_HEIGHT = 18f;
     public static final Color BASE_TRAIL_COLOUR = new Color(100, 200, 255, 255);
     public static final Color HOSTILE_TRAIL_COLOUR = new Color(255, 50, 50, 255);
 
@@ -52,6 +57,7 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
     public Vector2f origin;
     public Vector2f target;
     public float duration;
+    public boolean remote;
     public float cadence;
     public float startAngle;
 
@@ -75,6 +81,7 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
             this.origin = ((MissileSubmunitionParams) pluginParams).origin;
             this.target = ((MissileSubmunitionParams) pluginParams).target;
             this.duration = ((MissileSubmunitionParams) pluginParams).duration;
+            this.remote = ((MissileSubmunitionParams) pluginParams).remote;
 
             startAngle = Misc.getAngleInDegrees(origin, target);
             cadence = MathUtils.getRandomNumberInRange(SINE_WAVE_MAX_VARIANCE * 0.5f, SINE_WAVE_MAX_VARIANCE);
@@ -137,24 +144,6 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
         }
     }
 
-    @Deprecated
-    public void advanceProjectileTowardsEnemy(float amount) {
-        //FRONT TOWARDS ENEMY
-
-        float dist = PROJECTILE_VELOCITY * amount;
-        float turn = MAX_ANGLE_TURN_DIST_PER_SECOND * amount;
-        float currAngle = Misc.getAngleInDegrees(entity.getLocation(), currentTarget.getLocation());
-        float angleDiff = Misc.getAngleDiff(currAngle, entity.getFacing());
-
-        if (angleDiff < turn) turn = angleDiff;
-        float nextAngle = entity.getFacing() + turn * (currAngle > entity.getFacing() ? 1 : -1);
-
-        //ModPlugin.log("current angle " + currAngle + " current diff " + angleDiff + " TURN " + turn + " next angle " + nextAngle);
-        Vector2f nextPos = MathUtils.getPointOnCircumference(entity.getLocation(), dist, nextAngle);
-        entity.setLocation(nextPos.x, nextPos.y);
-        entity.setFacing(nextAngle);
-    }
-
     public void advanceProjectileTowardsEnemyV2(float amount) {
         //FRONT TOWARDS ENEMY IN THE CORRECT DIRECTION
 
@@ -206,7 +195,7 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
 
         missileSprite.setNormalBlend();
         missileSprite.setAngle(entity.getFacing() - 90f);
-        missileSprite.setSize(12, 26);
+        missileSprite.setSize(PROJECTILE_WIDTH, PROJECTILE_HEIGHT);
         missileSprite.setAlphaMult(alphaMult);
         missileSprite.renderAtCenter(entity.getLocation().x, entity.getLocation().y);
     }
@@ -218,9 +207,10 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
         ECMExplosion.ECMExplosionParams p = new ECMExplosion.ECMExplosionParams(
                 entity.getContainingLocation(),
                 entity.getLocation(),
-                ECMExplosion.DURATION,
-                ECMExplosion.BASE_RADIUS);
+                Setting.ARTILLERY_MISSILE_DURATION.value(),
+                Setting.ARTILLERY_MISSILE_EXPLOSION_RADIUS.value());
 
+        p.remote = remote;
         ECMExplosion.spawn(p);
     }
 
@@ -234,7 +224,7 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
                 entity.getLocation(),
                 0f,
                 entity.getFacing(),
-                12f,
+                TRAIL_WIDTH,
                 1f,
                 currentTarget == null ? BASE_TRAIL_COLOUR : HOSTILE_TRAIL_COLOUR,
                 0.9f,

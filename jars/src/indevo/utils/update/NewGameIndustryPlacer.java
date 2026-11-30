@@ -10,9 +10,10 @@ import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
-import indevo.utils.helper.Settings;
+import indevo.items.VPCItemPlugin;
 
 import java.util.*;
 
@@ -29,7 +30,7 @@ public class NewGameIndustryPlacer {
     }
 
     public static void placePetShops() {
-        if (!Settings.getBoolean(Settings.PETS)) {
+        if (!Setting.PETS.enabled()) {
             return;
         }
 
@@ -42,19 +43,26 @@ public class NewGameIndustryPlacer {
     }
 
     public static void placeManufactories() {
-        if (!Settings.getBoolean(Settings.ADMANUF)
+        if (!Setting.ADMANUF.enabled()
 ) {
             return;
         }
 
+        MarketAPI m = Global.getSector().getEconomy().getMarket("eochu_bres");
+        boolean placed = m != null && !m.hasIndustry(Ids.ADMANUF);
+
         HashMap<String, String> h = new HashMap<>();
-        h.put("eochu_bres", ItemIds.VPC_PARTS);
+        h.put("eochu_bres", null);
 
         placeIndustries(h, Ids.ADMANUF);
+
+        if (placed && m.hasIndustry(Ids.ADMANUF)) {
+            m.getIndustry(Ids.ADMANUF).setSpecialItem(VPCItemPlugin.createItem(VPCItemPlugin.Tier.UNCOMMON, List.of(ItemIds.PARTS)));
+        }
     }
 
     public static void placeSalvageYards() {
-        if (!Settings.getBoolean(Settings.SCRAPYARD)) {
+        if (!Setting.SCRAPYARD.enabled()) {
             return;
         }
 
@@ -67,7 +75,7 @@ public class NewGameIndustryPlacer {
     }
 
     public static void placeDryDocks() {
-        if (!Settings.getBoolean(Settings.DRYDOCK)) {
+        if (!Setting.DRYDOCK.enabled()) {
             return;
         }
 
@@ -90,7 +98,7 @@ public class NewGameIndustryPlacer {
     }
 
     public static void placeCourierPorts() {
-        if (!Settings.getBoolean(Settings.PRIVATEPORT)) {
+        if (!Setting.PRIVATEPORT.enabled()) {
             return;
         }
 
@@ -119,7 +127,7 @@ public class NewGameIndustryPlacer {
     }
 
     public static void placeAcademy() {
-        if (!Settings.getBoolean(Settings.ACADEMY)) {
+        if (!Setting.ACADEMY.enabled()) {
             return;
         }
 
@@ -131,7 +139,7 @@ public class NewGameIndustryPlacer {
     }
 
     public static void placeReqCenter() {
-        if (!Settings.getBoolean(Settings.REQCENTER)) {
+        if (!Setting.REQCENTER.enabled()) {
             return;
         }
 

@@ -8,16 +8,20 @@ import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.impl.campaign.BaseCustomEntityPlugin;
 import com.fs.starfarer.api.impl.campaign.ids.Entities;
+import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.artillery.conditions.ArtilleryStationCondition;
 import indevo.industries.artillery.industry.ArtilleryStation;
 import indevo.industries.artillery.scripts.CampaignAttackScript;
 
 import java.awt.*;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
     public static final String TYPE_RAILGUN = "railgun";
@@ -58,8 +62,7 @@ public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
         Color color = entity.getFaction().getBaseUIColor();
 
         tooltip.addPara(Misc.ucFirst(type) + " Artillery", color, 0);
-        CampaignAttackScript s = getOrInitScript();
-        if (s != null) tooltip.addPara("Targets enemy fleets at %s range", 3f, Misc.getHighlightColor(), (int) Math.round(s.range) + " units");
+        tooltip.addPara("Targets enemy fleets %s", 3f, Misc.getHighlightColor(), "anywhere in the system");
 
         boolean hostile = getOrInitScript().isHostileTo(Global.getSector().getPlayerFleet());
         Color c = hostile ? Misc.getNegativeHighlightColor() : Misc.getPositiveHighlightColor();
@@ -135,6 +138,31 @@ public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
 
     public static List<SectorEntityToken> getArtilleriesInLoc(LocationAPI loc) {
         return loc.getEntitiesWithTag(Ids.TAG_ARTILLERY_STATION);
+    }
+
+    public static Set<String> getArtilleryFactionIds(LocationAPI loc) {
+        Set<String> ids = new HashSet<>();
+        for (SectorEntityToken t : getArtilleriesInLoc(loc)) ids.add(t.getFaction().getId());
+        return ids;
+    }
+
+    public static boolean needsVisionAgainstPlayer(LocationAPI loc) {
+        if (!Setting.ENABLE_ARTILLERY.enabled()) return false;
+
+        for (MarketAPI market : Misc.getMarketsInLocation(loc)) {
+            if (market.isPlayerOwned()) return false;
+        }
+
+        return hasWorkingArtilleryHostileToPlayer(loc);
+    }
+
+    public static boolean hasWorkingArtilleryHostileToPlayer(LocationAPI loc) {
+        for (SectorEntityToken t : getArtilleriesInLoc(loc)) {
+            if (!(t.getCustomPlugin() instanceof ArtilleryStationEntityPlugin plugin)) continue;
+            if (!plugin.isDisrupted() && t.getFaction().isHostileTo(Factions.PLAYER)) return true;
+        }
+
+        return false;
     }
 
     public String getType() {

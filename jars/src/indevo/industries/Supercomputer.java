@@ -23,10 +23,12 @@ import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
+import indevo.industries.compatibility.AotdManager;
+import indevo.utils.helper.BillingHelper;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
 import org.lwjgl.util.vector.Vector2f;
@@ -79,20 +81,15 @@ public class Supercomputer extends SharedSubmarketUser implements EconomyTickLis
         Global.getSector().getListenerManager().addListener(this, true);
     }
 
-    @Override
-    public void advance(float amount) {
-        super.advance(amount);
-        addSharedSubmarket();
-    }
-
     public int getCoreUseTimes(String AICoreId) {
         HashMap<String, Integer> list = new HashMap<>();
 
-        list.put(Commodities.ALPHA_CORE, Settings.getInt(Settings.ALPHA_CORE_RUNTIME));
-        list.put(Commodities.BETA_CORE, Settings.getInt(Settings.BETA_CORE_RUNTIME));
-        list.put(Commodities.GAMMA_CORE, Settings.getInt(Settings.GAMMA_CORE_RUNTIME));
+        list.put(Commodities.ALPHA_CORE, Setting.ALPHA_CORE_RUNTIME.intValue());
+        list.put(Commodities.BETA_CORE, Setting.BETA_CORE_RUNTIME.intValue());
+        list.put(Commodities.GAMMA_CORE, Setting.GAMMA_CORE_RUNTIME.intValue());
 
-        return Math.round(list.get(AICoreId) * runtimeMult);
+        // modded cores run as long as a gamma core
+        return Math.round(list.getOrDefault(AICoreId, list.get(Commodities.GAMMA_CORE)) * runtimeMult);
     }
 
     private void getNextCore() {
@@ -138,11 +135,8 @@ public class Supercomputer extends SharedSubmarketUser implements EconomyTickLis
 
         List<MarketAPI> PlayerMarketsInSystem = MiscIE.getMarketsInLocation(this.market.getStarSystem(), this.market.getFactionId());
         for (MarketAPI PlayerMarket : PlayerMarketsInSystem) {
-            PlayerMarket.getIncomeMult().unmodify(Ids.SUPCOM);
+            PlayerMarket.getIncomeMult().unmodify(getModId());
         }
-
-        removeSharedSubmarket();
-
     }
 
     private boolean hascond(String id) {
@@ -299,20 +293,20 @@ public class Supercomputer extends SharedSubmarketUser implements EconomyTickLis
 
                 int amount = (int) ((Math.round(random.nextFloat() * 1.20 * 10F) * (this.market.getSize() - 2)) * 1000);
 
-                Global.getSector().getPlayerFleet().getCargo().getCredits().add(amount);
+                BillingHelper.pay(this, "income", "Computing income", amount);
                 Global.getSector().getCampaignUI().addMessage("The supercomputer at " + this.market.getName() + " has generated " + Misc.getDGSCredits(amount) + " credits.",
                         Global.getSettings().getColor("standardTextColor"), this.market.getName(), Misc.getDGSCredits(amount), Misc.getPositiveHighlightColor(), Misc.getHighlightColor());
 
             } else if (hascond(Conditions.VERY_COLD)) {
                 int amount = (int) ((Math.round(random.nextFloat() * 1.40 * 10F) * (this.market.getSize() - 2)) * 1000);
 
-                Global.getSector().getPlayerFleet().getCargo().getCredits().add(amount);
+                BillingHelper.pay(this, "income", "Computing income", amount);
                 Global.getSector().getCampaignUI().addMessage("The supercomputer at " + this.market.getName() + " has generated " + Misc.getDGSCredits(amount) + " credits.",
                         Global.getSettings().getColor("standardTextColor"), this.market.getName(), Misc.getDGSCredits(amount), Misc.getPositiveHighlightColor(), Misc.getHighlightColor());
             } else {
                 int amount = (int) ((Math.round(random.nextFloat() * 10F) * (this.market.getSize() - 2)) * 750);
 
-                Global.getSector().getPlayerFleet().getCargo().getCredits().add(amount);
+                BillingHelper.pay(this, "income", "Computing income", amount);
                 Global.getSector().getCampaignUI().addMessage("The supercomputer at " + this.market.getName() + " has generated " + Misc.getDGSCredits(amount) + " credits.",
                         Global.getSettings().getColor("standardTextColor"), this.market.getName(), Misc.getDGSCredits(amount), Misc.getPositiveHighlightColor(), Misc.getHighlightColor());
 
@@ -362,12 +356,12 @@ public class Supercomputer extends SharedSubmarketUser implements EconomyTickLis
     }
 
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.SUPCOM);
+        return super.showWhenUnavailable() && Setting.SUPCOM.enabled();
     }
 
     @Override
     public boolean isAvailableToBuild() {
-        if (!Settings.getBoolean(Settings.SUPCOM)) return false;
+        if (!Setting.SUPCOM.enabled()) return false;
 
         if (hascond(Conditions.HOT) || hascond(Conditions.VERY_HOT)) {
             return false;
@@ -375,16 +369,19 @@ public class Supercomputer extends SharedSubmarketUser implements EconomyTickLis
             return false;
         }
 
-        return super.isAvailableToBuild();
+        return super.isAvailableToBuild() && AotdManager.isResearched(this);
     }
 
     @Override
     public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
         if (hascond(Conditions.HOT) || hascond(Conditions.VERY_HOT)) {
             return "This planet is too hot for a Supercomputer.";
         } else if (this.market.getPrimaryEntity().hasTag("station")) {
             return "Stations can not handle the heat generated by a Supercomputer.";
-        } else if (this.market.getPlanetEntity().isGasGiant()) {
+        } else if (this.market.getPlanetEntity() != null && this.market.getPlanetEntity().isGasGiant()) {
             return "Supercomputers cannot be built on a gas giant.";
         } else {
             return super.getUnavailableReason();

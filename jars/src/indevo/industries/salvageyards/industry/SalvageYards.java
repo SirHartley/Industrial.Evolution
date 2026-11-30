@@ -24,11 +24,13 @@ import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
 import data.campaign.econ.industries.MS_fabUpgrader;
 import data.campaign.econ.industries.MS_modularFac;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.industries.SharedSubmarketUser;
+import indevo.industries.compatibility.AotdManager;
+import indevo.industries.salvageyards.memory.WreckRegistry;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
 import org.apache.log4j.Logger;
@@ -36,6 +38,8 @@ import org.apache.log4j.Logger;
 import java.awt.*;
 import java.util.List;
 import java.util.*;
+
+import static indevo.items.installable.SpecialItemEffectsRepo.SALVAGE_DRONES_SP_SHARE;
 
 public class SalvageYards extends SharedSubmarketUser implements FleetEventListener, EconomyTickListener, NewDayListener {
 
@@ -51,7 +55,7 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
     private static final float PROD_QUALITY_MOD = -0.2f;
 
     private int availableSalvagePoints = 0;
-    private final List<Integer> finishedIntel = new ArrayList<>();
+    private List<IntelInfoPlugin> countedIntel = new ArrayList<>();
     private Random random = new Random();
     private int baseOutput = 0;
 
@@ -59,6 +63,9 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
     private boolean hasFinishedIntelArchive = false;
 
     private float outputDecayMult = 0.5F;
+
+    // created on first use, yards without the item save nothing
+    private WreckRegistry wreckRegistry = null;
 
     public void apply() {
         //Global.getLogger(SalvageYards.class).info("UPDATING SALVAGE YARDS: market " + market.getName() + " hasSystem" + (market.getStarSystem() != null ? market.getStarSystem().getName() : false));
@@ -71,12 +78,6 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
         applyListenerToFleetsInSystem();
 
         super.apply(true);
-    }
-
-    @Override
-    public void advance(float amount) {
-        super.advance(amount);
-        addSharedSubmarket();
     }
 
     //now adds onto heavy industry directly
@@ -109,13 +110,12 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
         Global.getSector().getListenerManager().removeListener(this);
 
         if (!market.isPlayerOwned()) return;
-        removeSharedSubmarket();
         unmodifyPlayerCustomProduction();
     }
 
     @Override
     public boolean isFunctional() {
-        return Settings.getBoolean(Settings.SCRAPYARD) && super.isFunctional();
+        return Setting.SCRAPYARD.enabled() && super.isFunctional();
     }
 
     public int getHullCapacity() {
@@ -235,6 +235,36 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
             availableSalvagePoints += Math.round(Misc.getSnapshotFPLost(fleet));
     }
 
+    public boolean hasSalvageDrones() {
+        return isFunctional() && special != null && ItemIds.SALVAGE_DRONES.equals(special.getId());
+    }
+
+    public WreckRegistry getWreckRegistry() {
+        if (wreckRegistry == null) wreckRegistry = new WreckRegistry();
+        return wreckRegistry;
+    }
+
+    public int getAvailableSalvagePoints() {
+        return availableSalvagePoints;
+    }
+
+    public void spendSalvagePoints(int amount) {
+        if (amount > availableSalvagePoints) throw new IllegalStateException("Salvage Yards on " + market.getName() + " spend " + amount + " salvage units but have " + availableSalvagePoints);
+        availableSalvagePoints -= amount;
+    }
+
+    // battles in this system already pay out through the per fleet listener
+    public void reportBattleInDroneRange(BattleAPI battle, boolean sameSystem) {
+        getWreckRegistry().recordLosses(battle);
+        if (sameSystem) return;
+
+        float fpLost = 0f;
+        for (CampaignFleetAPI fleet : battle.getSnapshotSideOne()) fpLost += Misc.getSnapshotFPLost(fleet);
+        for (CampaignFleetAPI fleet : battle.getSnapshotSideTwo()) fpLost += Misc.getSnapshotFPLost(fleet);
+
+        availableSalvagePoints += Math.round(fpLost * SALVAGE_DRONES_SP_SHARE);
+    }
+
     private static final int WEAPON_SP_MONTH_LIMIT = 50;
     private static final int WEAPON_SP_CARGO_SPACE_MULT = 2;
     private int currentWeaponBonusSP = 0;
@@ -249,7 +279,7 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 
         if (monthLimit - currentWeaponBonusSP > 0) {
             if (currentWeaponBonusSP + dayLimit > monthLimit) {
-                return currentWeaponBonusSP + dayLimit - monthLimit;
+                return monthLimit - currentWeaponBonusSP;
             } else return dayLimit;
         } else return 0;
     }
@@ -333,11 +363,11 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
         List<IntelInfoPlugin> thisSystemIntelList = new ArrayList<>(Global.getSector().getIntelManager().getIntel());
         for (IntelInfoPlugin intel : thisSystemIntelList) {
             if (intel instanceof RaidIntel && (market.getStarSystem() == ((RaidIntel) intel).getSystem()) && ((RaidIntel) intel).isEnded()) {
-                finishedIntel.add(intel.getClass().hashCode());
+                countedIntel.add(intel);
             }
 
             if (intel instanceof GenericRaidFGI && (market.getStarSystem() == ((GenericRaidFGI) intel).getRaidAction().getWhere()) && intel.isEnded()){
-                finishedIntel.add(intel.getClass().hashCode());
+                countedIntel.add(intel);
             }
         }
         hasFinishedIntelArchive = true;
@@ -357,17 +387,21 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
             IntelArchive();
         }
 
+        countedIntel.removeIf(intel -> !Global.getSector().getIntelManager().hasIntel(intel));
+
         autoFeed();
 
         //get all intel
+        // GenericRaidFGI is not a RaidIntel, the class lookup only returns subclasses
         List<IntelInfoPlugin> allIntel = new ArrayList<>(Global.getSector().getIntelManager().getIntel(RaidIntel.class));
+        allIntel.addAll(Global.getSector().getIntelManager().getIntel(GenericRaidFGI.class));
         for (IntelInfoPlugin intel : allIntel) {
             //check if it's raidIntel and targets this system
             int salvagePoints = 0;
             String msg = null;
 
             //raid intel
-            if (intel instanceof RaidIntel && (market.getStarSystem() == ((RaidIntel) intel).getSystem()) && !finishedIntel.contains(intel.getClass().hashCode())) {
+            if (intel instanceof RaidIntel && (market.getStarSystem() == ((RaidIntel) intel).getSystem()) && !countedIntel.contains(intel)) {
                 //if its ended and succeeded, give player 30% raid FP
                 if (((RaidIntel) intel).isSucceeded()) {
                     salvagePoints = (int) (((RaidIntel) intel).getRaidFPAdjusted() * 0.30F);
@@ -382,7 +416,7 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
             }
 
             //blockade
-            if (intel instanceof GenericRaidFGI && (market.getStarSystem() == ((GenericRaidFGI) intel).getRaidAction().getWhere()) && !finishedIntel.contains(intel.getClass().hashCode())){
+            if (intel instanceof GenericRaidFGI && (market.getStarSystem() == ((GenericRaidFGI) intel).getRaidAction().getWhere()) && !countedIntel.contains(intel)){
                 if (((GenericRaidFGI) intel).isSucceeded()) {
                     salvagePoints = (int) (((GenericRaidFGI) intel).getTotalFPSpawned() * 0.30F);
                     msg = "incursionSuccess";
@@ -395,21 +429,21 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 
             if (msg != null) {
                 availableSalvagePoints += salvagePoints;
-                finishedIntel.add(intel.getClass().hashCode());
+                countedIntel.add(intel);
 
                 log.info("Adding raid SP to Yards: " + msg + " " + " at " + market.getName() + ", " + market.getFaction().getId() + ", recovered " + salvagePoints + " units for intel " + intel.getClass().hashCode());
 
                 if (market.isPlayerOwned()) {
-                    Map<String, String> toReplace = new HashMap<>();
-                    toReplace.put("$amt", salvagePoints + "");
-                    toReplace.put("$systemName", market.getStarSystem().getName());
+                    String amt = salvagePoints + "";
+                    String systemName = market.getStarSystem().getName();
+                    String outcome = msg.equals("incursionSuccess") ? " was successful." : " has failed without your interference.";
 
-                    msg = StringHelper.getStringAndSubstituteTokens(getId(), msg, toReplace);
+                    msg = "An incursion or blockade against the " + systemName + outcome + " Salvage units recovered from the carnage: " + amt;
 
                     Global.getSector().getCampaignUI().addMessage(msg,
                             Misc.getTextColor(),
-                            toReplace.get("$systemName"),
-                            toReplace.get("$amt"),
+                            systemName,
+                            amt,
                             market.getFaction().getColor(),
                             Misc.getHighlightColor());
                 }
@@ -424,14 +458,23 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 
     @Override
     protected void addRightAfterDescriptionSection(TooltipMakerAPI tooltip, Industry.IndustryTooltipMode mode) {
+        if (mode == Industry.IndustryTooltipMode.NORMAL && !isBuilding() && !Setting.SCRAPYARD.enabled()) {
+            tooltip.addPara("Salvage Yards are turned off in the mod settings.", Misc.getNegativeHighlightColor(), 10f);
+        }
 
         if (!isBuilding() && currTooltipMode != Industry.IndustryTooltipMode.ADD_INDUSTRY && market.isPlayerOwned()) {
             float opad = 5.0F;
 
             if (this.isFunctional()) {
                 if (market.isPlayerOwned() || currTooltipMode == Industry.IndustryTooltipMode.NORMAL) {
-                    tooltip.addPara(StringHelper.getString(getId(), "sUnitsAvailableTooltip"),
+                    tooltip.addPara("There are %s salvage units available, %s are needed per additional output.",
                             opad, Misc.getHighlightColor(), new String[]{"" + availableSalvagePoints, "" + outputSalvagePointValue});
+                }
+
+                if (hasSalvageDrones()) {
+                    WreckRegistry registry = getWreckRegistry();
+                    tooltip.addPara("Wreck Registry: %s hulls, %s weapons, %s fighter wings.", opad, Misc.getHighlightColor(),
+                            "" + registry.getTotalHulls(), "" + registry.getTotalWeapons(), "" + registry.getTotalWings());
                 }
             }
         }
@@ -441,12 +484,12 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.SCRAPYARD) && isOnlyInstanceInSystem() && super.isAvailableToBuild();
+        return Setting.SCRAPYARD.enabled() && isOnlyInstanceInSystem() && super.isAvailableToBuild() && AotdManager.isResearched(this);
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.SCRAPYARD);
+        return super.showWhenUnavailable() && Setting.SCRAPYARD.enabled();
     }
 
     private boolean isOnlyInstanceInSystem() {
@@ -455,8 +498,11 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 
     @Override
     public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
         if (!isOnlyInstanceInSystem()) {
-            return StringHelper.getString(getId(), "unavailableReason");
+            return "There can only be one Salvage Yard in a star system.";
         } else {
             return super.getUnavailableReason();
         }
@@ -465,9 +511,8 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, Industry.AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
-        String suffix = mode == Industry.AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "aCoreEffect");
+        String pre = mode == Industry.AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String effect = "Reduces salvage units required per output by %s, and decreases monthly salvage unit decay to %s";
         String[] highlightString = new String[]{ALPHA_CORE_SALVAGE_POINT_VAL - BASE_SALVAGE_POINT_VAL + "", StringHelper.getAbsPercentString(ALPHA_CORE_DECAY_MULT, true)};
 
         if (mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -484,10 +529,9 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == Industry.AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "bCoreEffect");
-        String[] highlightString = new String[]{StringHelper.getString("colonySize"), BETA_CORE_SALVAGE_POINT_VAL - BASE_SALVAGE_POINT_VAL + ""};
+        String pre = mode == Industry.AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String effect = "Causes the output to scale with %s, but increases the salvage units required per output by %s";
+        String[] highlightString = new String[]{"colony size", BETA_CORE_SALVAGE_POINT_VAL - BASE_SALVAGE_POINT_VAL + ""};
 
         if (mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
@@ -503,9 +547,8 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == Industry.AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "gCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "gCoreEffect");
+        String pre = mode == Industry.AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Gamma-level AI core. " : "Gamma-level AI core currently assigned. ";
+        String effect = "Decreases the monthly salvage unit decay to %s.";
         String highlightString = StringHelper.getAbsPercentString(GAMMA_CORE_DECAY_MULT, true);
 
         if (mode == Industry.AICoreDescriptionMode.INDUSTRY_TOOLTIP) {

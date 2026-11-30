@@ -1,15 +1,17 @@
 package indevo.industries.senate.conditions;
 
+import indevo.industries.senate.EdictEffect;
+import indevo.industries.senate.EdictSupplyChange;
 import com.fs.starfarer.api.Global;
-import com.fs.starfarer.api.campaign.TextPanelAPI;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Stats;
-import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 
-import static java.lang.Math.ceil;
+import java.util.ArrayList;
+import java.util.List;
+import indevo.industries.senate.EdictRequirement;
 
 public class Edict_Clearances extends BaseEdict {
 
@@ -59,56 +61,30 @@ public class Edict_Clearances extends BaseEdict {
         }
     }
 
-
     @Override
-    protected void createTooltipAfterDescription(TooltipMakerAPI tooltip, boolean expanded) {
-        super.createTooltipAfterDescription(tooltip, expanded);
-
-        if (getRemainingDays() != 0 && getRemainingDays() > 31) {
-            tooltip.addPara("This edict must stay in place for another %s before it can be removed without penalty.", 10f, Misc.getHighlightColor(), (int) ceil(getRemainingDays() / 31.0) + " Months");
-        } else if (getRemainingDays() != 0 && getRemainingDays() <= 31) {
-            tooltip.addPara("This edict must stay in place for another %s before it can be removed without penalty.", 10f, Misc.getHighlightColor(), (int) getRemainingDays() + " days");
-        } else {
-            tooltip.addPara("This edict can be %s", 10f, Misc.getPositiveHighlightColor(), "removed without penalty.");
-        }
-
-        tooltip.addPara("Local production quality %s.",
-                10f, Misc.getPositiveHighlightColor(), "increased by 20%");
-
-        tooltip.addPara("%s of all industries on this planet %s. This affects production budget.",
-                10f, Misc.getNegativeHighlightColor(), new String[]{"Ship hull output", "decreased by 30%"});
-
-        tooltip.addPara("Requires a %s in the star system, and %s ont this planet.", 10f, Misc.getHighlightColor(), new String[]{"Senate", "ship hull exports"});
+    public List<EdictEffect> getEffects(MarketAPI market) {
+        List<EdictEffect> effects = new ArrayList<>();
+        effects.add(EdictEffect.good("Ship quality", "+20%"));
+        effects.add(EdictEffect.bad("Ship hull output and production budget", "-30%"));
+        if (!getOtherPlayerColonies(market).isEmpty()) effects.add(EdictEffect.good("All other colonies: ship quality", "+20%").onOtherColonies());
+        return effects;
     }
 
     @Override
-    public void printEdictFlavourText(TextPanelAPI text) {
-        text.addParagraph("Forcing a focus on quality over quantity during ship production will result in fewer, but better hulls " +
-                "- a luxury not every faction can afford.");
-
-    }
-
-    @Override
-    public void printEdictEffectText(TextPanelAPI text, MarketAPI market) {
-        text.addParagraph("Local ship quality increased by 20%.");
-        text.highlightInLastPara(Misc.getPositiveHighlightColor(), "increased by 20%");
-        text.addParagraph("Ship hull output and the production budget provided by this colony decreased by 30%.");
-        text.highlightInLastPara(Misc.getNegativeHighlightColor(), "decreased by 30%");
-    }
-
-    @Override
-    public String getUnavailableReason(MarketAPI market) {
-        return "Requires ship hull production on this planet.";
+    public List<EdictSupplyChange> getSupplyChanges(MarketAPI market) {
+        return getSupplyChanges(market, false, Commodities.SHIPS, s -> {
+            int ships = s.getModifiedInt();
+            if (ships > 1) s.modifyFlat(getModId(), -(int) Math.ceil(ships * 0.3));
+        });
     }
 
     @Override
     public String getShortDesc() {
-        return "increases local ship quality, decreases ship hull output and production budget.";
+        return "Increases ship quality on all your colonies, decreases ship hull output and production budget.";
     }
 
     @Override
-    public boolean isPresenceConditionMet(MarketAPI market) {
-        return super.isPresenceConditionMet(market)
-                && market.getCommodityData(Commodities.SHIPS).getMaxSupply() > 0;
+    protected void addRequirements(List<EdictRequirement> requirements, MarketAPI market) {
+        requirements.add(shipProduction(market));
     }
 }

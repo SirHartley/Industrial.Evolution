@@ -18,14 +18,15 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
+import indevo.config.Setting;
 import indevo.ids.Ids;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.relay.condition.RelayConditionPlugin;
 import indevo.industries.relay.listener.RelayNetworkBrain;
 import indevo.industries.relay.plugins.NetworkEntry;
 import indevo.items.consumables.scripts.DelayedActionScriptRunWhilePaused;
 import indevo.items.installable.SpecialItemEffectsRepo;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.plugins.SingleIndustrySimpifiedOptionProvider;
 import indevo.utils.scripts.EntityRemovalScript;
@@ -84,7 +85,6 @@ public class MilitaryRelay extends MilitaryBase {
         put(Commodities.GAMMA_CORE, 0.1f);
     }};
 
-    public static final String STRING_IDENT = "IndEvo_ComArray";
 
     //Industry effects
     public void apply() {
@@ -94,7 +94,7 @@ public class MilitaryRelay extends MilitaryBase {
         }
 
         if (!marketHasMilitary()) {
-            getUpkeep().modifyMult("ind_patHQ", PATROL_HQ_UPKEEP_MULT, StringHelper.getString(STRING_IDENT, "operateAsHQ"));
+            getUpkeep().modifyMult("ind_patHQ", PATROL_HQ_UPKEEP_MULT, "Operating as Patrol HQ");
             patrolHqApply();
         } else {
             applyIncomeAndUpkeep(3);
@@ -301,21 +301,33 @@ public class MilitaryRelay extends MilitaryBase {
         return MiscIE.marketHasMilitary(market, false);
     }
 
+    private Setting toggle() {
+        return getId().equals(Ids.INTARRAY) ? Setting.INTARRAY : Setting.COMARRAY;
+    }
+
     @Override
     public boolean isAvailableToBuild() {
-        boolean setting = Settings.getBoolean(Settings.COMARRAY);
+        boolean setting = toggle().enabled();
         boolean hasMBOrHC = isFunctionAllowed();
-        return super.isAvailableToBuild() && setting && hasMBOrHC;
+        return super.isAvailableToBuild() && setting && hasMBOrHC && AotdManager.isResearched(this);
     }
 
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.COMARRAY);
+        return super.showWhenUnavailable() && toggle().enabled();
+    }
+
+    @Override
+    public boolean canUpgrade() {
+        return super.canUpgrade() && Setting.INTARRAY.enabled();
     }
 
     @Override
     public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
         if (!isFunctionAllowed()) {
-            return StringHelper.getString(STRING_IDENT, "unavailableReason");
+            return "Requires a Military Base or High Command in the star system.";
         }
 
         return super.getUnavailableReason();
@@ -343,6 +355,10 @@ public class MilitaryRelay extends MilitaryBase {
 
     @Override
     protected void addRightAfterDescriptionSection(TooltipMakerAPI tooltip, IndustryTooltipMode mode) {
+        if (mode == IndustryTooltipMode.NORMAL && !isBuilding() && !isFunctionAllowed()) {
+            tooltip.addPara("Requires a Military Base or High Command in the star system.", Misc.getNegativeHighlightColor(), 10f);
+        }
+
         boolean isIntArray = getId().equals(Ids.INTARRAY);
         float opad = 10.0F;
         float spad = 5f;
@@ -400,7 +416,7 @@ public class MilitaryRelay extends MilitaryBase {
         }
 
         if (isIntArray) {
-            tooltip.addPara(StringHelper.getString(STRING_IDENT, "commRelayNotice"), opad, Misc.getPositiveHighlightColor(), Global.getSettings().getCustomEntitySpec(Entities.COMM_RELAY_MAKESHIFT).getNameInText());
+            tooltip.addPara("The Interstellar Relay acts as %s.", opad, Misc.getPositiveHighlightColor(), Global.getSettings().getCustomEntitySpec(Entities.COMM_RELAY_MAKESHIFT).getNameInText());
         }
     }
 

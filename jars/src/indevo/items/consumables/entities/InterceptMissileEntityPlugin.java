@@ -45,7 +45,7 @@ public class InterceptMissileEntityPlugin extends BaseMissileEntityPlugin {
         Global.getSector().addPing(entity, custom);
 
         for (final CampaignFleetAPI other : entity.getContainingLocation().getFleets()) {
-            if (other == entity) continue;
+            if (other == entity || other == source) continue;
             if (other.isInHyperspaceTransition()) continue;
 
             float dist = Misc.getDistance(entity.getLocation(), other.getLocation());
@@ -53,9 +53,9 @@ public class InterceptMissileEntityPlugin extends BaseMissileEntityPlugin {
 
             SectorEntityToken.VisibilityLevel vis = other.getVisibilityLevelToPlayerFleet();
 
+            other.addScript(new InterdictionMineAbility.GoSlowScript(other, STUN_SECONDS));
             if (vis == SectorEntityToken.VisibilityLevel.COMPOSITION_AND_FACTION_DETAILS ||
                 vis == SectorEntityToken.VisibilityLevel.COMPOSITION_DETAILS) {
-                other.addScript(new InterdictionMineAbility.GoSlowScript(other, STUN_SECONDS));
                 other.addFloatingText("Slowed & Interdict! (" + (int) Math.round(INTERDICT_SECONDS) + "s)", getTrailColour(), 2f, true);
             }
 
@@ -99,8 +99,8 @@ public class InterceptMissileEntityPlugin extends BaseMissileEntityPlugin {
                         init = true;
                     }
 
-                    //had some instances where indicator would time out before anim, not sure why, so we just nullcheck - good enough
-                    if (indicator != null && indicator.length > 0){
+                    //addParticle returns null off screen or in another location
+                    if (indicator != null && indicator.length > 0 && indicator[0] != null){
                         currentAngle += (360f / ROTATIONS_PER_SEC) * amount;
                         if (currentAngle > 360f) angle = 0f;
                         if (currentAngle < 0) angle = 360f;

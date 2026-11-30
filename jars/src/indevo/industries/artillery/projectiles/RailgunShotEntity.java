@@ -7,8 +7,9 @@ import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.impl.campaign.BaseCustomEntityPlugin;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
+import indevo.items.consumables.itemAbilities.missiles.ArtilleryRemoteAbilityPlugin;
 import indevo.utils.ModPlugin;
-import indevo.utils.helper.Settings;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -21,16 +22,16 @@ import static java.lang.Math.random;
 public class RailgunShotEntity extends BaseCustomEntityPlugin {
 
     //render the warning sign and add the X shots
-    public static final int DEFAULT_PROJECTILE_AMT = Settings.getInt(Settings.ARTILLERY_RAILGUN_PROJECTILES_PER_SHOT);
-    public static final float AVERAGE_PROJ_IMPACT_TIME = Settings.getFloat(Settings.ARTILLERY_RAILGUN_PROJECTILES_IMPACT_TIME);
     public static final float DANGER_SIGN_FADEOUT_TIME = 8f;
 
     public static float DANGER_SIGN_SIZE = 150f;
     public static final float DANGERSIGN_ALPHA_RAMPUP_FRACTION = 0.1f;
     public static final float MAX_FADE_IN_SIZE_MULT = 1.5f;
     public static final float MAX_RETICULE_ALPHA = 0.7f;
+    public static final float LANCE_TIME_MULT = 0.4f;
+    // lead is twice the fire time like the old double speed shells, so a fleet flying straight is missed
+    public static final float LEAD_TIME_MULT = 0.8f;
 
-    private static final float BASE_FUZZ_MULT = Settings.getFloat(Settings.ARTILLERY_RAILGUN_SHOT_FUZZ_MULT);
 
     //dangerSign
     transient private SpriteAPI dangerSign;
@@ -93,11 +94,13 @@ public class RailgunShotEntity extends BaseCustomEntityPlugin {
             sizeMult = MAX_FADE_IN_SIZE_MULT - (MAX_FADE_IN_SIZE_MULT - 1) * mult;
         } else
             currentAlpha = MAX_RETICULE_ALPHA * (1 - smootherstep(maxFadeInTime, DANGER_SIGN_FADEOUT_TIME, timePassedSeconds));
+
+        if (timePassedSeconds > DANGER_SIGN_FADEOUT_TIME) Misc.fadeAndExpire(entity, 0.1f);
     }
 
     public static Vector2f getAnticipatedTargetLoc(SectorEntityToken entity) {
         Vector2f vel = entity.getVelocity();
-        float dist = vel.length() * (AVERAGE_PROJ_IMPACT_TIME + 1f);
+        float dist = vel.length() * (Setting.ARTILLERY_RAILGUN_PROJECTILES_IMPACT_TIME.value() + 1f) * LEAD_TIME_MULT;
         float currentNavigationAngle = Misc.getAngleInDegrees(vel);
         Vector2f location = Misc.getUnitVectorAtDegreeAngle(currentNavigationAngle);
         location.scale(dist);
@@ -109,20 +112,21 @@ public class RailgunShotEntity extends BaseCustomEntityPlugin {
         boolean fuzz = true;
 
         for (int i = 1; i <= num; i++) {
-            float impactTimeSeconds = (float) (AVERAGE_PROJ_IMPACT_TIME + i + 1 * random());
+            float shotTime = (float) (Setting.ARTILLERY_RAILGUN_PROJECTILES_IMPACT_TIME.value() + i + random());
+            float impactTimeSeconds = shotTime * LANCE_TIME_MULT;
 
             Vector2f vel = target.getVelocity();
 
             float fuzzMult = 1f;
             if (fuzz) {
-                fuzzMult = BASE_FUZZ_MULT * random.nextFloat();
+                fuzzMult = Setting.ARTILLERY_RAILGUN_SHOT_FUZZ_MULT.value() * random.nextFloat();
                 fuzzMult *= random.nextBoolean() ? -1 : 1;
                 fuzzMult += 1;
 
                 ModPlugin.log("fuzzing at " + fuzzMult);
             }
 
-            float dist = vel.length() * impactTimeSeconds * fuzzMult;
+            float dist = vel.length() * shotTime * LEAD_TIME_MULT * fuzzMult;
             float currentNavigationAngle = Misc.getAngleInDegrees(vel);
             Vector2f location = Misc.getUnitVectorAtDegreeAngle(currentNavigationAngle);
             location.scale(dist);
@@ -132,7 +136,8 @@ public class RailgunShotEntity extends BaseCustomEntityPlugin {
                     target.getContainingLocation(),
                     origin,
                     anticipatedEntityPos,
-                    impactTimeSeconds);
+                    impactTimeSeconds,
+                    ArtilleryRemoteAbilityPlugin.isRemoteTarget(target));
 
             fuzz = !fuzz;
         }
@@ -146,7 +151,7 @@ public class RailgunShotEntity extends BaseCustomEntityPlugin {
     }
 
     public void renderTargetReticule() {
-        float timeRemainingMult = 1 - Math.min(timePassedSeconds / AVERAGE_PROJ_IMPACT_TIME, 1);
+        float timeRemainingMult = 1 - Math.min(timePassedSeconds / (Setting.ARTILLERY_RAILGUN_PROJECTILES_IMPACT_TIME.value() * LANCE_TIME_MULT), 1);
         int gColour = Math.max((int) Math.round(200 * timeRemainingMult), 0);
         int rColour = Math.max((int) Math.round(100 * timeRemainingMult), 0);
         Color color = new Color(255, gColour, rColour, 255); //Start

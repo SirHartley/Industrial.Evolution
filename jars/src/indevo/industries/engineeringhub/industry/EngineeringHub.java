@@ -3,28 +3,27 @@ package indevo.industries.engineeringhub.industry;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
 import com.fs.starfarer.api.campaign.econ.*;
-import com.fs.starfarer.api.combat.MutableStat;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.ShipHullSpecAPI;
 import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
-import com.fs.starfarer.api.impl.campaign.DebugFlags;
 import com.fs.starfarer.api.impl.campaign.ids.*;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
-import com.fs.starfarer.api.loading.HullModSpecAPI;
 import com.fs.starfarer.api.ui.Alignment;
-import com.fs.starfarer.api.ui.IconRenderMode;
-import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
+import indevo.economy.RelicSpeedUpTarget;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.industries.SharedSubmarketUser;
+import indevo.industries.compatibility.AotdManager;
+import indevo.industries.engineeringhub.ReverseEngineering;
+import indevo.industries.engineeringhub.memory.RecoveredHullmods;
 import indevo.items.installable.BlueprintInstallableItemPlugin;
-import indevo.submarkets.script.SubMarketAddOrRemovePlugin;
+import indevo.submarkets.IndustrySubmarkets;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.timers.NewDayListener;
 import org.apache.log4j.Logger;
 
@@ -34,46 +33,62 @@ import java.util.*;
 
 import static indevo.utils.helper.MiscIE.*;
 
-public class EngineeringHub extends SharedSubmarketUser implements NewDayListener {
+public class EngineeringHub extends SharedSubmarketUser implements NewDayListener, RelicSpeedUpTarget {
 
     public static final Logger log = Global.getLogger(EngineeringHub.class);
     private boolean debug = false;
 
-    public static final int RELICS_PER_DP_FOR_BP_CREATION = 10;
+    public static final int RELICS_PER_DP_FOR_BP_CREATION = ReverseEngineering.RELICS_PER_DP;
 
     protected SpecialItemData blueprintItem = null;
 
-    private static final String RESEARCH_LIST_KEY = "$IndEvo_researchProgress";
+    private static final String RESEARCH_LIST_KEY = ReverseEngineering.PROGRESS_KEY;
     public Map<String, Float> researchProgressList = new HashMap<>();
     private ShipVariantAPI currentDeconShipVar = null;
     private int daysRequired = 999;
     private int daysPassed = 0;
+    private boolean finishOnOwn = false;
+    private transient boolean expanded = false;
 
     private final float gammaCoreUpkeepRed = 0.2f;
     private final float betaCoreTimeMult = 0.7f;
     private final float alphaCoreTimeMult = 0.85f;
     private final int alphaCoreDModRed = 1;
 
+    public record BlueprintSource(SpecialItemData item, boolean installed, int count) {
+    }
+
+    @Override
+    public boolean isAvailableToBuild() {
+        return Setting.ENGHUB.enabled() && super.isAvailableToBuild() && AotdManager.isResearched(this);
+    }
+
+    @Override
+    public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        return research != null ? research : super.getUnavailableReason();
+    }
+
+    @Override
+    public boolean showWhenUnavailable() {
+        return super.showWhenUnavailable() && Setting.ENGHUB.enabled();
+    }
+
+    @Override
     public void apply() {
         super.apply(true);
         debug = Global.getSettings().isDevMode();
-        applyblueprintItemEffects();
 
         if (isFunctional() && market.isPlayerOwned()) {
             Global.getSector().getListenerManager().addListener(this, true);
             refreshRequiredDays();
         }
-
-        removeDummyRelicComponentFromCargo();
     }
 
     @Override
     public void advance(float amount) {
         super.advance(amount);
-        if (isFunctional() && !market.hasSubmarket(Ids.ENGSTORAGE)) {
-            Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.ENGSTORAGE, false));
-            addSharedSubmarket();
-        }
+        IndustrySubmarkets.ensure(this, Ids.ENGSTORAGE);
     }
 
     @Override
@@ -81,15 +96,6 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         super.unapply();
 
         Global.getSector().getListenerManager().removeListener(this);
-        if (blueprintItem != null) {
-            BlueprintInstallableItemPlugin.BlueprintEffect effect = BlueprintInstallableItemPlugin.BLUEPRINT_EFFECTS.get(blueprintItem.getId());
-            if (effect != null) {
-                effect.unapply(this);
-            }
-        }
-
-        removeSharedSubmarket();
-        Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.ENGSTORAGE, true));
     }
 
     @Override
@@ -134,47 +140,19 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
             daysPassed++;
         }
 
-        // Deliver completed blueprints/templates
-        boolean toStorage = !Settings.getBoolean(Settings.AUTO_SHIP_BP_TO_GATHERING_POINT);
+        // off by default, a hull then waits at 100% until the player finishes it in the panel
+        if (finishOnOwn) {
+            for (Map.Entry<String, Float> entry : researchProgressList.entrySet()) {
+                if (entry.getValue() < 1f) continue;
 
-        for (Map.Entry<String, Float> entry : researchProgressList.entrySet()) {
-            if (entry.getValue() < 1f) continue;
+                String id = entry.getKey();
+                List<BlueprintSource> sources = getBlueprintSources(id);
+                if (sources.isEmpty() || !consume(sources.get(0))) continue;
 
-            String id = entry.getKey();
-            boolean dong = isTiandong(id);
-            boolean roider = isRoider(id);
-
-            //Relic item installed
-            boolean usedRelics = false;
-            if (shouldUseRelics()){
-
-                float relicCost = getRelicCostForHullId(id);
-
-                CargoAPI marketCargo = market.hasSubmarket(Ids.SHAREDSTORAGE) ? market.getSubmarket(Ids.SHAREDSTORAGE).getCargo() : null;
-                float relicsInMarketCargo = marketCargo != null ? marketCargo.getCommodityQuantity(ItemIds.RARE_PARTS) : 0f;
-
-                if (marketCargo != null && relicsInMarketCargo >= relicCost){
-                    marketCargo.removeCommodity(ItemIds.RARE_PARTS, relicCost);
-                    usedRelics = true;
-                }
+                researchProgressList.remove(id);
+                deliver(id);
+                break; // one completion per day
             }
-
-            if (!usedRelics){
-                ShipAPI.HullSize shipSize = Global.getSettings().getHullSpec(id).getHullSize();
-
-                // Find and consume a matching special item (checks slotted item first, then shared storage)
-                SpecialItemData consumed = consumeMatchingSpecial(shipSize, dong, roider);
-                if (consumed == null) continue;
-            }
-
-            researchProgressList.remove(id);
-
-            MarketAPI gather = market.getFaction().getProduction().getGatheringPoint();
-            MarketAPI target = toStorage ? market : gather;
-            CargoAPI cargo = MiscIE.getStorageCargo(target);
-
-            deliverReverseEngineered(id, dong, roider, target, cargo);
-            break; // one completion processed per day, as in original
         }
 
         storeMapInMemory(getClampedMap(researchProgressList, 1f), RESEARCH_LIST_KEY);
@@ -182,115 +160,106 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
 
     /* ----------------------------- Helpers ----------------------------- */
 
-    private SpecialItemData consumeMatchingSpecial(ShipAPI.HullSize size, boolean dong, boolean roider) {
-        // Check currently slotted special item first
-        SpecialItemData current = getSpecialItem();
-        if (matchesForFaction(current, dong, roider) && gethullSize(current) == size) {
+    public boolean isFinishOnOwn() {
+        return finishOnOwn;
+    }
+
+    public void setFinishOnOwn(boolean finishOnOwn) {
+        this.finishOnOwn = finishOnOwn;
+    }
+
+    // installed item first, then the shared storage stacks; only ship blueprints, or the retrofit item for Tiandong and Roider hulls
+    public List<BlueprintSource> getBlueprintSources(String hullId) {
+        List<BlueprintSource> sources = new ArrayList<>();
+        ShipHullSpecAPI hull = getHullSpecOrNull(hullId);
+        if (hull == null) return sources;
+
+        if (paysFor(blueprintItem, hullId)) sources.add(new BlueprintSource(blueprintItem, true, 1));
+
+        CargoAPI cargo = MiscIE.getIndustrialStorageCargo(market);
+        if (cargo == null) return sources;
+
+        for (CargoStackAPI stack : cargo.getStacksCopy()) {
+            SpecialItemData data = stack.getSpecialDataIfSpecial();
+            if (paysFor(data, hullId)) sources.add(new BlueprintSource(data, false, (int) stack.getSize()));
+        }
+
+        return sources;
+    }
+
+    public boolean paysFor(SpecialItemData item, String hullId) {
+        return ReverseEngineering.paysFor(item, hullId);
+    }
+
+    public static String getPaymentItemId(String hullId) {
+        return ReverseEngineering.getPaymentItemId(hullId);
+    }
+
+    public int getRelicStock() {
+        CargoAPI cargo = MiscIE.getIndustrialStorageCargo(market);
+        return cargo != null ? (int) cargo.getCommodityQuantity(ItemIds.RARE_PARTS) : 0;
+    }
+
+    public int getRelicCost(String hullId) {
+        return Math.round(getRelicCostForHullId(hullId));
+    }
+
+    // completes a hull at 100% at once; source null pays with relic components from the shared storage
+    public boolean finish(String hullId, BlueprintSource source) {
+        refreshResearchProgressList();
+        Float progress = researchProgressList.get(hullId);
+        if (progress == null || progress < 1f || getHullSpecOrNull(hullId) == null) return false;
+
+        if (source == null) {
+            int cost = getRelicCost(hullId);
+            if (getRelicStock() < cost) return false;
+            MiscIE.getIndustrialStorageCargo(market).removeCommodity(ItemIds.RARE_PARTS, cost);
+        } else if (!paysFor(source.item(), hullId) || !consume(source)) return false;
+
+        researchProgressList.remove(hullId);
+        deliver(hullId);
+        storeMapInMemory(getClampedMap(researchProgressList, 1f), RESEARCH_LIST_KEY);
+        return true;
+    }
+
+    private boolean consume(BlueprintSource source) {
+        if (source.installed()) {
+            if (blueprintItem == null || !blueprintItem.equals(source.item())) return false;
             setSpecialItem(null);
-            return current;
+            return true;
         }
 
-        // Then check shared storage cargo
-        if (market.hasSubmarket(Ids.SHAREDSTORAGE)) {
-            CargoAPI cargo = market.getSubmarket(Ids.SHAREDSTORAGE).getCargo();
-            for (CargoStackAPI stack : cargo.getStacksCopy()) {
-                SpecialItemData spec = stack.getSpecialDataIfSpecial();
-                if (matchesForFaction(spec, dong, roider) && gethullSize(spec) == size) {
-                    cargo.removeItems(stack.getType(), stack.getData(), 1);
-                    return spec;
-                }
-            }
-        }
-        return null;
+        CargoAPI cargo = MiscIE.getIndustrialStorageCargo(market);
+        if (cargo == null || cargo.getQuantity(CargoAPI.CargoItemType.SPECIAL, source.item()) < 1f) return false;
+        cargo.removeItems(CargoAPI.CargoItemType.SPECIAL, source.item(), 1);
+        return true;
     }
 
-    public boolean shouldUseRelics(){
-        return getSpecialItem() != null && ItemIds.RELIC_SPECIAL_ITEM.equals(getSpecialItem().getId());
+    public MarketAPI getDeliveryMarket() {
+        MarketAPI gather = market.getFaction().getProduction().getGatheringPoint();
+        if (Setting.AUTO_SHIP_BP_TO_GATHERING_POINT.enabled() && gather != null && MiscIE.getStorageCargo(gather) != null) return gather;
+        return market;
     }
 
-    public float getRelicCostForHullId(String id){
-        ShipHullSpecAPI spec = Global.getSettings().getHullSpec(id);
-        float dp = spec.getSuppliesToRecover();
-        return Math.round(dp * RELICS_PER_DP_FOR_BP_CREATION);
+    private void deliver(String hullId) {
+        MarketAPI target = getDeliveryMarket();
+        ReverseEngineering.deliver(hullId, target, MiscIE.getStorageCargo(target));
     }
 
-    private boolean matchesForFaction(SpecialItemData s, boolean dong, boolean roider) {
-        if (s == null) return false;
-        String sid = s.getId();
-        if (dong)   return isTiandong(sid);
-        if (roider) return isRoider(sid);
-        return true; // any item allowed for non-tiandong/non-roider hulls
+    public float getRelicCostForHullId(String id) {
+        return ReverseEngineering.getRelicCost(id);
     }
 
-    private void deliverReverseEngineered(String hullId, boolean dong, boolean roider, MarketAPI target, CargoAPI cargo) {
-        ShipHullSpecAPI ship = Global.getSettings().getHullSpec(hullId);
-
-        if (dong || roider) {
-            String itemId = dong ? "tiandong_retrofit_bp" : "roider_retrofit_bp";
-            cargo.addSpecial(new SpecialItemData(itemId, hullId), 1);
-            Global.getSector().getCampaignUI().addMessage(
-                    "A retrofit template for a %s has been reverse engineered and delivered to %s",
-                    Global.getSettings().getColor("standardTextColor"),
-                    ship.getNameWithDesignationWithDashClass(), target.getName(),
-                    Misc.getHighlightColor(), target.getFaction().getBrightUIColor()
-            );
-        } else {
-            cargo.addSpecial(new SpecialItemData(Items.SHIP_BP, hullId), 1);
-            Global.getSector().getCampaignUI().addMessage(
-                    "A blueprint for a %s has been reverse engineered and delivered to %s",
-                    Global.getSettings().getColor("standardTextColor"),
-                    ship.getNameWithDesignationWithDashClass(), target.getName(),
-                    Misc.getHighlightColor(), target.getFaction().getBrightUIColor()
-            );
-        }
-    }
-
-    public void addDummyRelicComponentToCargo(){
-        if (getSpecialItem() != null && ItemIds.RELIC_SPECIAL_ITEM.equals(getSpecialItem().getId())) return;
-
-        CargoAPI storage = Misc.getStorageCargo(market);
-        if (storage != null && storage.getQuantity(CargoAPI.CargoItemType.SPECIAL, new SpecialItemData(ItemIds.RELIC_SPECIAL_ITEM, null)) < 1){
-            storage.addSpecial(new SpecialItemData(ItemIds.RELIC_SPECIAL_ITEM, null), 1);
-        }
-    }
-
-    public void removeDummyRelicComponentFromCargo(){
-        CargoAPI storage = Misc.getStorageCargo(market);
-        if (storage != null) storage.removeItems(CargoAPI.CargoItemType.SPECIAL, new SpecialItemData(ItemIds.RELIC_SPECIAL_ITEM, null), 99);
-
-        //items are dumped into fleet cargo once uninstalled
-        CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-        if (playerFleet != null) playerFleet.getCargo().removeItems(CargoAPI.CargoItemType.SPECIAL, new SpecialItemData(ItemIds.RELIC_SPECIAL_ITEM, null), 99);
-    }
-
-    public ShipAPI.HullSize gethullSize(SpecialItemData data) {
-        if (data.getData() == null) return ShipAPI.HullSize.DEFAULT;
-
-        return Global.getSettings().getHullSpec(data.getData()).getHullSize();
-    }
-
-    private static boolean isHullSpecsContainsId(String id) {
-        for (ShipHullSpecAPI hs : Global.getSettings().getAllShipHullSpecs()) {
-            if (hs.getHullId().equals(id)) return true;
-        }
-
-        return false;
+    public static ShipHullSpecAPI getHullSpecOrNull(String id) {
+        return ReverseEngineering.getHullSpecOrNull(id);
     }
 
     public static boolean isRoider(String id) {
-        if (isHullSpecsContainsId(id)) {
-            return Global.getSettings().getHullSpec(id).getTags().contains("roider_retrofit");
-        }
-
-        return id.equals("roider_retrofit_bp");
+        return ReverseEngineering.isRoider(id);
     }
 
     public static boolean isTiandong(String id) {
-        if (isHullSpecsContainsId(id)) {
-            return Global.getSettings().getHullSpec(id).getManufacturer().equals("Tiandong");
-        }
-
-        return id.equals("tiandong_retrofit_bp");
+        return ReverseEngineering.isTiandong(id);
     }
 
     public ShipVariantAPI getCurrentDeconShipVar() {
@@ -319,6 +288,7 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         for (FleetMemberAPI ship : engStorage.getMothballedShips().getMembersListCopy()) {
             if (getProgress(getBaseShipHullSpec(ship.getVariant()).getHullId()) >= 1) continue;
 
+            RecoveredHullmods.record(market, ship.getVariant());
             ShipVariantAPI shipVar = MiscIE.stripShipToCargoAndReturnVariant(ship, market);
 
             engStorage.getMothballedShips().removeFleetMember(ship); //remove ship from storage
@@ -350,25 +320,11 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
     }
 
     private String getBaseHullIdForHullId(String id) {
-        return getBaseShipHullSpec(Global.getSettings().getHullSpec(id)).getHullId();
+        return ReverseEngineering.getBaseHullId(Global.getSettings().getHullSpec(id));
     }
 
     private ShipHullSpecAPI getBaseShipHullSpec(ShipVariantAPI shipVar) {
-        return getBaseShipHullSpec(shipVar.getHullSpec());
-    }
-
-    private ShipHullSpecAPI getBaseShipHullSpec(ShipHullSpecAPI spec) {
-        ShipHullSpecAPI base = spec.getDParentHull();
-
-        if (!spec.isDefaultDHull() && !spec.isRestoreToBase()) {
-            base = spec;
-        }
-
-        if (spec.isRestoreToBase()) {
-            base = spec.getBaseHull();
-        }
-
-        return base;
+        return ReverseEngineering.getBaseHullSpec(shipVar.getHullSpec());
     }
 
     public void refreshResearchProgressList() {
@@ -376,38 +332,20 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
     }
 
     public float getResearchValue(ShipVariantAPI shipVar) {
-
         if (shipVar == null) {
             log.error("EngineeringHub ShipVar == null!");
             return 0f;
         }
 
-        //get research value for specific hull
-        Map<ShipAPI.HullSize, Float> valueMap = getBaseHullSizeValueMap();
-
-        float redPerDMod = 0.05f;
-
-        int dModAmount = getNumNonBuiltInDMods(shipVar);
-
-        if (dModAmount > 0 && getAiCoreIdNotNull().equals(Commodities.ALPHA_CORE)) {
-            dModAmount -= alphaCoreDModRed;
-        }
-
-        float progress = valueMap.get(shipVar.getHullSize());
-
-        //reduce by 5% with additional penalty for more D-Mods
-        progress -= ((redPerDMod * dModAmount) * (1f + ((redPerDMod * dModAmount) * dModAmount)));
-
-        progress = Math.round(progress * 100f) / 100f; //round it to avoid 25% actually being 24%
-
-        return Math.max(progress, 0f);
+        return ReverseEngineering.getValue(shipVar, getAiCoreIdNotNull().equals(Commodities.ALPHA_CORE) ? alphaCoreDModRed : 0);
     }
 
     private int getRequiredDaysForHull(ShipVariantAPI ship) {
-        int baseMod = Math.round(getBaseHullSizeValueMap().get(ship.getHullSize()) * 57); //what?
-        baseMod -= 5; //reduce by 5 to get the day count I want, fuck you (future me - what??)
+        return getBaseDays(ship.getHullSize());
+    }
 
-        return baseMod;
+    public int getBaseDays(ShipAPI.HullSize size) {
+        return ReverseEngineering.getBaseDays(size);
     }
 
     private void refreshRequiredDays() {
@@ -433,48 +371,24 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         return "none";
     }
 
-    private Map<ShipAPI.HullSize, Float> getBaseHullSizeValueMap() {
-        Map<ShipAPI.HullSize, Float> valueMap = new HashMap<>();
-        valueMap.put(ShipAPI.HullSize.FRIGATE, 0.35f);
-        valueMap.put(ShipAPI.HullSize.DESTROYER, 0.35f);
-        valueMap.put(ShipAPI.HullSize.CRUISER, 0.35f);
-        valueMap.put(ShipAPI.HullSize.CAPITAL_SHIP, 0.45f);
+    public float getCleanResearchValue(ShipAPI.HullSize size) {
+        return ReverseEngineering.getCleanValue(size);
+    }
 
-        return valueMap;
+    public int getDaysRequired() {
+        return daysRequired;
+    }
+
+    public int getDaysPassed() {
+        return daysPassed;
+    }
+
+    public String getBaseHullId(ShipHullSpecAPI spec) {
+        return ReverseEngineering.getBaseHullId(spec);
     }
 
     public int getNumNonBuiltInDMods(ShipVariantAPI variant) {
-        int count = 0;
-        for (String id : variant.getHullMods()) {
-            if (getMod(id).hasTag(Tags.HULLMOD_DMOD)) {
-                if (variant.getHullSpec().getBuiltInMods().contains(id)) continue;
-                count++;
-            }
-        }
-        return count;
-    }
-
-    public HullModSpecAPI getMod(String id) {
-        return Global.getSettings().getHullModSpec(id);
-    }
-
-    protected void applyblueprintItemEffects() {
-        if (blueprintItem != null) {
-            BlueprintInstallableItemPlugin.BlueprintEffect effect = BlueprintInstallableItemPlugin.BLUEPRINT_EFFECTS.get(blueprintItem.getId());
-            if (effect != null) {
-                effect.apply(this, blueprintItem);
-            }
-        }
-    }
-
-    public void setblueprintItem(SpecialItemData blueprintItem) {
-        if (blueprintItem == null && this.blueprintItem != null) {
-            BlueprintInstallableItemPlugin.BlueprintEffect effect = BlueprintInstallableItemPlugin.BLUEPRINT_EFFECTS.get(this.blueprintItem.getId());
-            if (effect != null) {
-                effect.unapply(this);
-            }
-        }
-        this.blueprintItem = blueprintItem;
+        return ReverseEngineering.getNumNonBuiltInDMods(variant);
     }
 
     public SpecialItemData getSpecialItem() {
@@ -487,9 +401,7 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
 
     @Override
     public boolean wantsToUseSpecialItem(SpecialItemData data) {
-        return blueprintItem == null &&
-                data != null &&
-                BlueprintInstallableItemPlugin.BLUEPRINT_EFFECTS.containsKey(data.getId());
+        return blueprintItem == null && BlueprintInstallableItemPlugin.isBlueprint(data);
     }
 
     @Override
@@ -516,8 +428,7 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         SpecialItemSpecAPI spec = Global.getSettings().getSpecialItemSpec(blueprintItem.getId());
 
         TooltipMakerAPI text = tooltip.beginImageWithText(spec.getIconName(), 48);
-        BlueprintInstallableItemPlugin.BlueprintEffect effect = BlueprintInstallableItemPlugin.BLUEPRINT_EFFECTS.get(blueprintItem.getId());
-        effect.addItemDescription(text, blueprintItem, InstallableIndustryItemPlugin.InstallableItemDescriptionMode.INDUSTRY_TOOLTIP);
+        BlueprintInstallableItemPlugin.addBlueprintDescription(text, blueprintItem, InstallableIndustryItemPlugin.InstallableItemDescriptionMode.INDUSTRY_TOOLTIP);
         tooltip.addImageWithText(opad);
 
         return true;
@@ -536,8 +447,8 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         super.initWithParams(params);
 
         for (String str : params) {
-            if (BlueprintInstallableItemPlugin.BLUEPRINT_EFFECTS.containsKey(str)) {
-                setblueprintItem(new SpecialItemData(str, null));
+            if (BlueprintInstallableItemPlugin.BLUEPRINT_IDS.contains(str)) {
+                blueprintItem = new SpecialItemData(str, null);
                 break;
             }
         }
@@ -561,11 +472,17 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         if (mode.equals(Industry.IndustryTooltipMode.NORMAL)) {
             tooltip.addPara("Expand this tooltip for a %s.", 10f, Misc.getHighlightColor(), "progress overview");
         }
+
+        if (expanded) {
+            addShipProgressOverview(tooltip, mode, true);
+            addCurrentDeconstTooltip(tooltip, mode);
+        }
     }
 
     @Override
     protected void addPostUpkeepSection(TooltipMakerAPI tooltip, Industry.IndustryTooltipMode mode) {
         super.addPostUpkeepSection(tooltip, mode);
+        if (!expanded) addCurrentDeconstTooltip(tooltip, mode);
     }
 
     public void addCurrentDeconstTooltip(TooltipMakerAPI tooltip, Industry.IndustryTooltipMode mode) {
@@ -610,11 +527,10 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
 
         tooltip.addSectionHeading("Research Progress", color, dark, Alignment.MID, 10f);
 
-        tooltip.addPara("At 100%% progress, install a %s to override with the new ship data, or use %s.",
+        tooltip.addPara("At 100%% progress, finish a hull in the hub's menu with a %s or %s.",
                 opad, Misc.getHighlightColor(), new String[]{"blueprint of the same hull size", "relic components"});
 
-        if (shouldUseRelics()) tooltip.beginTable(marketFaction, 20f, "Ship Hull", 170, "Total Progress", 120, "Relic cost", 100);
-        else tooltip.beginTable(marketFaction, 20f, "Ship Hull", 250f, "Total Progress", 140f);
+        tooltip.beginTable(marketFaction, 20f, "Ship Hull", 250f, "Total Progress", 140f);
 
 
         for (Map.Entry<String, Float> ship : researchProgressList.entrySet()) {
@@ -622,11 +538,7 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
             String designation = Global.getSettings().getHullSpec(ship.getKey()).getHullNameWithDashClass();
             String progress = Math.round(ship.getValue() * 100) + "%";
 
-            String relicCost = shouldUseRelics() ? (int) Math.round(getRelicCostForHullId(ship.getKey())) + "" : "0";
-
-            //add the row
-            if (shouldUseRelics()) tooltip.addRow(designation, progress, relicCost);
-            else tooltip.addRow(designation, progress);
+            tooltip.addRow(designation, progress);
         }
 
         tooltip.addTable("You have not reverse engineered any ships yet.", 0, opad);
@@ -637,377 +549,10 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
         return true;
     }
 
+    @Override
     public void createTooltip(Industry.IndustryTooltipMode mode, TooltipMakerAPI tooltip, boolean expanded) {
-        refreshResearchProgressList();
-        currTooltipMode = mode;
-
-        float pad = 3f;
-        float opad = 10f;
-
-        FactionAPI faction = market.getFaction();
-        Color color = faction.getBaseUIColor();
-        Color dark = faction.getDarkUIColor();
-        Color grid = faction.getGridUIColor();
-        Color bright = faction.getBrightUIColor();
-
-        Color gray = Misc.getGrayColor();
-        Color highlight = Misc.getHighlightColor();
-        Color bad = Misc.getNegativeHighlightColor();
-
-
-        MarketAPI copy = market.clone();
-        MarketAPI orig = market;
-
-        //int numBeforeAdd = MiscIE.getNumIndustries(market);
-
-        market = copy;
-        boolean needToAddIndustry = !market.hasIndustry(getId());
-        //addDialogMode = true;
-        if (needToAddIndustry) market.getIndustries().add(this);
-
-        if (mode != Industry.IndustryTooltipMode.NORMAL) {
-            market.clearCommodities();
-            for (CommodityOnMarketAPI curr : market.getAllCommodities()) {
-                curr.getAvailableStat().setBaseValue(100);
-            }
-        }
-
-//		if (addDialogMode) {
-//			market.reapplyConditions();
-//			apply();
-//		}
-        market.reapplyConditions();
-        reapply();
-
-        String type = "";
-        if (isIndustry()) type = " - Industry";
-        if (isStructure()) type = " - Structure";
-
-        tooltip.addTitle(getCurrentName() + type, color);
-
-        String desc = spec.getDesc();
-        String override = getDescriptionOverride();
-        if (override != null) {
-            desc = override;
-        }
-        desc = Global.getSector().getRules().performTokenReplacement(null, desc, market.getPrimaryEntity(), null);
-
-        tooltip.addPara(desc, opad);
-
-//		Industry inProgress = MiscIE.getCurrentlyBeingConstructed(market);
-//		if ((mode == IndustryTooltipMode.ADD_INDUSTRY && inProgress != null) ||
-//				(mode == IndustryTooltipMode.UPGRADE && inProgress != null)) {
-//			//tooltip.addPara("Another project (" + inProgress.getCurrentName() + ") in progress", bad, opad);
-//			//tooltip.addPara("Already building: " + inProgress.getCurrentName() + "", bad, opad);
-//			tooltip.addPara("Another construction in progress: " + inProgress.getCurrentName() + "", bad, opad);
-//		}
-
-        //tooltip.addPara("Type: %s", opad, gray, highlight, hullSize);
-        if (isIndustry() && (mode == Industry.IndustryTooltipMode.ADD_INDUSTRY ||
-                mode == Industry.IndustryTooltipMode.UPGRADE ||
-                mode == Industry.IndustryTooltipMode.DOWNGRADE)
-        ) {
-
-            int num = Misc.getNumIndustries(market);
-            int max = Misc.getMaxIndustries(market);
-
-
-            // during the creation of the tooltip, the market has both the current industry
-            // and the upgrade/downgrade. So if this upgrade/downgrade counts as an industry, it'd count double if
-            // the current one is also an industry. Thus reduce num by 1 if that's the case.
-            if (isIndustry()) {
-                if (mode == Industry.IndustryTooltipMode.UPGRADE) {
-                    for (Industry curr : market.getIndustries()) {
-                        if (getSpec().getId().equals(curr.getSpec().getUpgrade())) {
-                            if (curr.isIndustry()) {
-                                num--;
-                            }
-                            break;
-                        }
-                    }
-                } else if (mode == Industry.IndustryTooltipMode.DOWNGRADE) {
-                    for (Industry curr : market.getIndustries()) {
-                        if (getSpec().getId().equals(curr.getSpec().getDowngrade())) {
-                            if (curr.isIndustry()) {
-                                num--;
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-
-            Color c = gray;
-            c = Misc.getTextColor();
-            Color h1 = highlight;
-            if (num > max) {// || (num >= max && mode == IndustryTooltipMode.ADD_INDUSTRY)) {
-                //c = bad;
-                h1 = bad;
-                num--;
-
-                tooltip.addPara("Maximum number of industries reached", bad, opad);
-            }
-            //tooltip.addPara("Maximum of %s industries on a colony of this size. Currently: %s.",
-//			LabelAPI label = tooltip.addPara("Maximum industries for a colony of this size: %s. Industries: %s. ",
-//					opad, c, h1, "" + max, "" + num);
-//			label.setHighlightColors(h2, h1);
-        }
-
-        addRightAfterDescriptionSection(tooltip, mode);
-
-        if (mode.equals(Industry.IndustryTooltipMode.ADD_INDUSTRY) || !expanded) { //only display if either in add Industry or not expanded
-
-            if (isDisrupted()) {
-                int left = (int) getDisruptedDays();
-                if (left < 1) left = 1;
-                String days = "days";
-                if (left == 1) days = "day";
-
-                tooltip.addPara("Operations disrupted! %s " + days + " until return to normal function.",
-                        opad, Misc.getNegativeHighlightColor(), highlight, "" + left);
-            }
-
-            if (DebugFlags.COLONY_DEBUG || market.isPlayerOwned()) {
-                if (mode == Industry.IndustryTooltipMode.NORMAL) {
-                    if (getSpec().getUpgrade() != null && !isBuilding()) {
-                        tooltip.addPara("Click to manage or upgrade", Misc.getPositiveHighlightColor(), opad);
-                    } else {
-                        tooltip.addPara("Click to manage", Misc.getPositiveHighlightColor(), opad);
-                    }
-                    //tooltip.addPara("Click to manage", market.getFaction().getBrightUIColor(), opad);
-                }
-            }
-
-            if (mode == Industry.IndustryTooltipMode.QUEUED) {
-                tooltip.addPara("Click to remove or adjust position in queue", Misc.getPositiveHighlightColor(), opad);
-                tooltip.addPara("Currently queued for construction. Does not have any impact on the colony.", opad);
-
-                int left = (int) (getSpec().getBuildTime());
-                if (left < 1) left = 1;
-                String days = "days";
-                if (left == 1) days = "day";
-                tooltip.addPara("Requires %s " + days + " to build.", opad, highlight, "" + left);
-
-                //return;
-            } else if (!isFunctional() && mode == Industry.IndustryTooltipMode.NORMAL) {
-                tooltip.addPara("Currently under construction and not producing anything or providing other benefits.", opad);
-
-                int left = (int) (buildTime - buildProgress);
-                if (left < 1) left = 1;
-                String days = "days";
-                if (left == 1) days = "day";
-                tooltip.addPara("Requires %s more " + days + " to finish building.", opad, highlight, "" + left);
-            }
-
-
-            if (!isAvailableToBuild() &&
-                    (mode == Industry.IndustryTooltipMode.ADD_INDUSTRY ||
-                            mode == Industry.IndustryTooltipMode.UPGRADE ||
-                            mode == Industry.IndustryTooltipMode.DOWNGRADE)) {
-                String reason = getUnavailableReason();
-                if (reason != null) {
-                    tooltip.addPara(reason, bad, opad);
-                }
-            }
-
-            boolean category = getSpec().hasTag(Industries.TAG_PARENT);
-
-            if (!category) {
-                int credits = (int) Global.getSector().getPlayerFleet().getCargo().getCredits().get();
-                String creditsStr = Misc.getDGSCredits(credits);
-                if (mode == Industry.IndustryTooltipMode.UPGRADE || mode == Industry.IndustryTooltipMode.ADD_INDUSTRY) {
-                    int cost = (int) getBuildCost();
-                    String costStr = Misc.getDGSCredits(cost);
-
-                    int days = (int) getBuildTime();
-                    String daysStr = "days";
-                    if (days == 1) daysStr = "day";
-
-                    LabelAPI label = null;
-                    if (mode == Industry.IndustryTooltipMode.UPGRADE) {
-                        label = tooltip.addPara("%s and %s " + daysStr + " to upgrade. You have %s.", opad,
-                                highlight, costStr, "" + days, creditsStr);
-                    } else {
-                        label = tooltip.addPara("%s and %s " + daysStr + " to build. You have %s.", opad,
-                                highlight, costStr, "" + days, creditsStr);
-                    }
-                    label.setHighlight(costStr, "" + days, creditsStr);
-                    if (credits >= cost) {
-                        label.setHighlightColors(highlight, highlight, highlight);
-                    } else {
-                        label.setHighlightColors(bad, highlight, highlight);
-                    }
-                } else if (mode == Industry.IndustryTooltipMode.DOWNGRADE) {
-                    float refundFraction = Global.getSettings().getFloat("industryRefundFraction");
-                    int cost = (int) (getBuildCost() * refundFraction);
-                    String refundStr = Misc.getDGSCredits(cost);
-
-                    tooltip.addPara("%s refunded for downgrade.", opad, highlight, refundStr);
-                }
-
-                addPostDescriptionSection(tooltip, mode);
-
-                if (!getIncome().isUnmodified()) {
-                    int income = getIncome().getModifiedInt();
-                    tooltip.addPara("Monthly income: %s", opad, highlight, Misc.getDGSCredits(income));
-                    tooltip.addStatModGrid(250, 65, 10, pad, getIncome(), true, new TooltipMakerAPI.StatModValueGetter() {
-                        public String getPercentValue(MutableStat.StatMod mod) {
-                            return null;
-                        }
-
-                        public String getMultValue(MutableStat.StatMod mod) {
-                            return null;
-                        }
-
-                        public Color getModColor(MutableStat.StatMod mod) {
-                            return null;
-                        }
-
-                        public String getFlatValue(MutableStat.StatMod mod) {
-                            return Misc.getWithDGS(mod.value) + Strings.C;
-                        }
-                    });
-                }
-
-                if (!getUpkeep().isUnmodified()) {
-                    int upkeep = getUpkeep().getModifiedInt();
-                    tooltip.addPara("Monthly upkeep: %s", opad, highlight, Misc.getDGSCredits(upkeep));
-                    tooltip.addStatModGrid(250, 65, 10, pad, getUpkeep(), true, new TooltipMakerAPI.StatModValueGetter() {
-                        public String getPercentValue(MutableStat.StatMod mod) {
-                            return null;
-                        }
-
-                        public String getMultValue(MutableStat.StatMod mod) {
-                            return null;
-                        }
-
-                        public Color getModColor(MutableStat.StatMod mod) {
-                            return null;
-                        }
-
-                        public String getFlatValue(MutableStat.StatMod mod) {
-                            return Misc.getWithDGS(mod.value) + Strings.C;
-                        }
-                    });
-                }
-
-                addPostUpkeepSection(tooltip, mode);
-
-                addCurrentDeconstTooltip(tooltip, mode);
-
-                boolean hasSupply = false;
-                for (MutableCommodityQuantity curr : supply.values()) {
-                    int qty = curr.getQuantity().getModifiedInt();
-                    if (qty <= 0) continue;
-                    hasSupply = true;
-                    break;
-                }
-                boolean hasDemand = false;
-                for (MutableCommodityQuantity curr : demand.values()) {
-                    int qty = curr.getQuantity().getModifiedInt();
-                    if (qty <= 0) continue;
-                    hasDemand = true;
-                    break;
-                }
-
-                float maxIconsPerRow = 10f;
-                if (hasSupply) {
-                    tooltip.addSectionHeading("Production", color, dark, Alignment.MID, opad);
-                    tooltip.beginIconGroup();
-                    tooltip.setIconSpacingMedium();
-                    float icons = 0;
-                    for (MutableCommodityQuantity curr : supply.values()) {
-                        //if (qty <= 0) continue;
-
-                        if (curr.getQuantity().getModifiedInt() > 0) {
-                            tooltip.addIcons(market.getCommodityData(curr.getCommodityId()), curr.getQuantity().getModifiedInt(), IconRenderMode.NORMAL);
-                        }
-
-                        int plus = 0;
-                        int minus = 0;
-                        for (MutableStat.StatMod mod : curr.getQuantity().getFlatMods().values()) {
-                            if (mod.value > 0) {
-                                plus += (int) mod.value;
-                            } else if (mod.desc != null && mod.desc.contains("shortage")) {
-                                minus += (int) Math.abs(mod.value);
-                            }
-                        }
-                        minus = Math.min(minus, plus);
-                        if (minus > 0 && mode == Industry.IndustryTooltipMode.NORMAL) {
-                            tooltip.addIcons(market.getCommodityData(curr.getCommodityId()), minus, IconRenderMode.DIM_RED);
-                        }
-                        icons += curr.getQuantity().getModifiedInt() + Math.max(0, minus);
-                    }
-                    int rows = (int) Math.ceil(icons / maxIconsPerRow);
-                    rows = 3;
-                    tooltip.addIconGroup(32, rows, opad);
-
-
-                }
-                //			else if (!isFunctional() && mode == IndustryTooltipMode.NORMAL) {
-                //				tooltip.addPara("Currently under construction and not producing anything or providing other benefits.", opad);
-                //			}
-
-                addPostSupplySection(tooltip, hasSupply, mode);
-
-                if (hasDemand || hasPostDemandSection(hasDemand, mode)) {
-                    tooltip.addSectionHeading("Demand & effects", color, dark, Alignment.MID, opad);
-                }
-                if (hasDemand) {
-                    tooltip.beginIconGroup();
-                    tooltip.setIconSpacingMedium();
-                    float icons = 0;
-                    for (MutableCommodityQuantity curr : demand.values()) {
-                        int qty = curr.getQuantity().getModifiedInt();
-                        if (qty <= 0) continue;
-
-                        CommodityOnMarketAPI com = orig.getCommodityData(curr.getCommodityId());
-                        int available = com.getAvailable();
-
-                        int normal = Math.min(available, qty);
-                        int red = Math.max(0, qty - available);
-
-                        if (mode != Industry.IndustryTooltipMode.NORMAL) {
-                            normal = qty;
-                            red = 0;
-                        }
-                        if (normal > 0) {
-                            tooltip.addIcons(com, normal, IconRenderMode.NORMAL);
-                        }
-                        if (red > 0) {
-                            tooltip.addIcons(com, red, IconRenderMode.DIM_RED);
-                        }
-                        icons += normal + Math.max(0, red);
-                    }
-                    int rows = (int) Math.ceil(icons / maxIconsPerRow);
-                    rows = 3;
-                    rows = 1;
-                    tooltip.addIconGroup(32, rows, opad);
-                }
-
-                addPostDemandSection(tooltip, hasDemand, mode);
-
-
-                if (!needToAddIndustry) {
-                    //addAICoreSection(tooltip, AICoreDescriptionMode.TOOLTIP);
-                    addInstalledItemsSection(mode, tooltip, expanded);
-                }
-
-                tooltip.addPara("*Shown production and demand values are already adjusted based on current market size and local conditions.", gray, opad);
-            }
-        }
-
-        addShipProgressOverview(tooltip, mode, expanded);
-        if (expanded) addCurrentDeconstTooltip(tooltip, mode);
-
-        if (needToAddIndustry) {
-            unapply();
-            market.getIndustries().remove(this);
-        }
-        market = orig;
-        if (!needToAddIndustry) {
-            reapply();
-        }
+        this.expanded = expanded;
+        super.createTooltip(mode, tooltip, expanded);
     }
 
     //AI core handling
@@ -1094,5 +639,34 @@ public class EngineeringHub extends SharedSubmarketUser implements NewDayListene
     public void addTooltipLine(TooltipMakerAPI tooltip, boolean expanded) {
         tooltip.addPara("Engineering Hub: uses %s or %s in this storage to overwrite and consume.", 10f, Misc.getHighlightColor(), "blueprints", Global.getSettings().getCommoditySpec(ItemIds.RARE_PARTS).getName());
     }
-}
 
+    @Override
+    public String getSpeedUpId() {
+        return getId();
+    }
+
+    @Override
+    public String getSpeedUpLabel() {
+        return "Accelerate Research";
+    }
+
+    @Override
+    public String getSpeedUpLore() {
+        return "Domain scanners can see through armour plating that your engineers would otherwise have to peel away layer by layer.";
+    }
+
+    @Override
+    public int getSpeedUpDaysLeft() {
+        return currentDeconShipVar != null ? Math.max(daysRequired - daysPassed, 0) : 0;
+    }
+
+    @Override
+    public int getSpeedUpDaysTotal() {
+        return currentDeconShipVar != null ? daysRequired : 0;
+    }
+
+    @Override
+    public void speedUp(int days) {
+        daysPassed += days;
+    }
+}

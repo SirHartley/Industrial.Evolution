@@ -1,6 +1,7 @@
 package indevo.industries.embassy.industry;
 
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.RepLevel;
 import com.fs.starfarer.api.campaign.SpecialItemData;
@@ -9,6 +10,7 @@ import com.fs.starfarer.api.campaign.econ.InstallableIndustryItemPlugin;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.listeners.EconomyTickListener;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
+import com.fs.starfarer.api.impl.campaign.econ.impl.ItemEffectsRepo;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
@@ -16,22 +18,20 @@ import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
 import com.fs.starfarer.api.impl.campaign.intel.events.HostileActivityEventIntel;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.embassy.AmbassadorItemHelper;
 import indevo.industries.embassy.listeners.AmbassadorPersonManager;
 import indevo.industries.embassy.rules.IndEvo_ambassadorRemoval;
 import indevo.industries.embassy.scripts.HAAmbassadorEventFactor;
-import indevo.items.installable.AmbassadorInstallableItemPlugin;
-import indevo.items.specialitemdata.AmbassadorItemData;
+import indevo.items.installable.NamedItemSlotPlugin;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
 
 import java.awt.*;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static indevo.industries.embassy.listeners.AmbassadorPersonManager.adjustRelationship;
 
@@ -39,7 +39,6 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
     private boolean debug = false;
 
     public FactionAPI alignedFaction = null;
-    protected SpecialItemData ambassadorItemData = null;
 
     public static final float BASE_MAX_RELATION = 0.40f;
     public static final float ALPHA_CORE_REP_PENALTY_MULT = 0.50f;
@@ -55,8 +54,6 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
     public void apply() {
         super.apply(true);
         debug = Global.getSettings().isDevMode();
-
-        applyIndEvo_AmbassadorItemEffects();
 
         if (isFunctional() && market.isPlayerOwned()) {
             Global.getSector().getListenerManager().addListener(this, true);
@@ -79,49 +76,36 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
     }
 
     @Override
-    public void initWithParams(java.util.List<String> params) {
-        super.initWithParams(params);
-
-        for (String str : params) {
-            if (AmbassadorInstallableItemPlugin.AMBASSADOR_EFFECTS.containsKey(str)) {
-                setAmbassadorItemData(new SpecialItemData(str, null));
-                break;
-            }
-        }
-    }
-
-    @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.EMBASSY) && market.getFactionId().equals("player");
+        return super.isAvailableToBuild() && Setting.EMBASSY.enabled() && market.getFactionId().equals("player") && AotdManager.isResearched(this);
     }
 
     @Override
     public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        if (research != null) return research;
+
         if (!super.isAvailableToBuild()) return super.getUnavailableReason();
         else return "Can only be established at your own colonies!";
     }
 
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.EMBASSY);
+        return super.showWhenUnavailable() && Setting.EMBASSY.enabled();
     }
 
     private void monthlyRepIncrease() {
-        if (ambassadorItemData == null || !isFunctional() || !market.isPlayerOwned()) {
+        if (!Setting.EMBASSY.enabled() || special == null || !isFunctional() || !market.isPlayerOwned()) {
             return;
         }
 
-        FactionAPI baseFaction = market.getFaction();
-        String alignedFactionId = alignedFaction.getId();
-        float currentRelationship = baseFaction.getRelationship(alignedFactionId);
+        float currentRelationship = Global.getSector().getPlayerFaction().getRelationship(alignedFaction.getId());
 
         if (currentRelationship >= maxRelation) return;
 
         //If rel difference smaller than 10, get difference, else it's 10
         float addition = currentRelationship > (maxRelation - 0.10F) ? maxRelation - currentRelationship : 0.1F;
 
-        //adjust and update current relationship level
-        adjustRelationship(baseFaction, alignedFaction, addition);
-        AmbassadorPersonManager.getInstance().reportEmbassyRepChange(alignedFaction, addition);
+        AmbassadorPersonManager.getInstance().applyEmbassyRepGain(alignedFaction, addition);
     }
 
     @Override
@@ -168,8 +152,8 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
             Color highlight = Misc.getHighlightColor();
             Color bad = Misc.getNegativeHighlightColor();
 
-            String warn1 = StringHelper.getString(getId(), "requiresAmbassador");
-            String warn2 = StringHelper.getString(getId(), "canHireAt");
+            String warn1 = "This structure requires an Ambassador to function!";
+            String warn2 = "You can hire one on every larger planet.";
 
             if (currTooltipMode == IndustryTooltipMode.ADD_INDUSTRY) {
                 tooltip.addPara("%s", opad, highlight, warn1);
@@ -181,7 +165,7 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
 
             if (currTooltipMode == IndustryTooltipMode.NORMAL && getSpecialItem() != null) {
                 if (AmbassadorPersonManager.getAmbassador(market) == null) {
-                    tooltip.addPara("%s", opad, Misc.getPositiveHighlightColor(), StringHelper.getString(getId(), "currentlyTakingOffice"));
+                    tooltip.addPara("%s", opad, Misc.getPositiveHighlightColor(), "The Ambassador is currently taking office. Please wait a day for this to finish.");
                 } else {
                     FactionAPI player = Global.getSector().getPlayerFaction();
                     RepLevel level = player.getRelationshipLevel(alignedFaction.getId());
@@ -189,9 +173,9 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
                     int repInt = (int) Math.ceil((Math.round(player.getRelationship(alignedFaction.getId()) * 100f)));
                     String standing = "" + repInt + "/" + (int) (maxRelation * 100) + " (" + level.getDisplayName().toLowerCase() + ")";
 
-                    tooltip.addPara(StringHelper.getString(getId(), "currentPersonInOffice"), opad, Misc.getHighlightColor(), AmbassadorPersonManager.getAmbassador(market).getNameString());
-                    tooltip.addPara(StringHelper.getString(getId(), "factionJusrisdiction"), opad, alignedFaction.getColor(), alignedFaction.getDisplayName());
-                    tooltip.addPara(StringHelper.getString(getId(), "currentStanding"), opad, relColor, standing);
+                    tooltip.addPara("Current Ambassador in office: %s", opad, Misc.getHighlightColor(), AmbassadorPersonManager.getAmbassador(market).getNameString());
+                    tooltip.addPara("This Embassy operates under %s jurisdiction", opad, alignedFaction.getColor(), alignedFaction.getDisplayName());
+                    tooltip.addPara("Current status for passive relations increase: %s", opad, relColor, standing);
 
                     if (HostileActivityEventIntel.get() != null) {
                         int pts = Math.round(HAAmbassadorEventFactor.getReductionAmtForFaction(alignedFaction));
@@ -207,15 +191,11 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
 
     @Override
     protected boolean addNonAICoreInstalledItems(IndustryTooltipMode mode, TooltipMakerAPI tooltip, boolean expanded) {
-        if (ambassadorItemData == null) return false;
+        if (special == null || AmbassadorItemHelper.isPersonMissing(special)) return super.addNonAICoreInstalledItems(mode, tooltip, expanded);
 
-        float opad = 10f;
-
-        TooltipMakerAPI text = tooltip.beginImageWithText(AmbassadorItemHelper.getPersonForItem(ambassadorItemData).getPortraitSprite(), 48);
-        AmbassadorInstallableItemPlugin.IndEvo_AmbassadorEffect effect = AmbassadorInstallableItemPlugin.AMBASSADOR_EFFECTS.get(ambassadorItemData.getId());
-        effect.addItemDescription(text, ambassadorItemData, InstallableIndustryItemPlugin.InstallableItemDescriptionMode.INDUSTRY_TOOLTIP);
-
-        tooltip.addImageWithText(opad);
+        TooltipMakerAPI text = tooltip.beginImageWithText(AmbassadorItemHelper.getPersonForItem(special).getPortraitSprite(), 48);
+        ItemEffectsRepo.ITEM_EFFECTS.get(special.getId()).addItemDescription(this, text, special, InstallableIndustryItemPlugin.InstallableItemDescriptionMode.INDUSTRY_TOOLTIP);
+        tooltip.addImageWithText(10f);
 
         return true;
     }
@@ -230,18 +210,17 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
             Color relColor = alignedFaction.getRelColor(player.getId());
             String standing = "" + repInt + "/100" + " (" + level.getDisplayName().toLowerCase() + ")";
 
-            Map<String, String> toReplace = new HashMap<>();
-            toReplace.put("$factionName", alignedFaction.getDisplayName());
-            toReplace.put("$decreasedByPenalty", StringHelper.getString(getId(), "decreasedByInt") + StringHelper.getFloatToIntStrx100(-BETA_CORE_REP_PENALTY));
+            String factionName = alignedFaction.getDisplayName();
+            String decreasedByPenalty = "decreased by " + StringHelper.getFloatToIntStrx100(-BETA_CORE_REP_PENALTY);
 
-            MessageIntel intel = new MessageIntel(StringHelper.getStringAndSubstituteTokens(getId(), "betaCorePenalty", toReplace),
+            MessageIntel intel = new MessageIntel("Relationship with the " + factionName + " " + decreasedByPenalty,
                     Misc.getTextColor(),
-                    new String[]{toReplace.get("$factionName"), toReplace.get("$decreasedByPenalty")},
+                    new String[]{factionName, decreasedByPenalty},
                     alignedFaction.getColor(),
                     Misc.getNegativeHighlightColor());
 
-            intel.addLine(BaseIntelPlugin.BULLET + StringHelper.getString(getId(), "currentAt"), null, new String[]{standing}, relColor);
-            intel.addLine(BaseIntelPlugin.BULLET + StringHelper.getStringAndSubstituteToken(getId(), "betaCorePenaltyChange", "$marketName", market.getName()), Misc.getTextColor());
+            intel.addLine(BaseIntelPlugin.BULLET + "Currently at %s", null, new String[]{standing}, relColor);
+            intel.addLine(BaseIntelPlugin.BULLET + "Change caused by removal of a Beta core at the Embassy at " + market.getName(), Misc.getTextColor());
 
             intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "reputation"));
             intel.setSound(BaseIntelPlugin.getSoundMinorMessage());
@@ -250,88 +229,68 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
         }
     }
 
-//Special Item handling
-
-    protected void applyIndEvo_AmbassadorItemEffects() {
-        if (ambassadorItemData != null) {
-            AmbassadorInstallableItemPlugin.IndEvo_AmbassadorEffect effect = AmbassadorInstallableItemPlugin.AMBASSADOR_EFFECTS.get(ambassadorItemData.getId());
-            if (effect != null) {
-                effect.apply(this);
-            }
-        }
-    }
-
-    public void setAmbassadorItemData(SpecialItemData data) {
-        if (data == null && ambassadorItemData != null) {
-            AmbassadorInstallableItemPlugin.IndEvo_AmbassadorEffect effect = AmbassadorInstallableItemPlugin.AMBASSADOR_EFFECTS.get(ambassadorItemData.getId());
-            if (effect != null) {
-                effect.unapply(this);
-            }
-        }
-
-        ambassadorItemData = data;
-        alignedFaction = AmbassadorItemHelper.getFactionForItem(data);
+    @Override
+    public void setSpecialItem(SpecialItemData special) {
+        super.setSpecialItem(special);
+        alignedFaction = special != null ? AmbassadorItemHelper.getFactionForItem(special) : null;
         monthsPassed = 0;
     }
 
-    //This adds/removes the menu point to install items in the industry menu when 7d have passed
+    // removing goes through the dismissal dialog, so the slot only shows while the office is empty
     @Override
     public List<InstallableIndustryItemPlugin> getInstallableItems() {
-        if (getAmbassadorItemData() == null && !isBuilding()) {
-            ArrayList<InstallableIndustryItemPlugin> list = new ArrayList<>();
-            list.add(new AmbassadorInstallableItemPlugin(this));
+        List<InstallableIndustryItemPlugin> list = new ArrayList<>();
+        if (special != null || isBuilding()) return list;
 
-            return list;
-        }
+        list.add(new NamedItemSlotPlugin(this, "Ambassador",
+                "Inducting an Ambassador here is required for this structure to have an effect. It will allow the polity to gain reputation with the Ambassador's faction.") {
+            @Override
+            public String getMenuItemTitle() {
+                return "Inaugurate Ambassador...";
+            }
 
-        return new ArrayList<>();
-    }
+            @Override
+            public String getNoItemCurrentlyInstalledText() {
+                return "No Ambassador currently in office";
+            }
 
-    public AmbassadorItemData getAmbassadorItemData() {
-        return (AmbassadorItemData) ambassadorItemData;
-    }
+            @Override
+            public String getSelectItemToAssignToIndustryText() {
+                return "Select Ambassador to induct for this " + industry.getCurrentName();
+            }
+        });
 
-    public SpecialItemData getSpecialItem() {
-        return ambassadorItemData;
-    }
-
-    public void setSpecialItem(SpecialItemData special) {
-        ambassadorItemData = special;
-        alignedFaction = AmbassadorItemHelper.getFactionForItem(special);
-        monthsPassed = 0;
+        return list;
     }
 
     @Override
     public boolean wantsToUseSpecialItem(SpecialItemData data) {
-        return market.getFactionId().equals("player") &&
-                ambassadorItemData == null &&
-                data != null &&
-                AmbassadorInstallableItemPlugin.AMBASSADOR_EFFECTS.containsKey(data.getId());
+        return market.getFactionId().equals(Factions.PLAYER) && super.wantsToUseSpecialItem(data);
     }
 
     @Override
     public void notifyBeingRemoved(MarketAPI.MarketInteractionMode mode, boolean forUpgrade) {
+        if (special != null && !forUpgrade) {
+            if (AmbassadorPersonManager.hasAmbassador(market)) IndEvo_ambassadorRemoval.removeAmbassadorWithPenalty(market);
+            else {
+                // not in office yet, the tracker is still running and finds the item again
+                CargoAPI cargo = getCargoForInteractionMode(mode);
+                if (cargo == null) cargo = Misc.getStorageCargo(market);
+                if (cargo == null) cargo = Global.getSector().getPlayerFleet().getCargo();
+
+                cargo.addSpecial(special, 1);
+            }
+
+            setSpecialItem(null);
+        }
+
         super.notifyBeingRemoved(mode, forUpgrade);
-        if (ambassadorItemData != null && !forUpgrade) {
-            IndEvo_ambassadorRemoval.removeAmbassadorWithPenalty(market);
-        }
-    }
-
-    @Override
-    public java.util.List<SpecialItemData> getVisibleInstalledItems() {
-        List<SpecialItemData> result = super.getVisibleInstalledItems();
-
-        if (ambassadorItemData != null) {
-            result.add(ambassadorItemData);
-        }
-
-        return result;
     }
 
     @Override
     public String getCurrentImage() {
-        if (getSpecialItem() != null) {
-            switch (AmbassadorItemHelper.getFactionForItem(getSpecialItem()).getId()) {
+        if (alignedFaction != null) {
+            switch (alignedFaction.getId()) {
                 case Factions.PERSEAN:
                     return Global.getSettings().getSpriteName("IndEvo", "amb_pers");
                 case Factions.TRITACHYON:
@@ -353,9 +312,8 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "aCoreEffect");
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String effect = "Reduces the reputation penalty on negative change by %s";
         String highlightString = StringHelper.getAbsPercentString(ALPHA_CORE_REP_PENALTY_MULT, true);
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -372,9 +330,8 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "bCoreEffect");
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String effect = "Increases the limit for the passive reputation gain to %s. Causes a %s reputation penalty on removal if a month has passed.";
         String[] highlightString = new String[]{StringHelper.getFloatToIntStrx100(BETA_CORE_MAX_RELATION), StringHelper.getFloatToIntStrx100(-BETA_CORE_REP_PENALTY)};
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -391,9 +348,8 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "gCoreAssigned" + suffix);
-        String effect = StringHelper.getString(getId(), "gCoreEffect");
+        String pre = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Gamma-level AI core. " : "Gamma-level AI core currently assigned. ";
+        String effect = "Reduces upkeep cost by %s.";
         String highlightString = StringHelper.getAbsPercentString(GAMMA_CORE_UPKEEP_RED_MULT, true);
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -418,7 +374,7 @@ public class Embassy extends BaseIndustry implements EconomyTickListener, NewDay
         String name;
         switch (MiscIE.getAiCoreIdNotNull(this)) {
             case Commodities.GAMMA_CORE:
-                name = StringHelper.getString("IndEvo_AICores", "gCoreStatModAssigned");
+                name = "Gamma Core assigned";
                 getUpkeep().modifyMult("ind_core", GAMMA_CORE_UPKEEP_RED_MULT, name);
                 break;
             default:

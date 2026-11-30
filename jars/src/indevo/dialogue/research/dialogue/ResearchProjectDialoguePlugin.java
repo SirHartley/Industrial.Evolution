@@ -12,9 +12,6 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import indevo.dialogue.research.ResearchProjectTemplateRepo;
-import indevo.dialogue.sidepanel.VisualCustomPanel;
-import indevo.industries.salvageyards.rules.IndEvo_InitSYCustomProductionDiag;
-import indevo.utils.ModPlugin;
 import org.apache.log4j.Logger;
 import org.lwjgl.input.Keyboard;
 
@@ -32,9 +29,12 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
     protected InteractionDialogAPI dialog;
     protected Map<String, MemoryAPI> memoryMap;
 
-    protected String inputProjId = null;
+    protected final ResearchView view = new ResearchView();
+    protected ResearchProjectPanel panel;
+
     protected String rewardProjId = null;
     protected CargoAPI rewardsCargo = null;
+    protected CargoAPI consumedCargo = null;
 
     private static final String DIALOGUE_PLUGIN_TEMP_INSTANCE_KEY = "$IndEvo_tempDialogueInstance";
 
@@ -43,15 +43,13 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
     @Override
     public boolean execute(String ruleId, InteractionDialogAPI dialog, List<Misc.Token> params, Map<String, MemoryAPI> memoryMap) {
 
-        if (!(dialog instanceof IndEvo_InitSYCustomProductionDiag)) {
-            this.dialog = dialog;
-            this.memoryMap = memoryMap;
-            if (dialog == null) return false;
+        if (dialog == null) return false;
 
-            entity = dialog.getInteractionTarget();
-            originalPlugin = dialog.getPlugin();
-            dialog.setPlugin(this);
-        }
+        this.dialog = dialog;
+        this.memoryMap = memoryMap;
+        entity = dialog.getInteractionTarget();
+        originalPlugin = dialog.getPlugin();
+        dialog.setPlugin(this);
 
         dialog.setPromptText("Select an Option");
 
@@ -62,7 +60,8 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
     @Override
     public void init(InteractionDialogAPI dialog) {
         Global.getSector().getMemoryWithoutUpdate().set(DIALOGUE_PLUGIN_TEMP_INSTANCE_KEY, this, 0f);
-        VisualCustomPanel.createPanel(dialog, true);
+        panel = new ResearchProjectPanel(this, view);
+        panel.show(dialog);
         displayDefaultOptions();
     }
 
@@ -79,12 +78,11 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
     }
 
     public void refreshCustomPanel() {
-        new ResearchProjectSidePanelCreator().showPanel(dialog);
+        if (panel != null) panel.refresh();
     }
 
     @Override
     public void optionSelected(String optionText, Object optionData) {
-        MemoryAPI memory = memoryMap.get(MemKeys.LOCAL);
         OptionPanelAPI opts = dialog.getOptionPanel();
 
         opts.clearOptions();
@@ -101,6 +99,10 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
     }
 
 
+    public InteractionDialogAPI getDialog() {
+        return dialog;
+    }
+
     public static ResearchProjectDialoguePlugin getCurrentDialoguePlugin() {
         return (ResearchProjectDialoguePlugin) Global.getSector().getMemoryWithoutUpdate().get(DIALOGUE_PLUGIN_TEMP_INSTANCE_KEY);
     }
@@ -114,7 +116,6 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
             panel.addPara("At a glance, are currently " + numOpen + " research projects that you could contribute to.");
         else panel.addPara("There does not appear to be any ongoing project worth your time.");
 
-        // if (inputProjId == null && rewardProjId == null) {
         panel.setFontSmallInsignia();
         panel.addParagraph("-----------------------------------------------------------------------------", Misc.getGrayColor());
 
@@ -125,69 +126,58 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
 
         panel.addParagraph("-----------------------------------------------------------------------------", Misc.getGrayColor());
         panel.setFontInsignia();
-        //}
 
-        if (rewardProjId != null && inputProjId == null) {
+        if (rewardProjId != null) {
             ResearchProject project = ResearchProjectTemplateRepo.RESEARCH_PROJECTS.get(rewardProjId);
             TooltipMakerAPI rewardsToolTip = panel.beginTooltip();
             rewardsToolTip.addSectionHeading(project.getName() + " - Rewards", Alignment.MID, 10f);
             project.addTooltipOutputOnCompletion(rewardsToolTip);
             panel.addTooltip();
 
+            if (consumedCargo != null) for (CargoStackAPI stack : consumedCargo.getStacksCopy()) {
+                AddRemoveCommodity.addStackLossText(stack, panel);
+            }
+
             if (rewardsCargo != null) for (CargoStackAPI stack : rewardsCargo.getStacksCopy()) {
                 AddRemoveCommodity.addStackGainText(stack, panel);
             }
 
-        } else if (inputProjId != null && rewardProjId == null) {
-            ResearchProject project = ResearchProjectTemplateRepo.RESEARCH_PROJECTS.get(inputProjId);
-            if (project != null) {
-
-                TooltipMakerAPI textPanel = panel.beginTooltip();
-                textPanel.addSectionHeading(project.getName(), Alignment.MID, 10f);
-                textPanel.addPara(project.getLongDesc(), 3f);
-
-                textPanel.addSectionHeading("Contribution options:", Alignment.MID, 10f);
-                panel.addTooltip();
-
-                CargoAPI cargo = Global.getSector().getPlayerFleet().getCargo();
-                TooltipMakerAPI tt = panel.beginTooltip();
-                float requiredPoints = project.getRequiredPoints();
-
-                for (RequiredItem item : project.getRequiredItems()) {
-                    String progress = Math.abs(Math.round(item.points / requiredPoints * 1000f)) / 10f + "%";
-                    String requiredToComplete = (int) Math.round((requiredPoints - project.getProgress().points) / item.points) + "";
-
-                    //String progress = StringHelper.getAbsPercentString(item.points / requiredPoints, false);
-                    float count = getQuantity(cargo, item);
-
-                    ModPlugin.log("count " + item.type + " " + item.id + " " + count);
-
-                    String name = item.getName();
-                    String icon = item.getIconName();
-                    if (name == null || icon == null) continue;
-
-                    TooltipMakerAPI imageWithText = tt.beginImageWithText(icon, 30f);
-                    imageWithText.addPara("%s  -  Progress: %s  -  Available: %s - To complete project: %s",
-                            5f,
-                            Misc.getHighlightColor(),
-                            new String[]{name, progress, (int) Math.round(count) + "", requiredToComplete});
-                    tt.addImageWithText(2f);
-                }
-
-                panel.addTooltip();
-            }
         }
     }
 
-    public static float getQuantity(CargoAPI cargo, RequiredItem item){
+    public static float getQuantity(CargoAPI cargo, RequiredItem item) {
         float total = 0f;
         for (CargoStackAPI stack : cargo.getStacksCopy()) total += item.getQuantity(stack);
 
         return total;
     }
 
+    public static float getQuantity(CargoAPI cargo, CargoAPI.CargoItemType type, String itemId) {
+        float total = 0f;
+
+        for (CargoStackAPI stack : cargo.getStacksCopy()) {
+            if (stack.getType() == type && itemId.equals(getStackItemId(stack))) total += stack.getSize();
+        }
+
+        return total;
+    }
+
+    public static String getStackItemId(CargoStackAPI stack) {
+        switch (stack.getType()) {
+            case RESOURCES:
+                return stack.getCommodityId();
+            case WEAPONS:
+                return stack.getWeaponSpecIfWeapon().getWeaponId();
+            case FIGHTER_CHIP:
+                return stack.getFighterWingSpecIfWing().getId();
+            case SPECIAL:
+                return stack.getSpecialDataIfSpecial().getId();
+            default:
+                return null;
+        }
+    }
+
     private void returnToMenu() {
-        VisualCustomPanel.clearPanel();
         dialog.getTextPanel().clear();
 
         dialog.setPlugin(originalPlugin);
@@ -196,18 +186,10 @@ public class ResearchProjectDialoguePlugin extends BaseCommandPlugin implements 
         FireAll.fire(null, dialog, memoryMap, "DialogOptionSelected");
     }
 
-    public void setProjectIdForRewards(String id, CargoAPI cargo) {
-        this.inputProjId = null;
+    public void setProjectIdForRewards(String id, CargoAPI cargo, CargoAPI consumed) {
         this.rewardsCargo = cargo.createCopy();
+        this.consumedCargo = consumed;
         this.rewardProjId = id;
-
-        addTooltip(dialog.getTextPanel());
-    }
-
-    public void setProjectIdForInputs(String id) {
-        this.inputProjId = id;
-        this.rewardsCargo = null;
-        this.rewardProjId = null;
 
         addTooltip(dialog.getTextPanel());
     }

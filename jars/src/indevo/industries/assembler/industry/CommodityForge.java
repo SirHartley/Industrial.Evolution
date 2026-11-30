@@ -7,34 +7,33 @@ import com.fs.starfarer.api.campaign.CargoStackAPI;
 import com.fs.starfarer.api.campaign.comm.CommMessageAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.InstallableIndustryItemPlugin;
+import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
-import com.fs.starfarer.api.util.Pair;
+import indevo.achievements.Achievements;
+import indevo.config.Setting;
 import indevo.ids.Ids;
-import indevo.ids.ItemIds;
 import indevo.industries.SharedSubmarketUserAPI;
 import indevo.items.VPCItemPlugin;
-import indevo.items.installable.VPCInstallableItemPlugin;
-import indevo.submarkets.script.SubMarketAddOrRemovePlugin;
+import indevo.submarkets.IndustrySubmarkets;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import indevo.utils.timers.NewDayListener;
-import org.json.JSONException;
 
 import java.awt.*;
 import java.util.List;
 import java.util.*;
 
-import static indevo.ids.ItemIds.NO_ENTRY;
 import static indevo.utils.helper.MiscIE.getDaysOfCurrentMonth;
 
 //this is one of the earliest things I made and is super cursed
 public class CommodityForge extends VariableAssembler implements SharedSubmarketUserAPI, NewDayListener {
+
+    public static final float LOG_INCREASE = 250f;
 
     private static final int VPC_LOCK_TIME_DAYS = 7;
     private static final int ALPHA_CORE_MAX_DEPOSITS = 2;
@@ -55,7 +54,12 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
         super.apply(true);
 
         Global.getSector().getListenerManager().addListener(this, true);
-        applyIndEvo_VPCEffects();
+
+        if (!market.isPlayerOwned()) {
+            AImode();
+        }
+
+        applyVPCEffects();
         toggleVPCLock();
 
         demand(Commodities.HEAVY_MACHINERY, market.getSize());
@@ -65,16 +69,19 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
             demand.clear();
         }
 
-        if (!market.isPlayerOwned()) {
-            AImode();
-        }
         applyDeficits();
     }
 
     @Override
     public void advance(float amount) {
         super.advance(amount);
-        addSharedSubmarket();
+        IndustrySubmarkets.ensure(this, Ids.SHAREDSTORAGE);
+    }
+
+    @Override
+    public void notifyBeingRemoved(MarketAPI.MarketInteractionMode mode, boolean forUpgrade) {
+        super.notifyBeingRemoved(mode, forUpgrade);
+        IndustrySubmarkets.release(this);
     }
 
     @Override
@@ -85,15 +92,6 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
 
         supply.clear();
         demand.clear();
-
-        if (currentVPC != null) {
-            VPCInstallableItemPlugin.IndEvo_ItemEffect effect = VPCInstallableItemPlugin.IndEvo_VPC_EFFECTS.get(currentVPC.getId());
-            if (effect != null) {
-                effect.unapply(this);
-            }
-        }
-
-        removeSharedSubmarket();
     }
 
     @Override
@@ -103,11 +101,11 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.COMFORGE);
+        return super.isAvailableToBuild() && Setting.COMFORGE.enabled();
     }
 
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.COMFORGE);
+        return super.showWhenUnavailable() && Setting.COMFORGE.enabled();
     }
 
     private void autoFeed() {
@@ -117,13 +115,13 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
             CargoAPI cargo = market.getSubmarket(Ids.SHAREDSTORAGE).getCargo();
 
             for (CargoStackAPI stack : cargo.getStacksCopy()) {
-                if (stack.getPlugin() instanceof VPCItemPlugin) {
+                if (VPCItemPlugin.isValid(stack.getSpecialDataIfSpecial())) {
                     setSpecialItem(stack.getSpecialDataIfSpecial());
                     cargo.removeItems(CargoAPI.CargoItemType.SPECIAL, stack.getSpecialDataIfSpecial(), 1);
 
-                    Global.getSector().getCampaignUI().addMessage(StringHelper.getString("IndEvo_ComForge", "indStorageMessage"),
+                    Global.getSector().getCampaignUI().addMessage("A Commodity Forge has taken a %s from the industrial storage at %s.",
                             Global.getSettings().getColor("standardTextColor"),
-                            Global.getSettings().getSpecialItemSpec(stack.getSpecialDataIfSpecial().getId()).getName(),
+                            stack.getDisplayName(),
                             market.getName(),
                             Misc.getHighlightColor(),
                             Misc.getHighlightColor());
@@ -138,13 +136,13 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
 
     public void reportEconomyMonthEnd() {
         if (isFunctional()
-                && currentVPC != null
+                && hasVPC()
                 && market.isPlayerOwned()) {
 
             vpcIsLocked = true;
             CargoAPI cargo;
 
-            if (Settings.getBoolean(Settings.VARIND_DELIVER_TO_PRODUCTION_POINT) && Global.getSector().getPlayerFaction().getProduction().getGatheringPoint().getSubmarket(Submarkets.SUBMARKET_STORAGE) != null) {
+            if (Setting.VARIND_DELIVER_TO_PRODUCTION_POINT.enabled() && Global.getSector().getPlayerFaction().getProduction().getGatheringPoint().getSubmarket(Submarkets.SUBMARKET_STORAGE) != null) {
                 cargo = Global.getSector().getPlayerFaction().getProduction().getGatheringPoint().getSubmarket(Submarkets.SUBMARKET_STORAGE).getCargo();
             } else if (MiscIE.getStorageCargo(market) != null) {
                 cargo = MiscIE.getStorageCargo(market);
@@ -162,6 +160,7 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
             if (depositCounter >= maxDeposits) {
                 reset();
                 fireBurnedOutMessage();
+                Achievements.complete(Achievements.BURNOUT);
                 autoFeed();
             }
         }
@@ -185,54 +184,29 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
     }
 
     @Override
-    public int getDepositAmount(String commodityId, boolean dual) {
-        int amt;
-        int sizeMult = market.getSize() - 2;
-        float logIncrease;
-        int deficit = getMaxDeficitAllDemand().two;
-        float deficitMult = 1 - (deficit / (getSupply(commodityId).getQuantity().getModifiedValue() + deficit));
-        float dualReduction = dual ? DUAL_OUTPUT_REDUCTION_MULT : 1f;
-        float timeMult = (float) DEFAULT_MAX_DEPOSITS / maxDeposits;
+    protected float getLogIncrease() {
+        return LOG_INCREASE;
+    }
 
-        //gets the category depending on the industry ID
-        try {
-            amt = Global.getSettings().getJSONObject(getId()+ "_amounts").getInt(commodityId);
-            logIncrease = Global.getSettings().getJSONObject(getId()+ "_amounts").getInt("logIncrease");
-        } catch (JSONException e) {
-            log.error(e.toString());
-            amt = 0;
-            logIncrease = 0;
-        }
-
-        int total = Math.round((Math.round(((logIncrease * Math.log(sizeMult)) + amt) / 10) * 10) * aiCoreMult * timeMult * dualReduction * deficitMult);
-        return Math.max(0, total);
+    @Override
+    protected float getTimeMult() {
+        return (float) DEFAULT_MAX_DEPOSITS / maxDeposits;
     }
 
     @Override
     public List<InstallableIndustryItemPlugin> getInstallableItems() {
-        if (!vpcIsLocked) {
-            ArrayList<InstallableIndustryItemPlugin> list = new ArrayList<>();
-            list.add(new VPCInstallableItemPlugin(this));
-
-            return list;
-        }
-
-        return new ArrayList<>();
+        return vpcIsLocked ? new ArrayList<>() : super.getInstallableItems();
     }
 
     public void toggleVPCLock() {
-        if (currentVPC != null) {
-            String id = currentVPC.getId();
-
-            if (!id.equals(lastInstalledSpecialItemId)) {
-                daysPassed = 0;
-                lastInstalledSpecialItemId = id;
-            }
+        if (hasVPC() && !special.equals(lastInstalledVPC)) {
+            daysPassed = 0;
+            lastInstalledVPC = special;
         }
     }
 
     private void fireBurnedOutMessage() {
-        MessageIntel intel = new MessageIntel(StringHelper.getString("IndEvo_ComForge", "burnOutMessage") + market.getName(), Misc.getNegativeHighlightColor());
+        MessageIntel intel = new MessageIntel("A Variable Production Chip has burned out at " + market.getName(), Misc.getNegativeHighlightColor());
         intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "VPCRemovalIcon"));
         intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
         Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
@@ -247,48 +221,31 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
             Color highlight = Misc.getHighlightColor();
             Color bad = Misc.getNegativeHighlightColor();
 
-            if (currTooltipMode.equals(IndustryTooltipMode.ADD_INDUSTRY) || currentVPC == null) {
-                tooltip.addPara("%s", opad, highlight, StringHelper.getString("IndEvo_VarInd", "vpcNotice"));
+            if (currTooltipMode.equals(IndustryTooltipMode.ADD_INDUSTRY) || !hasVPC()) {
+                tooltip.addPara("%s", opad, highlight, "This structure requires a Variable Production Chip (VPC) to function");
             }
 
             if (isFunctional()
-                    && currentVPC != null
+                    && hasVPC()
                     && currTooltipMode.equals(IndustryTooltipMode.NORMAL)) {
 
                 if (!vpcIsLocked) {
-                    tooltip.addPara("%s", 10, bad, StringHelper.getStringAndSubstituteToken("IndEvo_ComForge", "canRemoveVPC", "$days", getVpcLockTimeDays() + ""));
+                    tooltip.addPara("%s", 10, bad, "VPC change/removal possible for another " + getVpcLockTimeDays() + " days.");
                 } else {
-                    tooltip.addPara("%s", 10, bad, StringHelper.getString("IndEvo_ComForge", "canNotRemoveVPC"));
+                    tooltip.addPara("%s", 10, bad, "VPC is locked. Replacement possible after the current one burns out.");
                 }
 
-                Pair<String, String> vpcCommodityIds = ItemIds.getVPCCommodityIds(getSpecialItem().getId());
-                boolean dual = !vpcCommodityIds.two.equals(NO_ENTRY);
-
-                Map<String, String> toReplace = new HashMap<>();
-                toReplace.put("$commodityName1", ItemIds.getCommodityNameString(vpcCommodityIds.one));
-
-                if (!dual) {
-                    String str = StringHelper.getStringAndSubstituteTokens("IndEvo_VarInd", "singleOutput", toReplace);
-                    String[] highlightString = new String[]{getDepositAmount(vpcCommodityIds.one, false) + ""};
-
-                    tooltip.addPara(str, opad, highlight, highlightString);
-                } else {
-                    toReplace.put("$commodityName2", ItemIds.getCommodityNameString(vpcCommodityIds.two));
-                    String str = StringHelper.getStringAndSubstituteTokens("IndEvo_VarInd", "doubleOutput", toReplace);
-                    String[] highlightString = new String[]{getDepositAmount(vpcCommodityIds.one, true) + "", getDepositAmount(vpcCommodityIds.two, true) + ""};
-
-                    tooltip.addPara(str, opad, highlight, highlightString);
-                }
+                addOutputLine(tooltip, opad);
 
                 String timeString = "";
                 int remaining = maxDeposits - depositCounter;
                 if (remaining > 1) {
-                    timeString = remaining + StringHelper.getString("monthsWithFrontSpace");
+                    timeString = remaining + " months";
                 } else {
-                    timeString = (getDaysOfCurrentMonth() - Global.getSector().getClock().getDay() + 1) + StringHelper.getString("daysWithFrontSpace");
+                    timeString = (getDaysOfCurrentMonth() - Global.getSector().getClock().getDay() + 1) + " days";
                 }
 
-                tooltip.addPara(StringHelper.getString("IndEvo_ComForge", "vpcLockTime"), opad, highlight, timeString);
+                tooltip.addPara("The installed chip will be destroyed in %s.", opad, highlight, timeString);
 
             }
         }
@@ -304,17 +261,17 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
     }
 
     public String getCurrentImage() {
-        return currentVPC != null ? Global.getSettings().getSpriteName("IndEvo", "comforge") : super.getCurrentImage();
+        return hasVPC() ? Global.getSettings().getSpriteName("IndEvo", "comforge") : super.getCurrentImage();
     }
 
     protected void addAlphaCoreDescription(TooltipMakerAPI tooltip, AICoreDescriptionMode mode) {
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "aCoreAssigned" + suffix);
-        String effect = StringHelper.getString("IndEvo_ComForge", "aCoreEffect");
-        String highlightString = (DEFAULT_MAX_DEPOSITS - ALPHA_CORE_MAX_DEPOSITS) + StringHelper.getString("monthWithFrontSpace");
+        boolean shortForm = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP;
+        String pre = shortForm ? "Alpha-level AI core. " : "Alpha-level AI core currently assigned. ";
+        String effect = "Reduces VPC runtime by %s. The total produced commodity amount stays the same.";
+        String highlightString = (DEFAULT_MAX_DEPOSITS - ALPHA_CORE_MAX_DEPOSITS) + " month";
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
@@ -330,9 +287,9 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
         float opad = 10.0F;
         Color highlight = Misc.getHighlightColor();
 
-        String suffix = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP ? "Short" : "Long";
-        String pre = StringHelper.getString("IndEvo_AICores", "bCoreAssigned" + suffix);
-        String effect = StringHelper.getString("IndEvo_ComForge", "bCoreEffect");
+        boolean shortForm = mode == AICoreDescriptionMode.MANAGE_CORE_DIALOG_LIST || mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP;
+        String pre = shortForm ? "Beta-level AI core. " : "Beta-level AI core currently assigned. ";
+        String effect = "Reduces upkeep cost by %s if no VPC is installed.";
         String highlightString = StringHelper.getAbsPercentString(BETA_CORE_UPKEEP_RED_MULT, true);
 
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
@@ -361,13 +318,16 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
 
         switch (MiscIE.getAiCoreIdNotNull(this)) {
             case Commodities.BETA_CORE:
-                if (getSpecialItem() != null) return;
+                if (getSpecialItem() != null) {
+                    getUpkeep().unmodifyMult("ind_core");
+                    return;
+                }
 
-                name = StringHelper.getString("IndEvo_AICores", "bCoreStatModAssigned");
+                name = "Beta Core assigned";
                 getUpkeep().modifyMult("ind_core", BETA_CORE_UPKEEP_RED_MULT, name);
                 break;
             case Commodities.GAMMA_CORE:
-                name = StringHelper.getString("IndEvo_AICores", "gCoreStatModAssigned");
+                name = "Gamma Core assigned";
                 getUpkeep().modifyMult("ind_core", GAMMA_CORE_UPKEEP_RED_MULT, name);
                 break;
             default:
@@ -377,37 +337,12 @@ public class CommodityForge extends VariableAssembler implements SharedSubmarket
 
     @Override
     public boolean isLegalOnSharedSubmarket(CargoStackAPI stack) {
-        if (!stack.isSpecialStack()) return false;
-
-        return new ArrayList<>(Arrays.asList(
-                ItemIds.VPC_SUPPLIES,
-                ItemIds.VPC_MARINES,
-                ItemIds.VPC_HEAVY_MACHINERY,
-                ItemIds.VPC_DOMESTIC_GOODS,
-                ItemIds.VPC_DRUGS,
-                ItemIds.VPC_HAND_WEAPONS,
-                ItemIds.VPC_LUXURY_GOODS,
-                ItemIds.VPC_MARINES_HAND_WEAPONS,
-                ItemIds.VPC_SUPPLIES_FUEL,
-                ItemIds.VPC_PARTS
-        )).contains(stack.getSpecialDataIfSpecial().getId());
+        return stack.isSpecialStack() && VPCItemPlugin.isVPC(stack.getSpecialDataIfSpecial());
     }
 
     @Override
     public void addTooltipLine(TooltipMakerAPI tooltip, boolean expanded) {
-        tooltip.addPara(StringHelper.getString("IndEvo_ComForge", "indStorageTooltip"), 10f, Misc.getHighlightColor(), StringHelper.getString("IndEvo_items", "VPCs"));
-    }
-
-    @Override
-    public void addSharedSubmarket() {
-        if (currTooltipMode != IndustryTooltipMode.ADD_INDUSTRY && market.isPlayerOwned() && isFunctional() && !market.hasSubmarket(Ids.SHAREDSTORAGE)) {
-            Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.SHAREDSTORAGE, false));
-        }
-    }
-
-    @Override
-    public void removeSharedSubmarket() {
-        Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.SHAREDSTORAGE, true));
+        tooltip.addPara("Commodity Forge: Pulls %s from this storage to use.", 10f, Misc.getHighlightColor(), "VPCs");
     }
 
 }

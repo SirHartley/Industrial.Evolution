@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.PlanetSpecAPI;
+import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.StarSystemAPI;
 import com.fs.starfarer.api.campaign.listeners.EconomyTickListener;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
@@ -11,7 +12,12 @@ import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.util.DelayedActionScript;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
 import indevo.exploration.meteor.intel.MeteorShowerLocationIntel;
+import indevo.exploration.meteor.renderers.MeteorSwarmWarningPathRenderer;
+import indevo.exploration.meteor.rogue.RogueAsteroidSpawner;
+import indevo.exploration.meteor.rogue.RogueDrizzleSpawner;
+import indevo.exploration.meteor.rogue.RogueFormation;
 import indevo.exploration.meteor.scripts.TutorialEncounterScript;
 import indevo.exploration.meteor.spawners.*;
 import indevo.utils.ModPlugin;
@@ -34,32 +40,18 @@ import java.util.Random;
 
 public class MeteorSwarmManager implements EconomyTickListener {
 
+    //on every meteor, catch.release harpoons find meteors by this value
     public static final String METEOR_TAG = "IndEvo_MeteorSwarm";
 
     public static final String MEM_METEOR_TUTORIAL = "$IndEvo_MeteorTutorialComplete";
     public static final String MEM_RANDOM = "$IndEvo_MeteorRandom";
     public static final String MEM_TIMEOUT = "$IndEvo_MeteorTimeout";
-
-    //parameter
-    public static final boolean ENABLED = Settings.getBoolean(Settings.METEOR_ENABLED);
-    public static final float BASE_CHANCE_PER_ECONOMY_TICK = Settings.getFloat(Settings.METEOR_BASE_CHANCE_PER_ECONOMY_TICK);
-    public static final float MIN_INTENSITY = Settings.getFloat(Settings.METEOR_MIN_INTENSITY);
-    public static final float MAX_INTENSITY = Settings.getFloat(Settings.METEOR_MAX_INTENSITY);
-    public static final float BASE_SHOWER_WIDTH = Settings.getFloat(Settings.METEOR_BASE_SHOWER_WIDTH);
-    public static final float INTENSITY_WIDTH_MODIFIER = Settings.getFloat(Settings.METEOR_INTENSITY_WIDTH_MODIFIER);
-    public static final float MAX_DENSITY = Settings.getFloat(Settings.METEOR_MAX_DENSITY);
-    public static final float MAX_RUNTIME_MULT = Settings.getFloat(Settings.METEOR_MAX_RUNTIME_MULT);
-    public static final float BASE_RUNTIME = Settings.getFloat(Settings.METEOR_BASE_RUNTIME);
-    public static final float LOCATION_TIMEOUT_AFTER_SPAWN_DAYS = Settings.getFloat(Settings.METEOR_LOCATION_TIMEOUT_AFTER_SPAWN_DAYS);
-    public static final float GENERAL_TIMEOUT_AFTER_SPAWN_DAYS = Settings.getFloat(Settings.METEOR_GENERAL_TIMEOUT_AFTER_SPAWN_DAYS);
-
-    //position
-    private static final float GRID_LIMIT = Settings.getFloat(Settings.METEOR_GRID_LIMIT);
-    public static final float MAX_DISTANCE_FROM_SUN = Settings.getFloat(Settings.METEOR_MAX_DISTANCE_FROM_SUN);
-    public static final float MIN_DISTANCE_FROM_SUN = Settings.getFloat(Settings.METEOR_MIN_DISTANCE_FROM_SUN);
-    public static final float MAX_ANGLE = Settings.getFloat(Settings.METEOR_MAX_ANGLE);
-    public static final float MIN_ANGLE = Settings.getFloat(Settings.METEOR_MIN_ANGLE);
-
+    public static final String MEM_ROGUE_TIMEOUT = "$IndEvo_RogueMeteorTimeout";
+    public static final String MEM_SHOWER_PENDING = "$IndEvo_MeteorShowerPending";
+    public static final String MEM_TUTORIAL_FLEET = "$IndEvo_MeteorTutorialFleet";
+    public static final String MEM_TUTORIAL_FLEET_DONE = "$IndEvo_roider_tutorial_complete";
+    public static final float ROGUE_LOCATION_TIMEOUT_DAYS = 30f;
+    public static final float SHOWER_PENDING_MARGIN_DAYS = 1f;
 
     public static class MeteorShowerData {
         public float chance;
@@ -72,17 +64,10 @@ public class MeteorSwarmManager implements EconomyTickListener {
     }
 
     public enum MeteroidShowerType {
-        ASTEROID(0, 1f),
-        ICEROID(0, 5f),
-        IRRADIOID(0, 0.3f),
-        //METHEROID(0, 1f),
-        PLANETOID(3, 1f);
-
-        /*ASTEROID(12, 1f),
+        ASTEROID(12, 1f),
         ICEROID(3, 5f),
         IRRADIOID(3, 0.3f),
-        //METHEROID(0, 1f),
-        PLANETOID(3, 1f);*/
+        PLANETOID(3, 1f);
 
         public float chance;
         public float treasureModifier;
@@ -103,43 +88,108 @@ public class MeteorSwarmManager implements EconomyTickListener {
 
     @Override
     public void reportEconomyTick(int iterIndex) {
-        if (!ENABLED) return;
+        if (!Setting.METEOR_ENABLED.enabled()) return;
 
         LocationAPI loc = Global.getSector().getCurrentLocation();
-
-        if (!isValidMeteorLoc(loc)) return;
-
         Random random = getRandom();
-        boolean spawn = random.nextFloat() < (Global.getSettings().isDevMode() ? 0.1f : BASE_CHANCE_PER_ECONOMY_TICK);
+        boolean validMeteorLoc = isValidMeteorLoc(loc);
 
         //spawn tutorial if none has been spawned yet
         MemoryAPI mem = Global.getSector().getMemoryWithoutUpdate();
-        if (!mem.getBoolean(MEM_METEOR_TUTORIAL)) {
+        if (validMeteorLoc && !mem.getBoolean(MEM_METEOR_TUTORIAL)) {
             Global.getSector().addScript(new TutorialEncounterScript());
             mem.set(MEM_METEOR_TUTORIAL, true);
+            return;
         }
 
-        if (spawn) spawnShower(loc);
+        // the tutorial shower skips isValidMeteorLoc, so nothing else may roll until the roiders are answered
+        if (isTutorialOpen()) return;
+
+        if (validMeteorLoc && random.nextFloat() < (Global.getSettings().isDevMode() ? 0.1f : Setting.METEOR_BASE_CHANCE_PER_ECONOMY_TICK.value())) {
+            spawnShower(loc);
+            return;
+        }
+
+        if (isValidRogueLoc(loc) && random.nextFloat() < Setting.METEOR_ROGUE_CHANCE_PER_ECONOMY_TICK.value()) {
+            spawnRogue((StarSystemAPI) loc, random);
+        }
+    }
+
+    public static boolean isTutorialOpen(){
+        if (Global.getSector().hasScript(TutorialEncounterScript.class)) return true;
+
+        SectorEntityToken fleet = Global.getSector().getMemoryWithoutUpdate().getEntity(MEM_TUTORIAL_FLEET);
+        return fleet != null && fleet.isAlive() && !fleet.getMemoryWithoutUpdate().getBoolean(MEM_TUTORIAL_FLEET_DONE);
     }
 
     public static boolean isValidMeteorLoc(LocationAPI loc){
         MemoryAPI locMem = loc.getMemoryWithoutUpdate();
         MemoryAPI globalMem = Global.getSector().getMemoryWithoutUpdate();
 
+        return isSuitableForRocks(loc)
+                && !globalMem.getBoolean(MEM_TIMEOUT)
+                && !locMem.getBoolean(MEM_TIMEOUT)
+                && Misc.getMarketsInLocation(loc).isEmpty();
+    }
+
+    //inhabited systems and shower timeouts are fine, a pending or running shower or a recent rogue is not
+    public static boolean isValidRogueLoc(LocationAPI loc){
+        MemoryAPI locMem = loc.getMemoryWithoutUpdate();
+
+        return loc instanceof StarSystemAPI
+                && isSuitableForRocks(loc)
+                && !locMem.contains(MeteorSwarmWarningPathRenderer.MEM_INSTANCE)
+                && !locMem.getBoolean(MEM_SHOWER_PENDING)
+                && !locMem.getBoolean(MEM_ROGUE_TIMEOUT);
+    }
+
+    private static boolean isSuitableForRocks(LocationAPI loc){
         //no pulsar systems
         for (PlanetAPI p : loc.getPlanets()) {
             PlanetSpecAPI spec = ((PlanetAPI) p).getSpec();
             if (spec.isPulsar()) return false;
         }
 
-        return !globalMem.getBoolean(MEM_TIMEOUT)
-                && !locMem.getBoolean(MEM_TIMEOUT)
-                && !loc.isHyperspace()
-                && Misc.getMarketsInLocation(loc).isEmpty()
+        return !loc.isHyperspace()
                 && !loc.hasTag(Tags.SYSTEM_CUT_OFF_FROM_HYPER)
                 && !loc.hasTag(Tags.THEME_HIDDEN)
                 && !loc.hasTag(Tags.THEME_SPECIAL)
                 && !loc.hasTag(Tags.SYSTEM_ABYSSAL);
+    }
+
+    public void spawnRogue(StarSystemAPI system, Random random){
+        MeteroidShowerType type = pickRogueType(random);
+        MemoryAPI locMem = system.getMemoryWithoutUpdate();
+
+        if (isDrizzleRoll(random)) {
+            RogueDrizzleSpawner drizzle = RogueDrizzleSpawner.start(system, type, random);
+            locMem.set(MEM_ROGUE_TIMEOUT, true, drizzle.durationDays + ROGUE_LOCATION_TIMEOUT_DAYS);
+            return;
+        }
+
+        RogueFormation formation = pickRogueFormation(random);
+        if (RogueAsteroidSpawner.spawn(system, formation, type, random)) {
+            locMem.set(MEM_ROGUE_TIMEOUT, true, ROGUE_LOCATION_TIMEOUT_DAYS);
+        }
+    }
+
+    public static boolean isDrizzleRoll(Random random){
+        float total = RogueDrizzleSpawner.WEIGHT;
+        for (RogueFormation formation : RogueFormation.values()) total += formation.weight;
+        return random.nextFloat() * total < RogueDrizzleSpawner.WEIGHT;
+    }
+
+    public static RogueFormation pickRogueFormation(Random random){
+        WeightedRandomPicker<RogueFormation> picker = new WeightedRandomPicker<>(random);
+        for (RogueFormation formation : RogueFormation.values()) picker.add(formation, formation.weight);
+        return picker.pick();
+    }
+
+    //planetoids are a shower, not a rock type
+    public static MeteroidShowerType pickRogueType(Random random){
+        WeightedRandomPicker<MeteroidShowerType> picker = new WeightedRandomPicker<>(random);
+        for (MeteroidShowerType type : MeteroidShowerType.values()) if (type != MeteroidShowerType.PLANETOID) picker.add(type, type.chance);
+        return picker.pick();
     }
 
     public void spawnShower(LocationAPI loc){
@@ -147,8 +197,6 @@ public class MeteorSwarmManager implements EconomyTickListener {
     }
 
     public void spawnShower(LocationAPI loc, float intensityOverride, MeteroidShowerType forceType, boolean withIntel){
-        MemoryAPI locMem = loc.getMemoryWithoutUpdate();
-        MemoryAPI globalMem = Global.getSector().getMemoryWithoutUpdate();
         Random random = getRandom();
 
         WeightedRandomPicker<MeteroidShowerType> picker = new WeightedRandomPicker<>(random);
@@ -156,19 +204,19 @@ public class MeteorSwarmManager implements EconomyTickListener {
         MeteroidShowerType type = forceType != null ? forceType : picker.pick();
 
         //parameters
-        float intensity = intensityOverride > 0 ? intensityOverride : MiscIE.getRandomInRange(MIN_INTENSITY, MAX_INTENSITY, random);
-        float width = BASE_SHOWER_WIDTH + INTENSITY_WIDTH_MODIFIER * intensity;
+        float intensity = intensityOverride > 0 ? intensityOverride : MiscIE.getRandomInRange(Setting.METEOR_MIN_INTENSITY.value(), Setting.METEOR_MAX_INTENSITY.value(), random);
+        float width = Setting.METEOR_BASE_SHOWER_WIDTH.value() + Setting.METEOR_INTENSITY_WIDTH_MODIFIER.value() * intensity;
         int lootAmt = Math.max(1, Math.round(intensity * type.treasureModifier));
-        float density = Math.min(MAX_DENSITY, intensity);
-        float runtime = BASE_RUNTIME * Math.min(MAX_RUNTIME_MULT, intensity);
+        float density = Math.min(Setting.METEOR_MAX_DENSITY.value(), intensity);
+        float runtime = Setting.METEOR_BASE_RUNTIME.value() * Math.min(Setting.METEOR_MAX_RUNTIME_MULT.value(), intensity);
 
         //location
-        float radius = MiscIE.getRandomInRange(MIN_DISTANCE_FROM_SUN, MAX_DISTANCE_FROM_SUN, random) + width / 2;
+        float radius = MiscIE.getRandomInRange(Setting.METEOR_MIN_DISTANCE_FROM_SUN.value(), Setting.METEOR_MAX_DISTANCE_FROM_SUN.value(), random) + width / 2;
         float centerAngle = 360f * random.nextFloat();
         Vector2f arcCenterLoc = MathUtils.getPointOnCircumference(null, radius, centerAngle);
 
         float angleToCenter = Misc.getAngleInDegrees(arcCenterLoc, new Vector2f(0,0));
-        float adjustment = MiscIE.getRandomInRange(MIN_ANGLE, MAX_ANGLE, random);
+        float adjustment = MiscIE.getRandomInRange(Setting.METEOR_MIN_ANGLE.value(), Setting.METEOR_MAX_ANGLE.value(), random);
         float startAngle = MathUtils.clampAngle(angleToCenter + adjustment);
         float endAngle = MathUtils.clampAngle(angleToCenter - adjustment);
 
@@ -189,7 +237,7 @@ public class MeteorSwarmManager implements EconomyTickListener {
             case PLANETOID -> new PlanetoidSwarmSpawner((StarSystemAPI) loc, arc, runtime, random.nextLong(), density, lootAmt);
         };
 
-        boolean immediateMode = Settings.getBoolean(Settings.METEOR_IMMEDIATE_MODE);
+        boolean immediateMode = Setting.METEOR_IMMEDIATE_MODE.enabled();
         int daysLeft = immediateMode ? 0 : Math.max(2, random.nextInt(6));
 
         loc.addScript(new DelayedActionScript(daysLeft) {
@@ -199,10 +247,19 @@ public class MeteorSwarmManager implements EconomyTickListener {
             }
         });
 
-        globalMem.set(MEM_TIMEOUT, true, GENERAL_TIMEOUT_AFTER_SPAWN_DAYS);
-        locMem.set(MEM_TIMEOUT, true, LOCATION_TIMEOUT_AFTER_SPAWN_DAYS);
+        reserveForShower(loc, daysLeft);
 
         if (withIntel) Global.getSector().getIntelManager().addIntel(new MeteorShowerLocationIntel(loc, intensity, type, daysLeft));
+    }
+
+    public static void reserveForShower(LocationAPI loc, float daysUntilStart){
+        MemoryAPI locMem = loc.getMemoryWithoutUpdate();
+
+        Global.getSector().getMemoryWithoutUpdate().set(MEM_TIMEOUT, true, Setting.METEOR_GENERAL_TIMEOUT_AFTER_SPAWN_DAYS.value());
+        locMem.set(MEM_TIMEOUT, true, Setting.METEOR_LOCATION_TIMEOUT_AFTER_SPAWN_DAYS.value());
+
+        // $IndEvo_warningRenderer only exists once the spawner runs, this covers the days before; getExpire is -1 when unset
+        locMem.set(MEM_SHOWER_PENDING, true, Math.max(daysUntilStart + SHOWER_PENDING_MARGIN_DAYS, locMem.getExpire(MEM_SHOWER_PENDING)));
     }
 
     @Override
@@ -229,16 +286,17 @@ public class MeteorSwarmManager implements EconomyTickListener {
         float dy = (float) Math.sin(angleToCenter);
 
         float tMax = Float.POSITIVE_INFINITY;
+        float gridLimit = Setting.METEOR_GRID_LIMIT.value();
 
         if (dx != 0) {
-            float tx1 = (-GRID_LIMIT - loc.x) / dx;
-            float tx2 = (GRID_LIMIT - loc.x) / dx;
+            float tx1 = (-gridLimit - loc.x) / dx;
+            float tx2 = (gridLimit - loc.x) / dx;
             tMax = Math.min(tMax, Math.max(tx1, tx2));
         }
 
         if (dy != 0) {
-            float ty1 = (-GRID_LIMIT - loc.y) / dy;
-            float ty2 = (GRID_LIMIT - loc.y) / dy;
+            float ty1 = (-gridLimit - loc.y) / dy;
+            float ty2 = (gridLimit - loc.y) / dy;
             tMax = Math.min(tMax, Math.max(ty1, ty2));
         }
 

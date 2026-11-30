@@ -34,6 +34,10 @@ public class TimeTracker implements EveryFrameScript {
             market.addTag(ident + 0);
         }
 
+        for (ArrayList<Object> other : tagTrackers) {
+            if (other.get(0) == market && ident.equals(other.get(1))) return;
+        }
+
         tagTrackers.add(l);
     }
 
@@ -41,10 +45,7 @@ public class TimeTracker implements EveryFrameScript {
         for (Iterator<ArrayList<Object>> i = tagTrackers.iterator(); i.hasNext(); ) {
             ArrayList<Object> l = i.next();
 
-            if (l.get(0) == market && l.get(1) == ident) {
-                tagTrackers.remove(l);
-                break;
-            }
+            if (l.get(0) == market && ident.equals(l.get(1))) i.remove();
         }
     }
 
@@ -80,25 +81,20 @@ public class TimeTracker implements EveryFrameScript {
     }
 
     public static void incrementTagNum(MarketAPI market, String ident, Integer incrementAmount) {
-        for (Iterator<String> i = market.getTags().iterator(); i.hasNext(); ) {
-            String tag = i.next();
+        for (String tag : new ArrayList<>(market.getTags())) {
             if (tag.contains(ident)) {
-                int num = Integer.parseInt(tag.substring(ident.length()));
                 market.removeTag(tag);
-                market.addTag(ident + (num + incrementAmount));
-                break;
+                market.addTag(ident + (Integer.parseInt(tag.substring(ident.length())) + incrementAmount));
+                return;
             }
         }
+
         market.addTag(ident + 0);
     }
 
     public static void removeTimeTag(MarketAPI market, String ident) {
-        for (Iterator<String> i = market.getTags().iterator(); i.hasNext(); ) {
-            String tag = i.next();
-            if (tag.contains(ident)) {
-                market.removeTag(tag);
-                break;
-            }
+        for (String tag : new ArrayList<>(market.getTags())) {
+            if (tag.contains(ident)) market.removeTag(tag);
         }
     }
 

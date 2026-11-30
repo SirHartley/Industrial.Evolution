@@ -4,15 +4,15 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.campaign.comm.CommMessageAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
-import com.fs.starfarer.api.campaign.econ.MonthlyReport;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
-import com.fs.starfarer.api.impl.campaign.shared.SharedData;
 import com.fs.starfarer.api.util.Misc;
 import indevo.ids.Ids;
 import indevo.industries.courierport.ShippingCargoManager;
 import indevo.industries.courierport.ShippingContract;
 import indevo.industries.courierport.ShippingContractMemory;
+import indevo.industries.ratsettlement.RatSettlements;
+import indevo.utils.helper.BillingHelper;
 import indevo.utils.helper.MiscIE;
 import indevo.utils.timers.NewDayListener;
 
@@ -41,7 +41,7 @@ public class ShippingManager implements NewDayListener {
     public void onNewDay() {
         List<ShippingContract> contractListCopy = new ArrayList<>(ShippingContractMemory.getContractList());
 
-        boolean allowed = false;
+        boolean allowed = RatSettlements.hasFunctionalFacility(Ids.RAT_COURIER);
         for (MarketAPI m : Misc.getPlayerMarkets(true)) {
             if (m.hasIndustry(Ids.PORT) && m.getIndustry(Ids.PORT).isFunctional()) {
                 allowed = true;
@@ -52,9 +52,12 @@ public class ShippingManager implements NewDayListener {
         if (!allowed) return;
 
         for (ShippingContract c : contractListCopy) {
-            if (!c.isValid() && c.isActive) {
-                c.isActive = false;
-                notifyFailure(c);
+            if (!c.isValid()) {
+                if (c.isActive) {
+                    c.isActive = false;
+                    notifyFailure(c);
+                }
+
                 continue;
             }
 
@@ -89,16 +92,14 @@ public class ShippingManager implements NewDayListener {
 
     public static void chargePlayer(float amt, Shipment container) {
         MarketAPI m = getClosestPort(container);
-
         if (m != null) {
-            MonthlyReport report = SharedData.getData().getCurrentReport();
-            MonthlyReport.FDNode marketsNode = report.getNode(MonthlyReport.OUTPOSTS);
-            MonthlyReport.FDNode mNode = report.getNode(marketsNode, m.getId());
-            MonthlyReport.FDNode indNode = report.getNode(mNode, "industries");
-            MonthlyReport.FDNode iNode = report.getNode(indNode, Ids.PORT);
+            BillingHelper.charge(m.getIndustry(Ids.PORT), "shipping", "Shipping contracts", amt);
+            return;
+        }
 
-            iNode.upkeep += amt;
-        } else Global.getSector().getPlayerFleet().getCargo().getCredits().subtract(amt);
+        // onNewDay only ships while the player owns a port or a rat settlement Courier Office
+        if (!RatSettlements.hasFunctionalFacility(Ids.RAT_COURIER)) throw new IllegalStateException("no courier port to bill contract " + container.contract.name);
+        BillingHelper.charge(RatSettlements.getSettlementMarket(), Ids.RAT_COURIER, "shipping", "Shipping contracts", amt);
     }
 
     public static MarketAPI getClosestPort(Shipment container) {

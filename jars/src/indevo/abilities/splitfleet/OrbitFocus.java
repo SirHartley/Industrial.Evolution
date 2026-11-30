@@ -1,19 +1,23 @@
 package indevo.abilities.splitfleet;
 
+import com.fs.starfarer.api.EveryFrameScript;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
+import com.fs.starfarer.api.campaign.ai.FleetAssignmentDataAPI;
+import com.fs.starfarer.api.campaign.comm.IntelInfoPlugin;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.terrain.*;
 import com.fs.starfarer.api.util.Misc;
+import indevo.abilities.splitfleet.fleetAssignmentAIs.DetachmentAI;
+import indevo.abilities.splitfleet.intel.RecoverableShipIntel;
+import indevo.industries.compatibility.AotdManager;
 import org.apache.log4j.Logger;
 import org.lazywizard.lazylib.MathUtils;
 import org.lazywizard.lazylib.VectorUtils;
 import org.lwjgl.util.vector.Vector2f;
 
-import java.util.Map;
-import java.util.Random;
-import java.util.TreeMap;
+import java.util.*;
 
 public class OrbitFocus {
 
@@ -22,6 +26,40 @@ public class OrbitFocus {
     public static final float MAXIMUM_DISTANCE_TO_NON_CENTERED_ENTITY = 2000f;
     public static final float FALLOFF_DIST_UNITS_PER_TEN_PERCENT = 400f;
     public static final String ORBIT_FOCUS_TAG = "SplinterFleet_OF";
+
+    // foci are never removed when their ai or wrecks go away, so unreferenced ones are dropped on load
+    public static void removeUnusedOrbitFoci() {
+        List<SectorEntityToken> foci = Global.getSector().getEntitiesWithTag(ORBIT_FOCUS_TAG);
+        if (foci.isEmpty()) return;
+
+        Set<SectorEntityToken> used = new HashSet<>();
+
+        for (LocationAPI loc : Global.getSector().getAllLocations()) {
+            for (SectorEntityToken t : loc.getAllEntities()) {
+                if (t.getOrbitFocus() != null) used.add(t.getOrbitFocus());
+            }
+
+            for (CampaignFleetAPI fleet : loc.getFleets()) {
+                if (fleet.getOrbitFocus() != null) used.add(fleet.getOrbitFocus());
+                if (fleet.getInteractionTarget() != null) used.add(fleet.getInteractionTarget());
+                if (fleet.getAI() != null) {
+                    for (FleetAssignmentDataAPI a : fleet.getAI().getAssignmentsCopy()) used.add(a.getTarget());
+                }
+
+                for (EveryFrameScript s : fleet.getScripts()) {
+                    if (s instanceof DetachmentAI ai) ai.addUsedEntities(used);
+                }
+            }
+        }
+
+        for (IntelInfoPlugin intel : Global.getSector().getIntelManager().getIntel(RecoverableShipIntel.class)) {
+            used.add(((RecoverableShipIntel) intel).getToken());
+        }
+
+        for (SectorEntityToken focus : foci) {
+            if (!used.contains(focus) && focus.getContainingLocation() != null) focus.getContainingLocation().removeEntity(focus);
+        }
+    }
 
     public static SectorEntityToken getOrbitFocusAtTokenPosition(SectorEntityToken token) {
         LocationAPI location = token.getContainingLocation();
@@ -37,6 +75,17 @@ public class OrbitFocus {
 
         if (location.isNebula() || location.isHyperspace()) return orbitFocus;
         orbitFocus.setOrbit(getClosestValidOrbit(token));
+
+        return orbitFocus;
+    }
+
+    public static SectorEntityToken getOrbitFocusNear(SectorEntityToken target, SectorEntityToken from, float distance) {
+        SectorEntityToken orbitFocus = target.getContainingLocation().addCustomEntity(Misc.genUID(), null, "SplinterFleet_OrbitFocus", Factions.NEUTRAL);
+        orbitFocus.addTag(ORBIT_FOCUS_TAG);
+
+        float radius = target.getRadius() + distance;
+        float period = 20f * (1 + (radius / 300f) * 0.1f);
+        orbitFocus.setCircularOrbit(target, Misc.getAngleInDegrees(target.getLocation(), from.getLocation()), radius, period);
 
         return orbitFocus;
     }
@@ -57,7 +106,7 @@ public class OrbitFocus {
         Map<Float, SectorEntityToken> distanceMap = new TreeMap<>();
 
         for (SectorEntityToken entity : system.getAllEntities()) {
-            if (!entity.isStar() && entity instanceof PlanetAPI || entity instanceof JumpPointAPI || entity.hasTag(Tags.STATION) || entity.hasTag(Tags.GATE) || entity.hasTag(Tags.OBJECTIVE)) {
+            if (!entity.isStar() && entity instanceof PlanetAPI || entity instanceof JumpPointAPI || entity.hasTag(Tags.STATION) || entity.hasTag(Tags.GATE) || AotdManager.isObjective(entity)) {
                 distanceMap.put(Misc.getDistance(entity, toToken), entity);
             }
         }
@@ -76,13 +125,12 @@ public class OrbitFocus {
                         float radius = Misc.getDistance(focus, toToken);
                         float angle = Misc.getAngleInDegrees(focus.getLocation(), toToken.getLocation());
 
-                        //if not forced exact location we correct for size so it's not inside the planet
-                        if (!forceExactLocation) radius = dist < targetEntity.getRadius() ? targetEntity.getRadius() + 100f : dist;
+                        if (!forceExactLocation && dist < targetEntity.getRadius())
+                            radius = Misc.getDistance(focus, targetEntity) + targetEntity.getRadius() + 100f;
 
-                        //adjust the orbit period for distance a bit, makes it feel more natural
-                        //reduce by 10% per X units up to -90%
+                        //the entity's own period keeps a fixed offset to it, detachments and wrecks rely on that; beacons and smoke slow down with distance
                         float distanceToEntity = Misc.getDistance(targetEntity, toToken);
-                        float mult = 1f + MathUtils.clamp((distanceToEntity / FALLOFF_DIST_UNITS_PER_TEN_PERCENT) * 0.1f, 0f, 0.9f);
+                        float mult = forceAdoptClosestOrbit ? 1f + MathUtils.clamp((distanceToEntity / FALLOFF_DIST_UNITS_PER_TEN_PERCENT) * 0.1f, 0f, 0.9f) : 1f;
 
                         return Global.getFactory().createCircularOrbit(focus, angle, radius, period * mult);
                     }

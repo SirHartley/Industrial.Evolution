@@ -16,7 +16,7 @@ public class RequiredItem {
     }
 
     public boolean matches(CargoStackAPI stack) {
-        return stack.getType() == type && id.equals(ResearchProjectDonationCargoPicker.getStackId(stack));
+        return stack.getType() == type && id.equals(ResearchProjectDialoguePlugin.getStackItemId(stack));
     }
 
     public float getQuantity(CargoStackAPI stack) {
@@ -28,28 +28,31 @@ public class RequiredItem {
     }
 
     public String getName() {
-        switch (type) {
-            case WEAPONS:
-                return Global.getSettings().getWeaponSpec(id).getWeaponName();
-            case RESOURCES:
-                return Global.getSettings().getCommoditySpec(id).getName();
-            case SPECIAL:
-                return Global.getSettings().getSpecialItemSpec(id).getName();
-            default:
-                return null;
-        }
+        return getName(type, id);
     }
 
-    public String getIconName() {
-        switch (type) {
-            case WEAPONS:
-                return Global.getSettings().getWeaponSpec(id).getTurretSpriteName();
-            case RESOURCES:
-                return Global.getSettings().getCommoditySpec(id).getIconName();
-            case SPECIAL:
-                return Global.getSettings().getSpecialItemSpec(id).getIconName();
-            default:
-                return null;
-        }
+    public String getSprite() {
+        return getSprite(type, id);
+    }
+
+    public static String getName(CargoAPI.CargoItemType type, String id) {
+        return switch (type) {
+            case RESOURCES -> Global.getSettings().getCommoditySpec(id).getName();
+            case WEAPONS -> Global.getSettings().getWeaponSpec(id).getWeaponName();
+            case FIGHTER_CHIP -> Global.getSettings().getFighterWingSpec(id).getWingName();
+            case SPECIAL -> Global.getSettings().getSpecialItemSpec(id).getName();
+            default -> throw new IllegalStateException("Unsupported item type " + type + " for " + id);
+        };
+    }
+
+    // weapons show the turret sprite, the vanilla cargo icon is a composite the api does not expose
+    public static String getSprite(CargoAPI.CargoItemType type, String id) {
+        return switch (type) {
+            case RESOURCES -> Global.getSettings().getCommoditySpec(id).getIconName();
+            case WEAPONS -> Global.getSettings().getWeaponSpec(id).getTurretSpriteName();
+            case FIGHTER_CHIP -> Global.getSettings().getFighterWingSpec(id).getVariant().getHullSpec().getSpriteName();
+            case SPECIAL -> Global.getSettings().getSpecialItemSpec(id).getIconName();
+            default -> null;
+        };
     }
 }

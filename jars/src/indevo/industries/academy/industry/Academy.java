@@ -7,9 +7,9 @@ import com.fs.starfarer.api.campaign.FleetDataAPI;
 import com.fs.starfarer.api.campaign.comm.CommMessageAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
-import com.fs.starfarer.api.campaign.econ.MonthlyReport;
 import com.fs.starfarer.api.campaign.events.CampaignEventPlugin;
 import com.fs.starfarer.api.campaign.listeners.EconomyTickListener;
+import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.characters.*;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
@@ -17,23 +17,27 @@ import com.fs.starfarer.api.impl.campaign.events.OfficerManagerEvent;
 import com.fs.starfarer.api.impl.campaign.ids.*;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.MessageIntel;
-import com.fs.starfarer.api.impl.campaign.shared.SharedData;
 import com.fs.starfarer.api.plugins.OfficerLevelupPlugin;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.DynamicStatsAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.achievements.Achievements;
+import indevo.config.Setting;
+import indevo.economy.RelicSpeedUpTarget;
 import indevo.ids.Ids;
+import indevo.ids.ItemIds;
+import indevo.industries.compatibility.AotdManager;
+import indevo.items.installable.SpecialItemEffectsRepo;
+import indevo.utils.helper.BillingHelper;
+import indevo.utils.helper.ExtModeHelper;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.timers.NewDayListener;
 
 import java.awt.*;
 import java.util.List;
 import java.util.*;
-
-import static indevo.industries.academy.rules.IndEvo_AcademyVariables.ACADEMY_MARKET_ID;
 
 public class Academy extends BaseIndustry implements NewDayListener, EconomyTickListener {
 
@@ -43,6 +47,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     //officer handling vars
     protected PersonAPI officerInTraining = null;
     protected trainingDirection currentDirection = trainingDirection.UNSET;
+    protected String officerTrainingTarget = null;
     protected PersonAPI adminInTraining = null;
     private final String trainLevelKey = "$IndEvo_wasTrainedLevel";
     private final ArrayList<PersonAPI> officerStorage = new ArrayList<>();
@@ -74,6 +79,54 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         WEAKER
     }
 
+    public static class TrainingSpeedUp implements RelicSpeedUpTarget {
+
+        private final Academy academy;
+        private final boolean admin;
+
+        public TrainingSpeedUp(Academy academy, boolean admin) {
+            this.academy = academy;
+            this.admin = admin;
+        }
+
+        @Override
+        public MarketAPI getMarket() {
+            return academy.getMarket();
+        }
+
+        @Override
+        public String getSpeedUpId() {
+            return academy.getId() + (admin ? "_admin" : "_officer");
+        }
+
+        @Override
+        public String getSpeedUpLabel() {
+            return "Accelerate";
+        }
+
+        @Override
+        public String getSpeedUpLore() {
+            return "The Academy's neural trainers have spent centuries running on substitute parts. Relic hardware restores the more demanding simulation routines.";
+        }
+
+        @Override
+        public int getSpeedUpDaysLeft() {
+            if (admin) return academy.adminInTraining != null ? Math.max(0, academy.getRemainingAdminTrainingDays()) : 0;
+            return academy.officerInTraining != null ? Math.max(0, academy.getRemainingOfficerTrainingDays()) : 0;
+        }
+
+        @Override
+        public int getSpeedUpDaysTotal() {
+            return admin ? academy.getAdminTrainingDays() : academy.getCurrentOfficerTrainingDays();
+        }
+
+        @Override
+        public void speedUp(int days) {
+            if (admin) academy.adminDaysPassed += days;
+            else academy.officerDaysPassed += days;
+        }
+    }
+
     //debug-Logger
     private static void debugMessage(String Text) {
         boolean DEBUG = false; //set to false once done
@@ -86,7 +139,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     public void apply() {
         super.apply(true);
         Global.getSector().getListenerManager().addListener(this, true);
-        if (!market.getId().equals(ACADEMY_MARKET_ID)) increaseOfficerQuality();
+        if (!market.getId().equals(Ids.ACADEMY_MARKET_ID)) increaseOfficerQuality();
     }
 
     @Override
@@ -94,6 +147,19 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         super.unapply();
         Global.getSector().getListenerManager().removeListener(this);
         unmodifyOfficerQualityIncrease();
+    }
+
+    // base pay without the populated system and inactive mults, the pay before 0.98.5a
+    public static float getBaseSalary(PersonAPI person) {
+        return Misc.getOfficerSalary(person, Misc.isMercenary(person), false, false);
+    }
+
+    public static float getStoredOfficerSalaryMult() {
+        return Misc.getOfficerInactiveSalaryMult();
+    }
+
+    public static Academy get(MarketAPI market) {
+        return market != null && market.hasIndustry(Ids.ACADEMY) ? (Academy) market.getIndustry(Ids.ACADEMY) : null;
     }
 
     public boolean isTrainingOfficer() {
@@ -108,13 +174,13 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     public void onNewDay() {
 
         if (isFunctional()) {
-            if (!market.getId().equals(ACADEMY_MARKET_ID)) {
+            if (spawnsHireables()) {
                 //spawn officers/admins if the market has none:
-                if (!marketHasHireableOfficer(false) && getRandomBoolean(Settings.getFloat(Settings.DAILY_OFFICER_SPAWN_CHANCE))) {
+                if (!marketHasHireableOfficer(false) && getRandomBoolean(Setting.DAILY_OFFICER_SPAWN_CHANCE.value() * getHireChanceMult("ext_officersAvailableFraction"))) {
                     createHireablePerson(false);
                 }
 
-                if (!marketHasHireableOfficer(true) && getRandomBoolean(Settings.getFloat(Settings.DAILY_ADMIN_SPAWN_CHANCE))) {
+                if (!marketHasHireableOfficer(true) && getRandomBoolean(Setting.DAILY_ADMIN_SPAWN_CHANCE.value() * getHireChanceMult("ext_adminAvailableFraction"))) {
                     createHireablePerson(true);
                 }
             }
@@ -126,28 +192,49 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         }
     }
 
+    protected boolean spawnsHireables() {
+        return !market.getId().equals(Ids.ACADEMY_MARKET_ID);
+    }
+
+    private float getHireChanceMult(String key) {
+        return market.isPlayerOwned() ? 1f : ExtModeHelper.mult(key);
+    }
+
+    // player rules for fees and training; the rat settlement Officer Quarters is never player owned but counts
+    public boolean ownedByPlayer() {
+        return market.isPlayerOwned();
+    }
+
     public void reportEconomyTick(int iterIndex) {
         int lastIterInMonth = (int) Global.getSettings().getFloat("economyIterPerMonth") - 1;
 
         if (iterIndex != lastIterInMonth) return;
 
-        float total = calculateFeeStorageCost() + calculateSalaryStorageCost(); //only one sum per month or it will overwrite each other!
-        chargePlayer(total, true);
+        BillingHelper.charge(this, "storage", "Personnel storage", calculateFeeStorageCost() + calculateSalaryStorageCost());
     }
 
     @Override
     public void reportEconomyMonthEnd() {
+        if (!isFunctional() || !hasHolobench() || market.getFaction().isHostileTo(Global.getSector().getPlayerFaction())) return;
 
+        // officer data wrapper only for the xp clamp and merc check, the level up ui makes the picks on return
+        for (PersonAPI person : officerStorage) Global.getFactory().createOfficerData(person).addXP(SpecialItemEffectsRepo.HOLOBENCH_MONTHLY_XP);
     }
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.ACADEMY);
+        return super.isAvailableToBuild() && Setting.ACADEMY.enabled() && AotdManager.isResearched(this);
+    }
+
+    @Override
+    public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        return research != null ? research : super.getUnavailableReason();
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.ACADEMY);
+        return super.showWhenUnavailable() && Setting.ACADEMY.enabled();
     }
 
     //officers in training tooltip
@@ -167,7 +254,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         tooltip.addPara("Officers in storage: %s", opad, hl, new String[]{getOfficerStorage().size() + ""});
         tooltip.addPara("Administrators in storage: %s", spad, hl, new String[]{getAdminStorage().size() + ""});
 
-        if (!market.isPlayerOwned()) {
+        if (!ownedByPlayer()) {
             tooltip.addPara("Monthly salary cost: %s, storage fees: %s", opad, hl, new String[]{Misc.getDGSCredits(calculateSalaryStorageCost()), Misc.getDGSCredits(calculateFeeStorageCost())});
         } else {
             tooltip.addPara("Monthly salary cost: %s, no storage fee.", opad, hl, new String[]{Misc.getDGSCredits(calculateSalaryStorageCost())});
@@ -178,7 +265,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
             tooltip.addSectionHeading("Officer in training", color, faction.getDarkUIColor(), Alignment.MID, opad);
 
             String oldPersonality = officer.getPersonalityAPI().getDisplayName();
-            String newPersonality = getNextPersonalityForTooltip();
+            String newPersonality = Global.getSettings().getPersonaltySpec(getOfficerTrainingTarget()).getDisplayName();
             String desc = officer.getNameString() + ", training to change personality from %s to %s";
             String dayCount = getRemainingOfficerTrainingDays() + " days.";
             TooltipMakerAPI text = tooltip.beginImageWithText(officer.getPortraitSprite(), 48);
@@ -208,7 +295,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         float totalCost = 0;
 
         for (PersonAPI person : getOfficerStorage()) {
-            totalCost += Misc.getOfficerSalary(person);
+            totalCost += getBaseSalary(person) * getStoredOfficerSalaryMult();
         }
 
         for (PersonAPI person : getAdminStorage()) {
@@ -219,37 +306,24 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     private float calculateFeeStorageCost() {
-        if (!market.isPlayerOwned()) {
+        if (!ownedByPlayer()) {
             int personAmount = +getAdminStorage().size() + getOfficerStorage().size();
-            return Settings.getFloat(Settings.MONTHLY_AI_STORAGE_COST) * personAmount;
+            return Setting.MONTHLY_AI_STORAGE_COST.value() * personAmount;
         }
 
         return 0;
     }
 
-    public static boolean playerCanAffordCost(float cost) {
-        CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-        return playerFleet.getCargo().getCredits().get() >= cost;
+    public float getOfficerTrainingFee(int steps) {
+        return ownedByPlayer() ? 0f : steps * Setting.PERSONALITY_TRAINING_COST.intValue();
     }
 
-    private void chargePlayer(float amount, boolean onMonthEnd) {
-        //this clears the upkeep every time it is called for AI colonies, so only call it once!
+    public float getAdminTrainingFee() {
+        return ownedByPlayer() ? 0f : Setting.ADMIN_TRAINING_COST.intValue();
+    }
 
-        CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-        if (!onMonthEnd) {
-            playerFleet.getCargo().getCredits().subtract(amount);
-        } else if (!market.isPlayerOwned()) {
-            MonthlyReport.FDNode iNode = MiscIE.createMonthlyReportNode(this, market, getCurrentName(), Ids.ACADEMY, Ids.REPAIRDOCKS, Ids.PET_STORE);
-            iNode.upkeep += amount;
-        } else {
-            MonthlyReport report = SharedData.getData().getCurrentReport();
-            MonthlyReport.FDNode marketsNode = report.getNode(MonthlyReport.OUTPOSTS);
-            MonthlyReport.FDNode mNode = report.getNode(marketsNode, market.getId());
-            MonthlyReport.FDNode indNode = report.getNode(mNode, "industries");
-            MonthlyReport.FDNode iNode = report.getNode(indNode, getId());
-
-            iNode.upkeep += amount;
-        }
+    private void chargeTraining(float amount) {
+        if (amount > 0) BillingHelper.chargeNow(amount);
     }
 
     //officer quality increases
@@ -308,12 +382,16 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         }
     }
 
+    public RelicSpeedUpTarget getTrainingSpeedUp(boolean admin) {
+        return new TrainingSpeedUp(this, admin);
+    }
+
     public int getRemainingAdminTrainingDays() {
         return getAdminTrainingDays() - adminDaysPassed;
     }
 
     public int getAdminTrainingDays() {
-        return Settings.getInt(Settings.ADMIN_TRAINING_DAY_COUNT) + 1 - currentAICoreDayReduction;
+        return Setting.ADMIN_TRAINING_DAY_COUNT.intValue() + 1 - currentAICoreDayReduction;
     }
 
     public PersonAPI getAdminInTraining() {
@@ -321,25 +399,29 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public void setAdminInTraining(PersonAPI person) {
+        if (adminInTraining != null || !BillingHelper.canAfford(getAdminTrainingFee())) return;
+
         if (canTrainAdminPerson(person)
                 && isAdminInPlayerFleet(person)) {
 
             Global.getSector().getCharacterData().removeAdmin(person);
             adminInTraining = person;
+            adminDaysPassed = 0;
             market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
         } else if (canTrainAdminPerson(person) && adminStorage.contains(person)) {
             adminStorage.remove(person);
             adminInTraining = person;
+            adminDaysPassed = 0;
             market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
-        }
+        } else return;
 
-        chargePlayer(Settings.getInt(Settings.ADMIN_TRAINING_COST), false);
+        chargeTraining(getAdminTrainingFee());
     }
 
     public void abortAdminTraining(boolean moveToStorage_InsteadOfFleet) {
         if (adminInTraining != null) {
-            if (moveToStorage_InsteadOfFleet) {
-                moveAdminInTrainingToStorage();
+            if (moveToStorage_InsteadOfFleet || !playerHasAdminCapacity()) {
+                adminStorage.add(adminInTraining);
             } else {
                 Global.getSector().getCharacterData().addAdmin(adminInTraining);
             }
@@ -361,25 +443,76 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public boolean canTrainAdminPerson(PersonAPI person) {
+        return getAdminSkillCount(person) < 2 && getGovernedMarket(person) == null;
+    }
+
+    public static int getAdminSkillCount(PersonAPI person) {
         int skillCount = 0;
-        boolean notInstalled = true;
 
-        //Admin has less than 2 skills
-        List<String> allSkillIds = Global.getSettings().getSortedSkillIds();
-        for (String skillId : allSkillIds) {
+        for (String skillId : Global.getSettings().getSortedSkillIds()) {
             SkillSpecAPI skill = Global.getSettings().getSkillSpec(skillId);
-            if (skill.isAdminSkill() && personHasSkill(person, skill)) {
-                skillCount++;
-            }
+            if (skill.isAdminSkill() && personHasSkill(person, skill)) skillCount++;
         }
 
+        return skillCount;
+    }
+
+    public static MarketAPI getGovernedMarket(PersonAPI person) {
         for (MarketAPI market : Misc.getFactionMarkets(Global.getSector().getPlayerFaction())) {
-            if (market.getAdmin().getId().equals(person.getId())) {
-                notInstalled = false;
-            }
+            if (market.getAdmin() != null && market.getAdmin().getId().equals(person.getId())) return market;
         }
 
-        return skillCount < 2 && notInstalled;
+        return null;
+    }
+
+    public static FleetMemberAPI getCommandedShip(PersonAPI person) {
+        for (FleetMemberAPI member : Global.getSector().getPlayerFleet().getFleetData().getMembersListCopy()) {
+            if (member.getCaptain() == person) return member;
+        }
+
+        return null;
+    }
+
+    public List<PersonAPI> getFleetOfficers() {
+        List<PersonAPI> officers = new ArrayList<>();
+        for (OfficerDataAPI data : Global.getSector().getPlayerFleet().getFleetData().getOfficersCopy()) {
+            if (!Misc.isUnremovable(data.getPerson())) officers.add(data.getPerson());
+        }
+
+        return officers;
+    }
+
+    public List<PersonAPI> getStaffAdmins() {
+        List<PersonAPI> admins = new ArrayList<>();
+        for (AdminData data : Global.getSector().getCharacterData().getAdmins()) admins.add(data.getPerson());
+        return admins;
+    }
+
+    public String getOfficerTrainBlocker(PersonAPI person) {
+        if (officerInTraining != null) return "Another officer is in training.";
+        if (getOfficerStepsLeft(person) == 0) {
+            return !hasAlphaCore() && getTrainedSteps(person) < getMaxOfficerSteps(true) ? "No training steps left. An alpha core allows more." : "No training steps left.";
+        }
+        if (!BillingHelper.canAfford(getOfficerTrainingFee(1))) return "Not enough credits.";
+        return null;
+    }
+
+    public String getAdminTrainBlocker(PersonAPI person) {
+        if (adminInTraining != null) return "Another administrator is in training.";
+        if (getAdminSkillCount(person) >= 2) return "Already has two administrator skills.";
+
+        MarketAPI governed = getGovernedMarket(person);
+        if (governed != null) return "Governs " + governed.getName() + ". Store or replace them first.";
+        if (!BillingHelper.canAfford(getAdminTrainingFee())) return "Not enough credits.";
+        return null;
+    }
+
+    public static String getOfficerSlotBlocker() {
+        return playerHasOfficerCapacity() ? null : "No free officer slots.";
+    }
+
+    public static String getAdminSlotBlocker() {
+        return playerHasAdminCapacity() || Global.getSettings().isDevMode() ? null : "No free administrator slots.";
     }
 
     public void addRandomAdminSkill(PersonAPI person) {
@@ -388,15 +521,16 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         person.getStats().setSkipRefresh(true);
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(random);
 
-        List<String> allSkillIds = Global.getSettings().getSortedSkillIds();
-        for (String skillId : allSkillIds) {
+        Set<String> whitelist = MiscIE.getCSVSetFromMemory(Ids.ACADEMY_SKILL_LIST);
+        for (String skillId : Global.getSettings().getSortedSkillIds()) {
+            if (!whitelist.contains(skillId)) continue;
 
             SkillSpecAPI skill = Global.getSettings().getSkillSpec(skillId);
             if (skill.isAdminSkill()
                     && !personHasSkill(person, skill)
-                    && !skill.getTags().contains("ai_core_only")
-                    && !skill.getTags().contains("player_only")
-                    && !skill.getId().equals("ocua_Arc_Cognition")) {
+                    && !skill.hasTag(Skills.TAG_DEPRECATED)
+                    && !skill.hasTag(Skills.TAG_PLAYER_ONLY)
+                    && !skill.hasTag(Skills.TAG_AI_CORE_ONLY)) {
                 picker.add(skillId);
             }
         }
@@ -424,11 +558,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     //admin Storage
 
     public void storeAdmin(PersonAPI person) {
-        for (MarketAPI market : Misc.getFactionMarkets(Global.getSector().getPlayerFaction())) {
-            if (market.getAdmin().getId().equals(person.getId())) {
-                market.setAdmin(Global.getSector().getPlayerPerson());
-            }
-        }
+        MarketAPI governed = getGovernedMarket(person);
+        if (governed != null) governed.setAdmin(Global.getSector().getPlayerPerson());
 
         Global.getSector().getCharacterData().removeAdmin(person);
         adminStorage.add(person);
@@ -438,11 +569,13 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         return adminStorage;
     }
 
-    public void returnAdmin(PersonAPI person) {
-        CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-        int max = playerFleet.getCommander().getStats().getAdminNumber().getModifiedInt();
+    public static boolean playerHasAdminCapacity() {
+        int max = Global.getSector().getPlayerFleet().getCommander().getStats().getAdminNumber().getModifiedInt();
+        return Global.getSector().getCharacterData().getAdmins().size() < max;
+    }
 
-        if (Global.getSector().getCharacterData().getAdmins().size() < max || Global.getSettings().isDevMode()) {
+    public void returnAdmin(PersonAPI person) {
+        if (playerHasAdminCapacity() || Global.getSettings().isDevMode()) {
             Global.getSector().getCharacterData().addAdmin(person);
             adminStorage.remove(person);
         }
@@ -452,137 +585,153 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     public static boolean playerHasOfficerCapacity() {
         CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-
-        int max = playerFleet.getCommander().getStats().getOfficerNumber().getModifiedInt();
-        int i = 0;
-        for (OfficerDataAPI data : playerFleet.getFleetData().getOfficersCopy()) {
-            if (data.getPerson().isPlayer() || Misc.isMercenary(data.getPerson())) continue;
-
-            i++;
-        }
-
-        return i <= max;
+        return Misc.getNumNonMercOfficers(playerFleet) < Misc.getMaxOfficers(playerFleet);
     }
 
     public static boolean personHasSkill(PersonAPI person, SkillSpecAPI skill) {
         for (MutableCharacterStatsAPI.SkillLevelAPI skillLevelAPI : person.getStats().getSkillsCopy()) {
-            if (skillLevelAPI.getSkill() == skill) {
+            if (skillLevelAPI.getSkill() == skill && skillLevelAPI.getLevel() > 0f) {
                 return true;
             }
         }
         return false;
     }
 
-    public static boolean isOfficerTrainingDirectionAllowed(PersonAPI person, trainingDirection direction) {
-        String personality = person.getPersonalityAPI().getId();
-        boolean notTooWeak = !(personality.equals(Personalities.TIMID) && direction.equals(trainingDirection.WEAKER));
-        boolean notTooStrong = !(personality.equals(Personalities.RECKLESS) && direction.equals(trainingDirection.BETTER));
+    public static int getPersonalitySteps(String fromId, String toId) {
+        List<String> ladder = new ArrayList<>(COLOURS_BY_PERSONALITY.keySet());
+        int from = ladder.indexOf(fromId);
+        int to = ladder.indexOf(toId);
+        return from < 0 || to < 0 ? -1 : Math.abs(to - from);
+    }
 
-        return notTooStrong && notTooWeak;
+    public boolean hasAlphaCore() {
+        return Commodities.ALPHA_CORE.equals(getAICoreId());
+    }
+
+    public boolean hasHolobench() {
+        return special != null && ItemIds.HOLOBENCH.equals(special.getId());
+    }
+
+    public int getMaxOfficerSteps() {
+        return getMaxOfficerSteps(hasAlphaCore());
+    }
+
+    public int getMaxOfficerSteps(boolean alpha) {
+        return 1 + (alpha ? 1 : 0) + (hasHolobench() ? 1 : 0);
+    }
+
+    public static String getStepCountText(int steps) {
+        String[] words = {"no", "one", "two", "three", "four"};
+        String count = steps >= 0 && steps < words.length ? words[steps] : steps + "";
+        return count + (steps == 1 ? " personality step" : " personality steps");
+    }
+
+    public int getTrainedSteps(PersonAPI person) {
+        MemoryAPI mem = person.getMemoryWithoutUpdate();
+        return mem.contains(trainLevelKey) ? (int) mem.getFloat(trainLevelKey) : 0;
+    }
+
+    public int getOfficerStepsLeft(PersonAPI person) {
+        return Math.max(0, getMaxOfficerSteps() - getTrainedSteps(person));
+    }
+
+    public List<String> getReachablePersonalities(PersonAPI person) {
+        List<String> reachable = new ArrayList<>();
+        String current = person.getPersonalityAPI().getId();
+        int stepsLeft = getOfficerStepsLeft(person);
+
+        for (String id : COLOURS_BY_PERSONALITY.keySet()) {
+            int steps = getPersonalitySteps(current, id);
+            if (steps > 0 && steps <= stepsLeft) reachable.add(id);
+        }
+
+        return reachable;
+    }
+
+    public String getOfficerTrainingTarget() {
+        if (officerInTraining == null) return null;
+        if (officerTrainingTarget != null) return officerTrainingTarget;
+
+        // saves from before officerTrainingTarget: one step in currentDirection
+        List<String> ladder = new ArrayList<>(COLOURS_BY_PERSONALITY.keySet());
+        String current = officerInTraining.getPersonalityAPI().getId();
+        int index = ladder.indexOf(current);
+        if (index < 0 || currentDirection == null) return current;
+
+        switch (currentDirection) {
+            case BETTER:
+                return ladder.get(Math.min(index + 1, ladder.size() - 1));
+            case WEAKER:
+                return ladder.get(Math.max(index - 1, 0));
+            default:
+                return current;
+        }
+    }
+
+    public int getCurrentOfficerTrainingSteps() {
+        if (officerInTraining == null) return 0;
+        return Math.max(0, getPersonalitySteps(officerInTraining.getPersonalityAPI().getId(), getOfficerTrainingTarget()));
     }
 
     public int getRemainingOfficerTrainingDays() {
-        return getOfficerTrainingDays() - officerDaysPassed;
+        return getCurrentOfficerTrainingDays() - officerDaysPassed;
+    }
+
+    public int getCurrentOfficerTrainingDays() {
+        return getOfficerTrainingDays(Math.max(1, getCurrentOfficerTrainingSteps()));
+    }
+
+    public int getOfficerTrainingDays(int steps) {
+        return steps * getOfficerTrainingDays();
     }
 
     public int getOfficerTrainingDays() {
-        return Settings.getInt(Settings.PERSONALITY_TRAINING_DAY_COUNT) + 1 - currentAICoreDayReduction;
+        return Setting.PERSONALITY_TRAINING_DAY_COUNT.intValue() + 1 - currentAICoreDayReduction;
     }
 
     private void trainOfficerInTraining() {
-        if (officerInTraining != null) {
+        if (officerInTraining == null) return;
 
-            if (officerDaysPassed >= getOfficerTrainingDays() || Global.getSettings().isDevMode()) {
-
-                String oldPersonality = officerInTraining.getPersonalityAPI().getDisplayName();
-
-                changeOfficerPersonality(currentDirection);
-
-                String newPersonality = officerInTraining.getPersonalityAPI().getDisplayName();
-
-                moveOfficerInTrainingToStorage();
-
-                currentDirection = null;
-                officerDaysPassed = 0;
-                market.getMemory().set(OFFICER_IS_TRAINING_KEY, false);
-
-                MessageIntel intel = new MessageIntel("An officer has finished training at %s.",
-                        Misc.getTextColor(), new String[]{(market.getName())}, market.getFaction().getBrightUIColor());
-                intel.addLine("Personality changed from %s to %s.", Misc.getTextColor(), new String[]{oldPersonality, newPersonality}, COLOURS_BY_PERSONALITY.get(oldPersonality.toLowerCase()), COLOURS_BY_PERSONALITY.get(newPersonality.toLowerCase()));
-                intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
-                intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "trainingdone"));
-                Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
-
-            } else {
-                officerDaysPassed++;
-            }
+        if (officerDaysPassed < getCurrentOfficerTrainingDays() && !Global.getSettings().isDevMode()) {
+            officerDaysPassed++;
+            return;
         }
+
+        PersonalityAPI oldPersonality = officerInTraining.getPersonalityAPI();
+        int steps = getCurrentOfficerTrainingSteps();
+
+        if (steps > 0) {
+            officerInTraining.setPersonality(getOfficerTrainingTarget());
+            addTrainedSteps(officerInTraining, steps);
+        }
+
+        boolean mentored = hasHolobench() && !Misc.isMentored(officerInTraining);
+        if (mentored) Misc.setMentored(officerInTraining, true);
+
+        PersonalityAPI newPersonality = officerInTraining.getPersonalityAPI();
+        Achievements.addPersonality(officerInTraining, oldPersonality.getId(), newPersonality.getId());
+
+        moveOfficerInTrainingToStorage();
+        clearOfficerTraining();
+
+        MessageIntel intel = new MessageIntel("An officer has finished training at %s.",
+                Misc.getTextColor(), new String[]{(market.getName())}, market.getFaction().getBrightUIColor());
+        intel.addLine("Personality changed from %s to %s.", Misc.getTextColor(), new String[]{oldPersonality.getDisplayName(), newPersonality.getDisplayName()}, COLOURS_BY_PERSONALITY.get(oldPersonality.getId()), COLOURS_BY_PERSONALITY.get(newPersonality.getId()));
+        if (mentored) intel.addLine("The Holobench left them %s.", Misc.getTextColor(), new String[]{"mentored"}, Misc.getHighlightColor());
+        intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
+        intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "trainingdone"));
+        Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
+    }
+
+    private void clearOfficerTraining() {
+        officerTrainingTarget = null;
+        currentDirection = trainingDirection.UNSET;
+        officerDaysPassed = 0;
+        market.getMemory().set(OFFICER_IS_TRAINING_KEY, false);
     }
 
     private boolean isOfficerInPlayerFleet(PersonAPI person) {
         return Global.getSector().getPlayerFleet().getFleetData().getOfficerData(person) != null;
-    }
-
-    public trainingDirection getCurrentDirection() {
-        return currentDirection;
-    }
-
-    private void changeOfficerPersonality(trainingDirection direction) {
-        if (officerInTraining == null) {
-            return;
-        }
-
-        List<String> personalities = new LinkedList<>(COLOURS_BY_PERSONALITY.keySet());
-
-        PersonAPI person = officerInTraining;
-        int currentIndex = personalities.indexOf(person.getPersonalityAPI().getId());
-        int nextIndex;
-
-        if (currentIndex == -1) {
-            debugMessage("officer personality is not valid");
-            return;
-        }
-
-        switch (direction) {
-            case BETTER:
-                nextIndex = currentIndex < 4 ? currentIndex + 1 : currentIndex;
-                person.setPersonality(personalities.get(nextIndex));
-                applyTrainingMemoryTag(person);
-                break;
-            case WEAKER:
-                nextIndex = currentIndex > 0 ? currentIndex - 1 : currentIndex;
-                person.setPersonality(personalities.get(nextIndex));
-                applyTrainingMemoryTag(person);
-                break;
-            default:
-                break;
-        }
-    }
-
-    public String getNextPersonalityForTooltip() {
-        List<String> personalities = new LinkedList<>(COLOURS_BY_PERSONALITY.keySet());
-
-        PersonAPI person = officerInTraining;
-        int currentIndex = personalities.indexOf(person.getPersonalityAPI().getId());
-        int nextIndex;
-
-        if (currentIndex == -1) {
-            debugMessage("officer personality is not valid");
-            return null;
-        }
-
-        switch (currentDirection) {
-            case BETTER:
-                nextIndex = currentIndex < 4 ? currentIndex + 1 : currentIndex;
-                return personalities.get(nextIndex);
-            case WEAKER:
-                nextIndex = currentIndex > 0 ? currentIndex - 1 : currentIndex;
-                return personalities.get(nextIndex);
-            default:
-                break;
-        }
-
-        return null;
     }
 
     public void moveOfficerInTrainingToStorage() {
@@ -597,64 +746,43 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     public void abortOfficerTraining(boolean moveToStorage_InsteadOfFleet) {
         if (officerInTraining != null) {
             if (!moveToStorage_InsteadOfFleet && playerHasOfficerCapacity()) {
-                returnOfficer(officerInTraining);
-
+                Global.getSector().getPlayerFleet().getFleetData().addOfficer(officerInTraining);
             } else {
                 officerStorage.add(officerInTraining);
             }
 
-            officerDaysPassed = 0;
-            currentDirection = null;
             officerInTraining = null;
-            market.getMemory().set(OFFICER_IS_TRAINING_KEY, false);
+            clearOfficerTraining();
         }
     }
 
-    private void applyTrainingMemoryTag(PersonAPI person) {
-        if (!person.getMemoryWithoutUpdate().getKeys().contains(trainLevelKey)) {
-            person.getMemory().set(trainLevelKey, 1f);
-        } else {
-            person.getMemory().set(trainLevelKey, person.getMemoryWithoutUpdate().getFloat(trainLevelKey) + 1f);
-        }
+    private void addTrainedSteps(PersonAPI person, int steps) {
+        person.getMemory().set(trainLevelKey, getTrainedSteps(person) + (float) steps);
     }
 
     public boolean isOfficerTrainingAllowed(PersonAPI person) {
-        if (Misc.isUnremovable(person)) return false;
-
-        boolean alphaInstalled = getAICoreId() != null && getAICoreId().equals(Commodities.ALPHA_CORE);
-        float trainLevel = person.getMemoryWithoutUpdate().getKeys().contains(trainLevelKey) ? person.getMemoryWithoutUpdate().getFloat(trainLevelKey) : 0f;
-
-        return trainLevel == 0f
-                || (trainLevel < 2f && alphaInstalled);
+        return !Misc.isUnremovable(person) && getOfficerStepsLeft(person) > 0;
     }
 
-    public boolean isOfficerTrainingAllowed(PersonAPI person, trainingDirection direction) {
-        boolean alphaInstalled = getAICoreId() != null && getAICoreId().equals(Commodities.ALPHA_CORE);
-        float trainLevel = person.getMemoryWithoutUpdate().getKeys().contains(trainLevelKey) ? person.getMemoryWithoutUpdate().getFloat(trainLevelKey) : 0f;
+    public void setOfficerForTraining(PersonAPI person, String targetId) {
+        int steps = getPersonalitySteps(person.getPersonalityAPI().getId(), targetId);
+        if (officerInTraining != null || !isOfficerTrainingAllowed(person) || steps < 1 || steps > getOfficerStepsLeft(person)) return;
 
-        return trainLevel == 0f
-                || (trainLevel < 2f && alphaInstalled)
-                || isOfficerTrainingDirectionAllowed(person, direction);
+        float fee = getOfficerTrainingFee(steps);
+        if (!BillingHelper.canAfford(fee)) return;
+
+        if (isOfficerInPlayerFleet(person)) removeOfficerFromPlayerFleet(person);
+        else if (!officerStorage.remove(person)) return;
+
+        List<String> ladder = new ArrayList<>(COLOURS_BY_PERSONALITY.keySet());
+        officerInTraining = person;
+        officerTrainingTarget = targetId;
+        currentDirection = ladder.indexOf(targetId) > ladder.indexOf(person.getPersonalityAPI().getId()) ? trainingDirection.BETTER : trainingDirection.WEAKER;
+        officerDaysPassed = 0;
+        market.getMemory().set(OFFICER_IS_TRAINING_KEY, true);
+
+        chargeTraining(fee);
     }
-
-    public void setOfficerForTraining(PersonAPI person, trainingDirection direction) {
-        if (isOfficerTrainingAllowed(person, direction) && isOfficerInPlayerFleet(person)) {
-            removeOfficerFromPlayerFleet(person);
-
-            officerInTraining = person;
-            currentDirection = direction;
-            market.getMemory().set(OFFICER_IS_TRAINING_KEY, true);
-        } else if (isOfficerTrainingAllowed(person, direction) && officerStorage.contains(person)) {
-
-            officerStorage.remove(person);
-            officerInTraining = person;
-            currentDirection = direction;
-            market.getMemory().set(OFFICER_IS_TRAINING_KEY, true);
-        }
-
-        chargePlayer(Settings.getInt(Settings.PERSONALITY_TRAINING_COST), false);
-    }
-
 
     //officer storage
 
@@ -778,7 +906,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         person.setFaction(Factions.INDEPENDENT);
         person.setPostId(Ranks.POST_OFFICER_FOR_HIRE);
 
-        int salary = (int) Misc.getOfficerSalary(person);
+        int salary = (int) getBaseSalary(person);
 
         return new OfficerManagerEvent.AvailableOfficer(person, market.getId(), person.getStats().getLevel() * 2000, salary);
     }
@@ -800,10 +928,10 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         if (mode == AICoreDescriptionMode.INDUSTRY_TOOLTIP) {
             CommoditySpecAPI coreSpec = Global.getSettings().getCommoditySpec(aiCoreId);
             TooltipMakerAPI text = tooltip.beginImageWithText(coreSpec.getIconName(), 48.0F);
-            text.addPara(pre + "Enables the Academy to %s via training.", 0.0F, highlight, new String[]{"change officer personality a second time"});
+            text.addPara(pre + "Officers can train up to %s, at once or one after the other.", 0.0F, highlight, new String[]{getStepCountText(getMaxOfficerSteps(true))});
             tooltip.addImageWithText(opad);
         } else {
-            tooltip.addPara(pre + "Enables the Academy to %s via training.", 0.0F, highlight, new String[]{"change officer personality a second time"});
+            tooltip.addPara(pre + "Officers can train up to %s, at once or one after the other.", 0.0F, highlight, new String[]{getStepCountText(getMaxOfficerSteps(true))});
         }
     }
 
@@ -845,10 +973,12 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     protected void applyAICoreToIncomeAndUpkeep() {
         if (aiCoreId != null && !aiCoreId.equals(Commodities.ALPHA_CORE) && !aiCoreId.equals(Commodities.GAMMA_CORE)) {
+            this.getUpkeep().unmodifyMult("ind_core");
             currentAICoreDayReduction = betacoreReduction;
         } else if ("gamma_core".equals(aiCoreId)) {
             String name = "Gamma Core assigned";
             this.getUpkeep().modifyMult("ind_core", gammaCoreUpkeepRed, name);
+            currentAICoreDayReduction = 0;
         } else {
             this.getUpkeep().unmodifyMult("ind_core");
             market.getStability().unmodify("ind_core");

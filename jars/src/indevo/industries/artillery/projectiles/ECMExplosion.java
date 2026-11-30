@@ -5,6 +5,7 @@ import com.fs.starfarer.api.campaign.CampaignEngineLayers;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
+import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.characters.AbilityPlugin;
 import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
@@ -15,23 +16,25 @@ import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.terrain.BaseRingTerrain;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
+import indevo.achievements.Achievements;
+import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
+import indevo.industries.artillery.scripts.DroneNetScript;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.*;
 
-import static indevo.items.consumables.entityAbilities.InterdictionMineAbility.getInterdictSeconds;
-
 public class ECMExplosion extends BaseCustomEntityPlugin {
-    public static final float DURATION = Settings.getFloat(Settings.ARTILLERY_MISSILE_DURATION);
-    public static final float BASE_RADIUS = Settings.getFloat(Settings.ARTILLERY_MISSILE_EXPLOSION_RADIUS);
 
     public static final float RAMPUP_DUR_FRACT = 0.1f;
     public static final float PX_PER_PARTICLE = 100f;
     public static final float EXPLOSION_SIZE = 100f;
+    public static final String STUN_HITS_KEY = "$IndEvo_missileStunHits";
+    public static final float STUN_SECONDS = 5f;
+    public static final float STACK_SECONDS = 2f;
+    public static final float STACK_MIN_SECONDS = 0.5f;
 
     public transient SpriteAPI sprite;
 
@@ -47,12 +50,14 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
     public float angle;
     public float dur;
     public float rad;
+    public boolean remote;
 
     public static class ECMExplosionParams {
         public LocationAPI loc;
         public Vector2f pos;
         public float dur;
         public float rad;
+        public boolean remote;
 
         public ECMExplosionParams(LocationAPI loc, Vector2f pos, float dur, float rad) {
             this.loc = loc;
@@ -73,6 +78,7 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
         if (pluginParams instanceof ECMExplosionParams) {
             this.dur = ((ECMExplosionParams) pluginParams).dur;
             this.rad = ((ECMExplosionParams) pluginParams).rad;
+            this.remote = ((ECMExplosionParams) pluginParams).remote;
 
             angle = MathUtils.getRandomNumberInRange(0, 360);
             entity.setLocation(((ECMExplosionParams) pluginParams).pos.x, ((ECMExplosionParams) pluginParams).pos.y);
@@ -115,8 +121,10 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
         if (explosion) {
             spawnExplosion(EXPLOSION_SIZE);
             explosion = false;
+            DroneNetScript.reportBlast(entity.getContainingLocation(), entity.getLocation(), rad);
 
             for (CampaignFleetAPI f : Misc.getNearbyFleets(entity, rad)) {
+                if (f.isPlayerFleet()) Achievements.artilleryHit(ArtilleryStationEntityPlugin.TYPE_MISSILE, remote);
                 interdictTarget(f);
             }
         }
@@ -156,23 +164,24 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
     public void interdictTarget(CampaignFleetAPI other) {
         if (other.isInHyperspaceTransition()) return;
 
-        float interdictSeconds = getInterdictSeconds(other);
-        if (interdictSeconds > 0 && interdictSeconds < 1f) interdictSeconds = 1f;
+        MemoryAPI mem = other.getMemoryWithoutUpdate();
+        float secondsPerDay = Global.getSector().getClock().getSecondsPerDay();
+        boolean active = mem.contains(STUN_HITS_KEY);
+        int hits = active ? mem.getInt(STUN_HITS_KEY) : 0;
+        float leftSeconds = active
+                ? Math.max(mem.getExpire(STUN_HITS_KEY), 0f) * secondsPerDay + getStackSeconds(hits)
+                : STUN_SECONDS;
+
+        mem.set(STUN_HITS_KEY, hits + 1, leftSeconds / secondsPerDay);
 
         SectorEntityToken.VisibilityLevel vis = other.getVisibilityLevelToPlayerFleet();
         if (vis == SectorEntityToken.VisibilityLevel.COMPOSITION_AND_FACTION_DETAILS ||
                 vis == SectorEntityToken.VisibilityLevel.COMPOSITION_DETAILS
                 || other.isPlayerFleet()) {
-
-            if (interdictSeconds <= 0) {
-                other.addFloatingText("Interdict avoided!", other.getFaction().getBaseUIColor(), 1f, true);
-                return;
-            } else {
-                other.addFloatingText("Interdict! (" + (int) Math.round(interdictSeconds) + "s)", other.getFaction().getBaseUIColor(), 1f, true);
-            }
+            other.addFloatingText("Interdict! (" + Misc.getRoundedValueMaxOneAfterDecimal(leftSeconds) + "s)", other.getFaction().getBaseUIColor(), 1f, true);
         }
 
-        float interdictDays = interdictSeconds / Global.getSector().getClock().getSecondsPerDay();
+        float stunDays = leftSeconds / secondsPerDay;
 
         for (AbilityPlugin ability : other.getAbilities().values()) {
             if (!ability.getSpec().hasTag(Abilities.TAG_BURN + "+") &&
@@ -188,14 +197,16 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
 
             if (!ability.getSpec().hasTag(Abilities.TAG_BURN + "+")) continue;
 
-            float cooldown = interdictDays;
-            //cooldown = Math.max(cooldown, origCooldown);
-            cooldown += origCooldown;
-            cooldown += extra;
+            float cooldown = Math.max(stunDays, origCooldown) + extra;
             float max = Math.max(ability.getSpec().getDeactivationCooldown(), 2f);
             if (cooldown > max) cooldown = max;
             ability.setCooldownLeft(cooldown);
         }
+    }
+
+    // 2, 1, 0.5, 0.5 ...
+    public static float getStackSeconds(int earlierHits) {
+        return Math.max(STACK_SECONDS / (1 << Math.min(earlierHits - 1, 30)), STACK_MIN_SECONDS);
     }
 
     public void spawnExplosion(float size) {

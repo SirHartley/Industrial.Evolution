@@ -3,6 +3,7 @@ package indevo.industries.artillery.utils;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.*;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.combat.BattleCreationContext;
 import com.fs.starfarer.api.impl.campaign.FleetEncounterContext;
 import com.fs.starfarer.api.impl.campaign.FleetInteractionDialogPluginImpl;
@@ -18,28 +19,41 @@ import com.fs.starfarer.api.impl.campaign.procgen.themes.RemnantSeededFleetManag
 import com.fs.starfarer.api.impl.campaign.terrain.RingSystemTerrainPlugin;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.artillery.conditions.ArtilleryStationCondition;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
+import indevo.industries.artillery.entities.LighthouseEntityPlugin;
+import indevo.industries.artillery.entities.SearchlightEntityPlugin;
 import indevo.industries.artillery.entities.WatchtowerEntityPlugin;
 import indevo.industries.artillery.scripts.ArtilleryStationScript;
+import indevo.industries.artillery.scripts.DroneNetScript;
 import indevo.items.consumables.listeners.LocatorSystemRatingUpdater;
 import indevo.utils.ModPlugin;
-import indevo.utils.helper.Settings;
+
+import org.lwjgl.util.vector.Vector2f;
 
 import java.util.List;
 import java.util.Random;
 
 import static indevo.industries.artillery.scripts.ArtilleryStationScript.SCRIPT_KEY;
 import static indevo.industries.artillery.scripts.ArtilleryStationScript.TYPE_KEY;
-import static indevo.utils.helper.Settings.ARTILLERY_STARS_PER_STATION;
 
 public class ArtilleryStationPlacer {
+
+    public enum VisionType {WATCHTOWER, LIGHTHOUSE, DRONES, SEARCHLIGHT}
+
+    public static final int MIN_LIGHTHOUSES_PER_SYSTEM = 4;
+    public static final float LIGHTHOUSE_MIN_ORBIT = 1500f;
+    public static final float LIGHTHOUSE_MAX_ORBIT = 16000f;
+    public static final int MIN_DRONE_NESTS = 3;
+    public static final int MAX_DRONE_NESTS = 6;
+    public static final float EXTENT_PER_DRONE_NEST = 4000f;
 
     public static void placeCoreWorldArtilleries() {
 
         if (Global.getSector().getEconomy().getMarket("culann") == null
-                || !Settings.getBoolean(Settings.ENABLE_ARTILLERY)
+                || !Setting.ENABLE_ARTILLERY.enabled()
                 || Global.getSector().getMemoryWithoutUpdate().contains("$IndEvo_placedArtilleries")) return;
 
         MarketAPI m = Global.getSector().getEconomy().getMarket("eochu_bres");
@@ -64,7 +78,7 @@ public class ArtilleryStationPlacer {
     }
 
     public static void placeDerelictArtilleries() {
-        if (!Settings.getBoolean(Settings.ENABLE_ARTILLERY) || Global.getSector().getMemoryWithoutUpdate().contains("$IndEvo_placedDerelictArtilleries"))
+        if (!Setting.ENABLE_ARTILLERY.enabled() || Global.getSector().getMemoryWithoutUpdate().contains("$IndEvo_placedDerelictArtilleries"))
             return;
 
         int currentCount = 0;
@@ -83,7 +97,7 @@ public class ArtilleryStationPlacer {
             Constellation c = s.getConstellation();
 
             if (c != null){
-                int starsPerStation = Settings.getInt(ARTILLERY_STARS_PER_STATION);
+                int starsPerStation = Setting.ARTILLERY_STARS_PER_STATION.intValue();
                 int constellationStationCount = 0;
 
                 float sysAmt = c.getSystems().size();
@@ -112,12 +126,11 @@ public class ArtilleryStationPlacer {
 
                 float planetMod = baseMod;
                 planetMod += TechMining.getTechMiningRuinSizeModifier(p.getMarket()) * 0.1f;
-                planetMod *= Settings.getFloat(Settings.ARTILLERY_SPAWN_WEIGHT);
+                planetMod *= Setting.ARTILLERY_SPAWN_WEIGHT.value();
 
                 if (r.nextFloat() < planetMod) {
                     if (hasRemnantStation) p.getMarket().getMemoryWithoutUpdate().set(TYPE_KEY, ArtilleryStationEntityPlugin.TYPE_MISSILE);
 
-                    //addTestArtilleryToPlanet(p);
                     addArtilleryToPlanet(p, false);
 
                     ModPlugin.log("Placed artillery at " + p.getName() + " system: " + s.getName());
@@ -147,55 +160,153 @@ public class ArtilleryStationPlacer {
 
             StarSystemAPI starSystem = planet.getStarSystem();
 
-            if (starSystem.getEntitiesWithTag(Ids.TAG_WATCHTOWER).isEmpty()) {
-                String faction = planet.getMarket() != null && (planet.getMarket().isPlanetConditionMarketOnly() || Factions.NEUTRAL.equals(planet.getMarket().getFactionId())) ? Ids.DERELICT_FACTION_ID : planet.getMarket().getFactionId();
-                ArtilleryStationPlacer.placeWatchtowers(starSystem, faction);
-            }
+            String faction = planet.getMarket() != null && (planet.getMarket().isPlanetConditionMarketOnly() || Factions.NEUTRAL.equals(planet.getMarket().getFactionId())) ? Ids.DERELICT_FACTION_ID : planet.getMarket().getFactionId();
+            placeVision(starSystem, faction);
 
             if (!planet.getMarket().hasCondition(ArtilleryStationCondition.ID))
                 planet.getMarket().addCondition(ArtilleryStationCondition.ID);
         }
     }
 
-    public static class ArtilleryStationInteractionConfigGen implements FleetInteractionDialogPluginImpl.FIDConfigGen {
-        public FleetInteractionDialogPluginImpl.FIDConfig createConfig() {
-            FleetInteractionDialogPluginImpl.FIDConfig config = new FleetInteractionDialogPluginImpl.FIDConfig();
+    public static void placeVision(StarSystemAPI system, String factionId) {
+        MemoryAPI mem = system.getMemoryWithoutUpdate();
+        if (mem.contains(Ids.MEM_SYSTEM_ARTILLERY_VISION) || !system.getEntitiesWithTag(Ids.TAG_WATCHTOWER).isEmpty()) return;
 
-            config.alwaysAttackVsAttack = true;
-            config.leaveAlwaysAvailable = true;
-            config.showFleetAttitude = false;
-            config.showTransponderStatus = false;
-            config.showEngageText = false;
+        Random random = new Random();
+        VisionType type = Ids.DERELICT_FACTION_ID.equals(factionId) ? pickVisionType(random) : VisionType.WATCHTOWER;
+        mem.set(Ids.MEM_SYSTEM_ARTILLERY_VISION, type.name());
 
-            config.delegate = new FleetInteractionDialogPluginImpl.BaseFIDDelegate() {
-                public void postPlayerSalvageGeneration(InteractionDialogAPI dialog, FleetEncounterContext context, CargoAPI salvage) {
-                    new RemnantSeededFleetManager.RemnantFleetInteractionConfigGen().createConfig().delegate.
-                            postPlayerSalvageGeneration(dialog, context, salvage);
-                }
-                public void notifyLeave(InteractionDialogAPI dialog) {
-                }
-                public void battleContextCreated(InteractionDialogAPI dialog, BattleCreationContext bcc) {
-                    bcc.aiRetreatAllowed = false;
-                    bcc.objectivesAllowed = false;
-                }
-            };
-            return config;
+        switch (type) {
+            case WATCHTOWER -> placeTowers(system, factionId, WatchtowerEntityPlugin.ENTITY_ID, random);
+            case LIGHTHOUSE -> placeLighthouses(system, factionId, random);
+            case DRONES -> placeDroneNet(system, factionId, random);
+            case SEARCHLIGHT -> placeTowers(system, factionId, SearchlightEntityPlugin.ENTITY_ID, random);
         }
     }
 
+    // systems placed before the vision key carry plain watchtowers only
+    public static boolean usesWatchtowers(LocationAPI loc) {
+        String vision = loc.getMemoryWithoutUpdate().getString(Ids.MEM_SYSTEM_ARTILLERY_VISION);
+        if (vision != null) return VisionType.WATCHTOWER.name().equals(vision);
+
+        for (SectorEntityToken t : loc.getEntitiesWithTag(Ids.TAG_WATCHTOWER)) {
+            if (t.getCustomPlugin() != null && t.getCustomPlugin().getClass() == WatchtowerEntityPlugin.class) return true;
+        }
+
+        return false;
+    }
+
+    private static VisionType pickVisionType(Random random) {
+        WeightedRandomPicker<VisionType> picker = new WeightedRandomPicker<>(random);
+        picker.add(VisionType.LIGHTHOUSE, Setting.ARTILLERY_VISION_WEIGHT_LIGHTHOUSE.value());
+        picker.add(VisionType.DRONES, Setting.ARTILLERY_VISION_WEIGHT_DRONES.value());
+        picker.add(VisionType.SEARCHLIGHT, Setting.ARTILLERY_VISION_WEIGHT_SEARCHLIGHT.value());
+
+        VisionType type = picker.pick();
+        return type != null ? type : VisionType.LIGHTHOUSE;
+    }
+
+    // player colonies use plain watchtowers, a lighthouse or searchlight tower is swapped in place
+    public static void replaceWithWatchtower(SectorEntityToken tower) {
+        LocationAPI loc = tower.getContainingLocation();
+        SectorEntityToken t = loc.addCustomEntity(Misc.genUID(), null, WatchtowerEntityPlugin.ENTITY_ID, tower.getFaction().getId(), null);
+
+        if (tower.getOrbit() != null) t.setOrbit(tower.getOrbit().makeCopy());
+        else t.setLocation(tower.getLocation().x, tower.getLocation().y);
+
+        tower.removeTag(Ids.TAG_WATCHTOWER);
+        Misc.fadeAndExpire(tower, 1f);
+        loc.getMemoryWithoutUpdate().set(Ids.MEM_SYSTEM_ARTILLERY_VISION, VisionType.WATCHTOWER.name());
+    }
+
+    public static void placeLighthouses(StarSystemAPI system, String factionId, Random random) {
+        int placed = placeTowers(system, factionId, LighthouseEntityPlugin.ENTITY_ID, random);
+        int extra = MIN_LIGHTHOUSES_PER_SYSTEM - placed;
+        if (extra <= 0) return;
+
+        SectorEntityToken center = system.getCenter();
+        float minRadius = getMinCenterOrbit(system);
+        float extent = getCenterOrbitExtent(system, minRadius);
+
+        for (int i = 0; i < extra; i++) {
+            float radius = getSpreadRadius(minRadius, extent, i, extra, random);
+            float orbitDays = radius / (20f + random.nextFloat() * 5f);
+
+            SectorEntityToken t = addTower(system, factionId, LighthouseEntityPlugin.ENTITY_ID, null);
+            t.setOrbit(Global.getFactory().createCircularOrbitWithSpin(center,
+                    random.nextFloat() * 360f, radius, orbitDays, random.nextFloat() * 10f + 1f));
+        }
+    }
+
+    public static void placeDroneNet(StarSystemAPI system, String factionId, Random random) {
+        float minRadius = getMinCenterOrbit(system);
+        float extent = getCenterOrbitExtent(system, minRadius);
+        int count = Math.max(MIN_DRONE_NESTS, Math.min(MAX_DRONE_NESTS, Math.round(extent / EXTENT_PER_DRONE_NEST)));
+
+        DroneNetScript net = DroneNetScript.getInstanceOrRegister(system, factionId);
+
+        for (int i = 0; i < count; i++) {
+            float radius = getSpreadRadius(minRadius, extent, i, count, random);
+            float orbitDays = radius / (20f + random.nextFloat() * 5f);
+            net.addNest(random.nextFloat() * 360f, radius, orbitDays, random);
+        }
+    }
+
+    private static float getMinCenterOrbit(StarSystemAPI system) {
+        float minRadius = LIGHTHOUSE_MIN_ORBIT;
+        if (system.getStar() != null) minRadius += system.getStar().getRadius() * 2f;
+        return minRadius;
+    }
+
+    private static float getCenterOrbitExtent(StarSystemAPI system, float minRadius) {
+        return Math.max(minRadius * 2f, Math.min(LIGHTHOUSE_MAX_ORBIT, getSystemExtent(system)));
+    }
+
+    private static float getSpreadRadius(float minRadius, float extent, int index, int count, Random random) {
+        return minRadius + (extent - minRadius) * (index + random.nextFloat()) / count;
+    }
+
+    private static float getSystemExtent(StarSystemAPI system) {
+        Vector2f center = system.getCenter().getLocation();
+        float extent = 0f;
+
+        for (PlanetAPI planet : system.getPlanets()) extent = Math.max(extent, Misc.getDistance(center, planet.getLocation()));
+        for (SectorEntityToken jumpPoint : system.getJumpPoints()) extent = Math.max(extent, Misc.getDistance(center, jumpPoint.getLocation()));
+
+        return extent;
+    }
+
+    private static SectorEntityToken addTower(StarSystemAPI system, String factionId, String entityType, String name) {
+        SectorEntityToken t = system.addCustomEntity(Misc.genUID(), name, entityType, factionId, null);
+        if (Misc.getMarketsInLocation(system).isEmpty())
+            MiscellaneousThemeGenerator.makeDiscoverable(t, 200f, 2000f);
+
+        return t;
+    }
+
+    // 4.x signature, lost sector calls it on new game, never remove or rename
     public static void placeWatchtowers(StarSystemAPI system, String factionId) {
+        MemoryAPI mem = system.getMemoryWithoutUpdate();
+        if (!mem.contains(Ids.MEM_SYSTEM_ARTILLERY_VISION)) mem.set(Ids.MEM_SYSTEM_ARTILLERY_VISION, VisionType.WATCHTOWER.name());
+        placeTowers(system, factionId, WatchtowerEntityPlugin.ENTITY_ID, new Random());
+    }
+
+    public static int placeTowers(StarSystemAPI system, String factionId, String entityType, Random random) {
         float minGap = 100f;
-        Random random = new Random();
         FactionAPI faction = Global.getSector().getFaction(factionId);
+        boolean watchtower = WatchtowerEntityPlugin.ENTITY_ID.equals(entityType);
+        int placed = 0;
 
         //jump points
         for (SectorEntityToken t : system.getJumpPoints()) {
-            WatchtowerEntityPlugin.spawn(t, Global.getSector().getFaction(factionId));
+            WatchtowerEntityPlugin.spawn(t, faction, entityType);
+            placed++;
         }
 
         //gates
         for (SectorEntityToken t : system.getEntitiesWithTag(Tags.GATE)){
-            WatchtowerEntityPlugin.spawn(t, Global.getSector().getFaction(factionId));
+            WatchtowerEntityPlugin.spawn(t, faction, entityType);
+            placed++;
         }
 
         //gas giants
@@ -207,10 +318,8 @@ public class ArtilleryStationPlacer {
             List<BaseThemeGenerator.OrbitGap> gaps = BaseThemeGenerator.findGaps(planet, 100f, 100f + ow + minGap, minGap);
             BaseThemeGenerator.EntityLocation loc = createLocationAtRandomGap(random, planet, gaps, BaseThemeGenerator.LocationType.GAS_GIANT_ORBIT);
             if (loc != null) {
-                SectorEntityToken t = system.addCustomEntity(Misc.genUID(), "Watchtower", "IndEvo_Watchtower", faction.getId(), null);
-                t.setOrbit(loc.orbit);
-                if (Misc.getMarketsInLocation(system).isEmpty())
-                    MiscellaneousThemeGenerator.makeDiscoverable(t, 200f, 2000f);
+                addTower(system, factionId, entityType, null).setOrbit(loc.orbit);
+                placed++;
             }
         }
 
@@ -230,14 +339,15 @@ public class ArtilleryStationPlacer {
 
                 BaseThemeGenerator.EntityLocation loc = createLocationAtRandomGap(random, terrain, gaps, BaseThemeGenerator.LocationType.IN_RING);
                 if (loc != null) {
-                    SectorEntityToken t = system.addCustomEntity(Misc.genUID(), faction.getDisplayName() + " Watchtower", "IndEvo_Watchtower", faction.getId(), null);
-                    t.setOrbit(loc.orbit);
-                    if (Misc.getMarketsInLocation(system).isEmpty())
-                        MiscellaneousThemeGenerator.makeDiscoverable(t, 200f, 2000f);
+                    String name = watchtower ? faction.getDisplayName() + " Watchtower" : null;
+                    addTower(system, factionId, entityType, name).setOrbit(loc.orbit);
+                    placed++;
                     break;
                 }
             }
         }
+
+        return placed;
     }
 
     private static BaseThemeGenerator.EntityLocation createLocationAtRandomGap(Random random, SectorEntityToken center, List<BaseThemeGenerator.OrbitGap> gaps, BaseThemeGenerator.LocationType type) {

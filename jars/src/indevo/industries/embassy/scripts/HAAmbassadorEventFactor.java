@@ -9,10 +9,10 @@ import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.intel.events.*;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.embassy.industry.Embassy;
 import indevo.industries.embassy.listeners.AmbassadorPersonManager;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 import org.lazywizard.lazylib.MathUtils;
 
@@ -56,7 +56,7 @@ public class HAAmbassadorEventFactor extends BaseEventFactor {
                     int reductionInPts = Math.round(getReductionAmtForFaction(faction));
                     if (!isSabotaging) reductionInPts *= -1;
 
-                    String standing = "[" + repInt + "/" + (int) (Embassy.BASE_MAX_RELATION * 100) + "] (" + level.getDisplayName().toLowerCase() + ")";
+                    String standing = "[" + Math.min(repInt, (int) (Embassy.BASE_MAX_RELATION * 100)) + "/" + (int) (Embassy.BASE_MAX_RELATION * 100) + "] (" + level.getDisplayName().toLowerCase() + ")";
                     Color relColor = faction.getRelColor(player.getId());
 
                     Color[] highlightColors = {faction.getColor(), Misc.getTextColor(), relColor};
@@ -70,10 +70,13 @@ public class HAAmbassadorEventFactor extends BaseEventFactor {
 
     @Override
     public boolean shouldShow(BaseEventIntel intel) {
-        return Settings.getBoolean(Settings.EMBASSY) || Global.getSettings().isDevMode();
+        return Setting.EMBASSY.enabled() || Global.getSettings().isDevMode();
     }
 
     public int getProgress(BaseEventIntel intel) {
+        // BaseEventIntel sums every factor, shouldShow only hides the row
+        if (!Setting.EMBASSY.enabled()) return 0;
+
         float total = 0f;
         for (FactionAPI f : getFactionsWithAmbassadors()) total += getReductionAmtForFaction(f);
 
@@ -128,7 +131,10 @@ public class HAAmbassadorEventFactor extends BaseEventFactor {
                 String nameForThreatList = ((BaseHostileActivityFactor) eventFactor).getNameForThreatList(false).toLowerCase();
                 String factionName = alignedFaction.getDisplayName().toLowerCase();
 
-                if (factionName.equals(nameForThreatList)){
+                // the luddic church factor lists itself as knights of ludd
+                boolean isChurch = eventFactor instanceof LuddicChurchHostileActivityFactor && Factions.LUDDIC_CHURCH.equals(alignedFaction.getId());
+
+                if (isChurch || factionName.equals(nameForThreatList)){
                     factor = (BaseHostileActivityFactor) eventFactor;
                     break;
                 }

@@ -12,12 +12,12 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import indevo.config.Setting;
+import indevo.economy.RelicSpeedUpTarget;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.items.EmptyForgeTemplateItemPlugin;
-import indevo.items.installable.ForgeTemplateInstallableItemPlugin;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.timers.NewDayListener;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -26,7 +26,7 @@ import java.awt.*;
 import java.util.List;
 import java.util.*;
 
-public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayListener {
+public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayListener, RelicSpeedUpTarget {
 
     boolean debug = false;
     private SpecialItemData current = null;
@@ -62,18 +62,11 @@ public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayLi
     }
 
     @Override
-    public void advance(float amount) {
-        super.advance(amount);
-        addSharedSubmarket();
-    }
-
-    @Override
     public void unapply() {
         super.unapply();
 
         unapplyCommodityBonuses();
         Global.getSector().getListenerManager().removeListener(this);
-        removeSharedSubmarket();
     }
 
     private void autoFeed() {
@@ -152,22 +145,9 @@ public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayLi
             for (Industry ind : market.getIndustries()) {
                 MutableCommodityQuantity m1 = ind.getSupply(bonusCommodityId1);
                 MutableCommodityQuantity m2 = ind.getSupply(bonusCommodityId2);
-                MutableCommodityQuantity m3 = ind.getSupply(bonusCommodityId2);
+                MutableCommodityQuantity m3 = ind.getSupply(bonusCommodityId3);
 
                 if (ind.getId().equals(Ids.ADASSEM)) continue;
-
-                /*if (ind.getId().equals(Ids.ADMANUF) && ind.getSpecialItem() != null) {
-                    Pair<String, String> p = ItemIds.getVPCCommodityIds(ind.getSpecialItem().getId());
-
-                    //ModPlugin.log("AdManuf lab output setup");
-
-                    if (p.one.equals(bonusCommodityId1) || p.two.equals(bonusCommodityId1))
-                        m1.getQuantity().modifyFlat(getModId(), bonusValue, getNameForModifier());
-                    if (p.one.equals(bonusCommodityId2) || p.two.equals(bonusCommodityId2))
-                        m2.getQuantity().modifyFlat(getModId(), bonusValue, getNameForModifier());
-                    if (p.one.equals(bonusCommodityId3) || p.two.equals(bonusCommodityId3))
-                        m3.getQuantity().modifyFlat(getModId(), bonusValue, getNameForModifier());
-                }*/
 
                 if (m1.getQuantity().getModifiedInt() != 0f) {
                     m1.getQuantity().modifyFlat(getModId(), bonusValue, getNameForModifier());
@@ -268,7 +248,7 @@ public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayLi
     }
 
     private boolean repairInstalledFT() {
-        if (Settings.getBoolean(Settings.RESLAB_AUTO_DELIVER_TO_CLOSEST_DECON)) {
+        if (Setting.RESLAB_AUTO_DELIVER_TO_CLOSEST_DECON.enabled()) {
             MarketAPI target = MiscIE.getClosestMarketWithIndustry(market, Ids.DECONSTRUCTOR);
 
             if (target != null) {
@@ -281,7 +261,7 @@ public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayLi
             }
         }
 
-        boolean toStorage = !Settings.getBoolean(Settings.DERELICT_DELIVER_TO_GATHERING);
+        boolean toStorage = !Setting.DERELICT_DELIVER_TO_GATHERING.enabled();
 
         MarketAPI gather = MiscIE.getMarketForStorage(market);
         MarketAPI target = toStorage ? market : gather;
@@ -334,13 +314,6 @@ public class AncientLaboratory extends BaseForgeTemplateUser implements NewDayLi
         } else
             return "According to some old logs, this was a facility researching the next generation of blueprints, along with some other, more minor topics. No standard Domain Blueprint seems to fit the equipment."
                     + "\n\nThere are frequent mentions of something called a Forge Template, and of other structures working on partner programs.";
-    }
-
-    @Override
-    public java.util.List<InstallableIndustryItemPlugin> getInstallableItems() {
-        ArrayList<InstallableIndustryItemPlugin> list = new ArrayList<>();
-        list.add(new ForgeTemplateInstallableItemPlugin(this));
-        return list;
     }
 
     @Override
@@ -499,5 +472,35 @@ Gamma reduces template refit time*/
     @Override
     public void addTooltipLine(TooltipMakerAPI tooltip, boolean expanded) {
         tooltip.addPara(getCurrentName() + ": pulls %s from this storage to repair.", 10f, Misc.getHighlightColor(), "Degraded Forge Templates");
+    }
+
+    @Override
+    public String getSpeedUpId() {
+        return getId();
+    }
+
+    @Override
+    public String getSpeedUpLabel() {
+        return "Accelerate";
+    }
+
+    @Override
+    public String getSpeedUpLore() {
+        return "The laboratory's repair drones accept the relic components without modification. Several dormant assembly lines begin moving again.";
+    }
+
+    @Override
+    public int getSpeedUpDaysLeft() {
+        return current != null ? Math.max(daysMax - daysPassed, 0) : 0;
+    }
+
+    @Override
+    public int getSpeedUpDaysTotal() {
+        return current != null ? daysMax : 0;
+    }
+
+    @Override
+    public void speedUp(int days) {
+        daysPassed += days;
     }
 }

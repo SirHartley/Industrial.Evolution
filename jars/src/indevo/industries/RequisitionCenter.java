@@ -4,19 +4,21 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.RepLevel;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
+import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
+import indevo.config.Setting;
 import indevo.ids.Ids;
+import indevo.industries.compatibility.AotdManager;
 import indevo.industries.embassy.industry.Embassy;
 import indevo.industries.embassy.listeners.AmbassadorPersonManager;
+import indevo.submarkets.IndustrySubmarkets;
 import indevo.submarkets.impl.RequisitionsCenterSubmarketPlugin;
-import indevo.submarkets.script.SubMarketAddOrRemovePlugin;
 import indevo.utils.helper.MiscIE;
-import indevo.utils.helper.Settings;
 import indevo.utils.helper.StringHelper;
 
 import java.awt.*;
@@ -27,8 +29,8 @@ public class RequisitionCenter extends BaseIndustry {
     private static final float MIN_REP_REQUIREMENT = 0.35f;
     public static final float MED_REP_REQUIREMENT = 0.5f;
     public static final float HIGH_REP_REQUIREMENT = 0.7f;
+    private static final String RARE_ODDS_LINE = "Better standing makes rare weapons more likely.";
 
-    public static final String IDENT = "IndEvo_ReqCenter";
 
     public void apply() {
         super.apply(true);
@@ -38,26 +40,35 @@ public class RequisitionCenter extends BaseIndustry {
     @Override
     public void advance(float amount) {
         super.advance(amount);
-        if (isFunctional() && !market.hasSubmarket(Ids.REQMARKET)) {
-            Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.REQMARKET, false));
-        }
+        IndustrySubmarkets.ensure(this, Ids.REQMARKET);
+    }
+
+    @Override
+    public void notifyBeingRemoved(MarketAPI.MarketInteractionMode mode, boolean forUpgrade) {
+        super.notifyBeingRemoved(mode, forUpgrade);
+        IndustrySubmarkets.release(this);
     }
 
     @Override
     public void unapply() {
         super.unapply();
         Global.getSector().getListenerManager().removeListener(this);
-        Global.getSector().addScript(new SubMarketAddOrRemovePlugin(market, Ids.REQMARKET, true));
     }
 
     @Override
     public boolean isAvailableToBuild() {
-        return Settings.getBoolean(Settings.REQCENTER);
+        return super.isAvailableToBuild() && Setting.REQCENTER.enabled() && AotdManager.isResearched(this);
+    }
+
+    @Override
+    public String getUnavailableReason() {
+        String research = AotdManager.getMissingResearchReason(this);
+        return research != null ? research : super.getUnavailableReason();
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return Settings.getBoolean(Settings.REQCENTER);
+        return super.showWhenUnavailable() && Setting.REQCENTER.enabled();
     }
 
     @Override
@@ -81,7 +92,7 @@ public class RequisitionCenter extends BaseIndustry {
 
             if (market.hasIndustry(Ids.EMBASSY)
                     && AmbassadorPersonManager.hasAmbassador(market)
-                    && MiscIE.getAiCoreIdNotNull(this).equals(Commodities.GAMMA_CORE)) {
+                    && !MiscIE.getAiCoreIdNotNull(this).equals(Commodities.GAMMA_CORE)) {
 
                 FactionAPI alignedFaction = ((Embassy) market.getIndustry(Ids.EMBASSY)).alignedFaction;
 
@@ -90,7 +101,7 @@ public class RequisitionCenter extends BaseIndustry {
                     Pair<String, Color> standing = StringHelper.getRepIntTooltipPair(alignedFaction);
                     String weaponString;
 
-                    if (repInt < Math.round(MIN_REP_REQUIREMENT * 100)) {
+                    if (rel < MIN_REP_REQUIREMENT) {
 
                         weaponString = getAmountString(rel, true);
                         tooltip.addPara("The Centre is currently sourcing %s as your standing with " + alignedFaction.getDisplayNameWithArticle() + " is not high enough. %s", opad, Misc.getTextColor(), standing.two, new String[]{weaponString, standing.one});
@@ -99,6 +110,7 @@ public class RequisitionCenter extends BaseIndustry {
 
                         weaponString = getAmountString(rel, true);
                         tooltip.addPara("The Centre is currently sourcing %s of weapons from " + alignedFaction.getDisplayNameWithArticle() + ". %s", opad, Misc.getTextColor(), standing.two, new String[]{weaponString, standing.one});
+                        tooltip.addPara(RARE_ODDS_LINE, 10f);
                     }
                 }
             } else { //if it doesn't have an embassy
@@ -120,21 +132,22 @@ public class RequisitionCenter extends BaseIndustry {
                 }
 
                 tooltip.addTable("You are not in good enough favour with any faction.", 0, opad);
+                if (!activeFactionList.isEmpty()) tooltip.addPara(RARE_ODDS_LINE, 10f);
             }
         }
     }
 
     private static String getAmountString(Float reputation, boolean longDesc) {
-        String weaponString = "w0";
+        String weaponString = "nothing cause shit broke, tell @SirHartley on Discord or the Forums.";
 
-        if (reputation < MIN_REP_REQUIREMENT) weaponString = longDesc ? "w1" : "none";
+        if (reputation < MIN_REP_REQUIREMENT) weaponString = longDesc ? "no weapons" : "none";
         else if (reputation >= MIN_REP_REQUIREMENT && reputation < MED_REP_REQUIREMENT)
-            weaponString = longDesc ? "w2" : "low";
+            weaponString = longDesc ? "a low amount" : "low";
         else if (reputation >= MED_REP_REQUIREMENT && reputation < HIGH_REP_REQUIREMENT)
-            weaponString = longDesc ? "w3" : "medium";
-        else if (reputation >= HIGH_REP_REQUIREMENT) weaponString = longDesc ? "w4" : "high";
+            weaponString = longDesc ? "a medium amount" : "medium";
+        else if (reputation >= HIGH_REP_REQUIREMENT) weaponString = longDesc ? "a high amount" : "high";
 
-        return StringHelper.getString(IDENT, weaponString);
+        return weaponString;
     }
 
     /*AI core effect:
