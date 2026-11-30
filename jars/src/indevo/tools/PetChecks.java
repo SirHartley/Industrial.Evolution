@@ -471,9 +471,10 @@ public final class PetChecks {
         share("epic flaw of both summed without the step", epicFlaw, 3, epicSum);
 
         float rate = PetGenetics.mutationRate(medium, plain, plain, false, false, traits);
-        check(near(rate, 0.16f) && near(PetGenetics.mutationRate(fast, plain, plain, true, true, traits), 0.24f)
-                && near(PetGenetics.mutationRate(slow, sheet(TRAIT_PREFIX + "unstable", 1), sheet(TRAIT_PREFIX + "unstable", 1), false, false, traits), 0.30f),
-                "mutation rate 8, 16, 24% by pace, x2 irradiated, x1.5 Alpha, +3 points an Unstable level");
+        check(near(rate, 0.32f) && near(PetGenetics.mutationRate(fast, plain, plain, true, true, traits), 0.48f)
+                && near(PetGenetics.mutationRate(slow, sheet(TRAIT_PREFIX + "unstable", 1), sheet(TRAIT_PREFIX + "unstable", 1), false, false, traits), 0.54f),
+                "mutation rate 16, 32, 48% by pace, x2 irradiated, x1.5 Alpha, +3 points an Unstable level");
+        check(near(PetGenetics.mutationRate(slow, plain, plain, true, true, traits), 1f), "the mutation rate stops at 100%");
         int fresh = 0;
         int looks = 0;
         int mutations = 0;
