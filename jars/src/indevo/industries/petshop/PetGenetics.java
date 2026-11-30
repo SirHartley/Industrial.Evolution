@@ -83,8 +83,8 @@ public final class PetGenetics {
         return list;
     }
 
-    // one roll per trait either parent has, a new trait at the mutation rate, malformed at the inbreeding chance
-    public static PetSheet rollYoung(PetData data, PetSheet a, PetSheet b, float care, int hearts, float mutationRate, float inbreeding,
+    // one roll per trait either parent has, a new look or mutation at the mutation rate, a new talent at its chance, malformed at the inbreeding chance
+    public static PetSheet rollYoung(PetData data, PetSheet a, PetSheet b, float care, int hearts, float mutationRate, float talentChance, float inbreeding,
                                      Map<String, Trait> traits, Random random) {
         PetSheet young = new PetSheet(random.nextBoolean() ? a.disposition : b.disposition);
         young.from = new HashMap<>();
@@ -110,7 +110,8 @@ public final class PetGenetics {
             young.from.put(id, la > 0 && lb > 0 && level == summed(trait.isFlaw(), la, lb, step) ? PetSheet.FROM_SUM : level == la ? PetSheet.FROM_A : PetSheet.FROM_B);
         }
 
-        if (random.nextFloat() < mutationRate) addNewTrait(young, data, traits, random);
+        if (random.nextFloat() < mutationRate) addMutation(young, data, traits, random);
+        if (random.nextFloat() < talentChance) addTalent(young, data, traits, random);
         if (random.nextFloat() < malformedChance(data, inbreeding)) malform(young, traits, random);
         return young;
     }
@@ -270,8 +271,8 @@ public final class PetGenetics {
         return seen;
     }
 
-    // a new look, a mutation with its flaws at level 1, or a talent at grade 1; never one the young has
-    private static void addNewTrait(PetSheet young, PetData data, Map<String, Trait> traits, Random random) {
+    // a new look, or a mutation with its flaws at level 1; never one the young has
+    private static void addMutation(PetSheet young, PetData data, Map<String, Trait> traits, Random random) {
         List<PetDataRepo.Look> looks = new ArrayList<>();
         for (PetDataRepo.Look look : data.looks) if (!look.id().equals(young.look) && look.weight() > 0f) looks.add(look);
         if (!looks.isEmpty() && random.nextFloat() < PetConstants.NEW_LOOK_CHANCE) {
@@ -280,23 +281,34 @@ public final class PetGenetics {
             return;
         }
 
-        boolean mutation = random.nextFloat() < PetConstants.NEW_MUTATION_CHANCE;
-        boolean signature = random.nextFloat() < PetConstants.NEW_SIGNATURE_CHANCE;
-
         List<Trait> pool = new ArrayList<>();
-        for (Trait trait : traits.values()) {
-            if (young.traits.containsKey(trait.id()) || trait.weight() <= 0f) continue;
-            if (mutation ? trait.isMutation() : trait.isTalent() && trait.isSignature() == signature) pool.add(trait);
-        }
+        for (Trait trait : traits.values()) if (trait.isMutation() && isNew(young, trait)) pool.add(trait);
         if (pool.isEmpty()) return;
 
-        Trait pick = pick(pool, data, random);
-        young.traits.put(pick.id(), 1);
-        young.from.put(pick.id(), PetSheet.FROM_MUTATION);
+        Trait pick = addNew(young, pool, data, random);
         for (String flaw : pick.with()) {
             if (!traits.containsKey(flaw)) continue;
             if (young.traits.putIfAbsent(flaw, 1) == null) young.from.put(flaw, PetSheet.FROM_MUTATION);
         }
+    }
+
+    // a talent at grade 1, a signature one time in four; never one the young has
+    private static void addTalent(PetSheet young, PetData data, Map<String, Trait> traits, Random random) {
+        boolean signature = random.nextFloat() < PetConstants.NEW_SIGNATURE_CHANCE;
+        List<Trait> pool = new ArrayList<>();
+        for (Trait trait : traits.values()) if (trait.isTalent() && trait.isSignature() == signature && isNew(young, trait)) pool.add(trait);
+        if (!pool.isEmpty()) addNew(young, pool, data, random);
+    }
+
+    private static boolean isNew(PetSheet young, Trait trait) {
+        return !young.traits.containsKey(trait.id()) && trait.weight() > 0f;
+    }
+
+    private static Trait addNew(PetSheet young, List<Trait> pool, PetData data, Random random) {
+        Trait pick = pick(pool, data, random);
+        young.traits.put(pick.id(), 1);
+        young.from.put(pick.id(), PetSheet.FROM_MUTATION);
+        return pick;
     }
 
     // a new inbreeding flaw at level 1, or one more level on a flaw it has
