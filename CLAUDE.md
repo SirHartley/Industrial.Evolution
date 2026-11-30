@@ -192,7 +192,7 @@ Subagents perform research and scoping, not shipped code.
 
 ## Version names
 
-Versions use major.minor.letter (current `4.1.b`). See [RELEASE.md](docs/RELEASE.md#versions); do not bump versions or publish tags as part of ordinary task work.
+Versions use major.minor.letter (current `5.1.a`). See [RELEASE.md](docs/RELEASE.md#versions); do not bump versions or publish tags as part of ordinary task work.
 
 ## Building
 

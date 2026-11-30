@@ -1,5 +1,7 @@
 --------------------------- Changelog -----------------------------
-5.1.a - UNRELEASED
+5.1.a - CURRENT PUBLIC VERSION
+NOT SAVE COMPATIBLE WITH 4.1
+
 General
 Adjusted - Updated for Starsector 0.98.5a
 Adjusted - Now requires PatchLib
@@ -69,6 +71,7 @@ Note - Built in the facility slots of Random Assortment of Things settlements
 Research Projects
 Added - Stock toggle: repeatable projects carry extra progress over (PR'd by razenpok, thank you!)
 Added - Project Reforge: turn a Corrupted Nanoforge into a Pristine one for 500 Relic Components
+Added - Project Prospector accepts Catch.Release fish, rarer fish give more progress
 Adjusted - Projects now show as cards, Info opens in the card with a table of the accepted items
 Adjusted - Accepted items show their icon and how many you have
 Fixed - Survival mode no longer thins the rewards of Project Spyglass, Mjölnir and Transistor
@@ -996,7 +999,7 @@ Fixed - SpawnRuins now properly sets the forge type on surveyed planets
 Fixed - SpawnStation no longer errors in hyperspace
 Fixed - SpawnStation help now lists all station types
 
-4.1.b - CURRENT PUBLIC VERSION
+4.1.b
 SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0
 
 General

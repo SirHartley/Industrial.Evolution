@@ -17,7 +17,8 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 | `ItemPatternProject.java` | One project per `AotdManager.PRODUCTION_ITEMS` entry (Ashes of the Domain), id `indevo_proj_pattern_<itemId>`, added to `RESEARCH_PROJECTS` in a loop. 200 points from relic components, Redeem consumes the item, `onRedeem` sets the AOTD unlock flag. `addCargoNote` adds the gray "Galatian Academy can work out how to build it" line to the item's cargo and codex tooltip (the six item effects call it) while VoK is on and the item is locked. |
 | `dialogue/RedeemRequirement.java` | Item consumed on Redeem: id, `CargoItemType`, count. Name and sprite through `RequiredItem`, available count and `take(cargo)` (throws when short). |
 | `dialogue/ResearchProjectAPI.java` | `display`, `getRewards`, `getRequiredItems`, short and long desc. |
-| `dialogue/RequiredItem.java` | Accepted item: id, `CargoItemType`, points per unit. Static `getName` and `getSprite` per type; weapons use the turret sprite. |
+| `dialogue/RequiredItem.java` | Accepted item: id, `CargoItemType`, points per unit. `matches`, `getQuantity(stack)` and `getPoints(stack)` decide which stacks count; static `getName` and `getSprite` per type, weapons use the turret sprite. |
+| `dialogue/FishRequiredItem.java` | One `RequiredItem` per Catch.Release rarity (only with `catchrelease` on): rarity read from CR's `data/campaign/fish.csv`, a stack counts each matching entry (bundles and piles join entries with `;`). Points common 1, uncommon 2, rare 5, epic 10, legendary 30. `takeFromContainer` splits a bundle or pile worth more than needed, cheapest fish first. |
 | `dialogue/DropDataCreator.java` | Builds a `SalvageEntityGenDataSpec.DropData` for reward rolls. `createPaidDropData` sets `unaffectedByExtMode` so survival mode drop fractions skip it; Spyglass, Mjolnir and Transistor use it because the player paid relics for the rolls. |
 | `dialogue/ResearchProjectDialoguePlugin.java` | Rule command and dialog plugin. Swaps itself in as the dialog plugin, owns one `ResearchView` and one `ResearchProjectPanel` per visit, prints the intro and the reward text, returns to the Galatia menu via `gaMeetingEnd`. Keeps its instance in `$IndEvo_tempDialogueInstance` (expire 0). `getQuantity` and `getStackItemId` match cargo stacks to item ids. |
 | `dialogue/ResearchView.java` | Panel state: ids of projects with Info open, scroll offsets (`CARDS`). Lives as long as the plugin, so rebuilds keep both. |
@@ -62,7 +63,7 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 | Morgana | 250 | no | `HasUniqueShipChecker.isDone()` | `IndEvo_rare_parts` 1, `IndEvo_transmitter` 150 | `IndEvo_CamouflageFieldEmitter` |
 | Pulse | 4 | no | autopulse found | `autopulse` 1 | 2x `hartpulse` + BP |
 | Sonic | 5000 | no | slow ship found | fuel 1 | `IndEvo_augfield` |
-| Prospector | 100 | yes | topography progress 101 to 999 | survey data 1/3/5/10/30 (+ `sun_data` 1 with `sun_perilous_expanse`) | topographic data item + 75 topography points |
+| Prospector | 100 | yes | topography progress 101 to 999 | survey data 1/3/5/10/30 (+ `sun_data` 1 with `sun_perilous_expanse`, Catch.Release fish 1/2/5/10/30 by rarity) | topographic data item + 75 topography points |
 | Navi | 200 | no | `IndEvo_pets` on | rare parts 1, `IndEvo_parts` 0.1, drone replicator 200 | `IndEvo_PetBox` fairy |
 | Methuselah (`indevo_proj_longevity`) | 50 | yes | `IndEvo_pets` on | rare parts 1 | 1 `IndEvo_LongevitySyringe` ([Pets](../industries/PETS.md#longevity)) |
 | Snowblind | 4 | no | omega gun found | `cryoflux` 2, `cryoblaster` 2 | 2x `IndEvo_cryoartillery` + BP |
