@@ -183,6 +183,7 @@ Adjusted - Population tooltip: ongoing government effects on hover, effect list 
 Adjusted - Extorted goods of Underworld Governance show as cargo icons
 Adjusted - Long rule texts replaced with short gain and cost lines
 Adjusted - Corporate Governance: shows how many industry slots it unlocks on this colony
+Adjusted - Hidden Arcology: shows how much hazard rating it removes on this planet
 Fixed - Permanent governments can no longer be changed
 Fixed - Size 5 Managed Democracy now gets its two small and one large patrol
 Fixed - Managed Democracy size cap no longer stays after a government change
