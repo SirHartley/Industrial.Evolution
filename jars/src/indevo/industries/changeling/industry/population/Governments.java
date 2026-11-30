@@ -33,6 +33,7 @@ public class Governments {
 
             new SubIndustryData("hidden", "Hidden Arcology", Global.getSettings().getSpriteName("IndEvo", "pop_hidden"), "IndEvo_pop_hidden", 125000, HiddenArcologiesSubIndustry::new)
                     .gain("Ignores most surface hazard conditions")
+                    .effect(HiddenArcologiesSubIndustry::hazardLine)
                     .gain("Ground defenses %s", x(1f + HiddenArcologiesSubIndustry.DEFENCE_BONUS))
                     .cost("Industry output %s", "-" + HiddenArcologiesSubIndustry.SUPPLY_REDUCTION)
                     .cost("Accessibility %s", "-" + Math.round(HiddenArcologiesSubIndustry.ACCESS_RED * 100f) + "%")

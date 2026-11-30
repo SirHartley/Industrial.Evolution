@@ -4,12 +4,14 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.campaign.econ.MarketConditionAPI;
 import com.fs.starfarer.api.campaign.econ.MarketImmigrationModifier;
 import com.fs.starfarer.api.impl.campaign.econ.impl.Farming;
 import com.fs.starfarer.api.impl.campaign.ids.Stats;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.population.PopulationComposition;
 import indevo.ids.Ids;
+import indevo.industries.changeling.industry.EffectLine;
 import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
 import indevo.utils.helper.MiscIE;
@@ -31,6 +33,23 @@ public class HiddenArcologiesSubIndustry extends SubIndustry implements MarketIm
     public static final int SUPPLY_REDUCTION = 2;
     public static final float ACCESS_RED = 0.3f;
     public static final float DEFENCE_BONUS = 1f;
+
+    // hazard of the conditions this government suppresses, counted while they are suppressed too
+    public static float suppressedHazard(MarketAPI market) {
+        Set<String> ids = MiscIE.getCSVSetFromMemory(Ids.ARCOLOGIES_COND_LIST);
+        float hazard = 0f;
+        for (MarketConditionAPI cond : market.getConditions()) {
+            if (ids.contains(cond.getId()) && cond.getGenSpec() != null) hazard += cond.getGenSpec().getHazard();
+        }
+
+        return hazard;
+    }
+
+    // outside a market the line shows a wide sample for the width checks
+    public static EffectLine hazardLine(MarketAPI market) {
+        int pct = market == null ? 100 : Math.round(suppressedHazard(market) * 100f);
+        return new EffectLine(true, "Hazard rating %s on this planet", "-" + pct + "%");
+    }
 
     public HiddenArcologiesSubIndustry(SubIndustryData data) {
         super(data);
