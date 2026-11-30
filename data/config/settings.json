@@ -76,6 +76,7 @@
   "graphics": {
       # ashes of the domain research tree icons, placeholders cut from the industry images
       "ui_icons_tech_tree":{
+          # node removed, vok keeps it in old saves and draws its card without an icon fallback
           "IndEvo_research_colony_annexes":"graphics/icons/aotd/colony_annexes.png",
           "IndEvo_research_modular_assembly":"graphics/icons/aotd/modular_assembly.png",
           "IndEvo_research_adaptive_manufacturing":"graphics/icons/aotd/adaptive_manufacturing.png",
@@ -104,7 +105,6 @@
           "IndEvo_research_monumental_architecture":"graphics/icons/aotd/monumental_architecture.png",
           "IndEvo_research_planetary_sculpting":"graphics/icons/aotd/planetary_sculpting.png",
           # reward icons, vok looks them up as <reward id>_sub
-          "IndEvo_Warehouse_sub":"graphics/icons/aotd/rewards/IndEvo_Warehouse.png",
           "IndEvo_PetStore_sub":"graphics/icons/aotd/rewards/IndEvo_PetStore.png",
           "IndEvo_AdAssem_sub":"graphics/icons/aotd/rewards/IndEvo_AdAssem.png",
           "IndEvo_AdManuf_sub":"graphics/icons/aotd/rewards/IndEvo_AdManuf.png",
