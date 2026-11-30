@@ -11,6 +11,7 @@ Added - Express Delivery: halve the delivery time of custom production orders wi
 Added - Shuttle Traffic: small craft fly lanes between the planets and stations of colonized systems. Also includes Escape pods & raid dropships.
 Added - Celestial Orbits: no orbit lines for mines, meteors and other short lived objects
 Added - 29 MagicLib achievements, most of them dumb
+Added - 19 new loading screen tips, two outdated ones updated
 Adjusted - Solar units now say units instead of SU, like vanilla (for Dodam)
 Adjusted - Industrial Supply Store moves its contents to colony storage when the colony is lost
 Adjusted - Settings tabs re-sorted

@@ -42,7 +42,7 @@ A planet with the condition `IndEvo_mineFieldCondition` spawns a ring terrain `I
 | Memory (terrain, mine) | `$IndEvo_PlanetMinefieldKey` = controlling planet entity | `MineFieldCondition:21`, copied to every mine in `createMines` |
 | Memory (location) | `$IndEvo_MinesDisabledLocMem` = `List<DisabledArea>` | `MineBeltTerrainPlugin:41` |
 | Memory (fleet) | `$IndEvo_recentlyJumped` (2 s), `$mineImpactTimeout`, `$skippedImpacts`, `$recentImpact` | `MineBeltTerrainPlugin:39`, `:210-212` |
-| Tips | three minefield loading tips | `data/strings/tips.json:81-82`, `:92` |
+| Tips | four minefield loading tips | `data/strings/tips.json:81-82`, `:92`, `:101` |
 
 ## Registration and lifecycle
 
