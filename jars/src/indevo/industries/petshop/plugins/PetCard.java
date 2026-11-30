@@ -267,7 +267,10 @@ public class PetCard {
     public static CustomPanelAPI shipButton(Pet pet, float size, Runnable onClose) {
         CustomPanelAPI icon = Global.getSettings().createCustom(size, size, new Click(() -> PetsDialogPlugin.over(pet, onClose), true));
         picture(icon, 0f, 0f, size, pet, true);
-        Ui.tooltip(icon, icon, HOVER_W, TooltipMakerAPI.TooltipLocation.RIGHT, t -> hover(t, pet, false, true));
+        Ui.tooltip(icon, icon, HOVER_W, TooltipMakerAPI.TooltipLocation.RIGHT, t -> {
+            t.setBgAlpha(1f);
+            hover(t, pet, false, true);
+        });
         return icon;
     }
 
