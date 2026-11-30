@@ -201,12 +201,12 @@ public final class PetGenetics {
         return PetConstants.SUM_CHANCE[paceIndex(data)] + hearts * PetConstants.SUM_CHANCE_PER_HEART;
     }
 
-    // per young: by pace, x2 on an irradiated world, x1.5 with an Alpha core, then the Unstable points of both parents
+    // per young: by pace, x2 on an irradiated world, x1.5 with an Alpha core, then the Unstable points of both parents; at most 1
     public static float mutationRate(PetData data, PetSheet a, PetSheet b, boolean irradiated, boolean alpha, Map<String, Trait> traits) {
         float rate = PetConstants.MUTATION_RATE[paceIndex(data)];
         if (irradiated) rate *= PetConstants.IRRADIATED_MUTATION_MULT;
         if (alpha) rate *= PetConstants.ALPHA_MUTATION_MULT;
-        return rate + value(traits, UNSTABLE, a.getGrade(UNSTABLE) + b.getGrade(UNSTABLE)) * 0.01f;
+        return Math.min(1f, rate + value(traits, UNSTABLE, a.getGrade(UNSTABLE) + b.getGrade(UNSTABLE)) * 0.01f);
     }
 
     // sale value from what the buyer can see: species value, x2 with a look, x (1 + read talent grades + mutation levels),

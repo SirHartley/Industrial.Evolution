@@ -63,7 +63,7 @@ public final class PetConstants {
     // husbandry by pace: fast, medium, slow; the hamster rolls as fast
     public static final float[] SUM_CHANCE = {0.10f, 0.25f, 0.40f};
     public static final float SUM_CHANCE_PER_HEART = 0.03f;
-    public static final float[] MUTATION_RATE = {0.08f, 0.16f, 0.24f};
+    public static final float[] MUTATION_RATE = {0.16f, 0.32f, 0.48f};
     public static final float IRRADIATED_MUTATION_MULT = 2f;
     public static final float ALPHA_MUTATION_MULT = 1.5f;
     // a new trait from the mutation rate: a new look one time in three when the species has one the young lacks,
