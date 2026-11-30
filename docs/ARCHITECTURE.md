@@ -9,6 +9,7 @@ Checked against Starsector 0.98a-RC8 and IE `cbdc2e1`.
 | [CLAUDE.md](../CLAUDE.md) | Workflow, build gate and document upkeep |
 | [SETTINGS.md](core/SETTINGS.md) | Settings cache (`config`), LunaLib tabs, `settings.json`, whitelists |
 | [SETTINGS_REWORK.md](core/SETTINGS_REWORK.md) | Decisions behind the typed, cached settings model and Quick Settings; implemented, the current mechanism is in SETTINGS.md |
+| [MOD_INTEGRATION.md](MOD_INTEGRATION.md) | For other mod authors: pets, survey stories, traffic tags and whitelists; linked from the forum thread, keep it in sync with the code |
 | [NEW_FEATURES.md](NEW_FEATURES.md) | Plans for new features (fleet side quests, Catch.Release lockout); not implemented |
 | [TERRAIN_PLAN.md](TERRAIN_PLAN.md) | Plans for new terrain (black hole maelstroms, unstable fabric, solar ejections, currents, nanite drift, ion storms); not implemented |
 | [UTILS.md](core/UTILS.md) | Shared helpers in `indevo/utils` |
