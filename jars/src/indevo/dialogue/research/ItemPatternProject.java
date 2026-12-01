@@ -21,7 +21,7 @@ import java.util.Map;
 // unlocks one ie colony item in ashes of the domain production, see AotdManager.PRODUCTION_ITEMS
 public class ItemPatternProject extends ResearchProject {
 
-    public static final int REQUIRED_POINTS = 200;
+    public static final int REQUIRED_POINTS = 50;
 
     // the card shows whole sentences on one line (about 420 px), a longer single sentence wraps
     private static final Map<String, String> SHORT_DESC = Map.of(
