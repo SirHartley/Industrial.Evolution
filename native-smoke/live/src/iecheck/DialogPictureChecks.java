@@ -75,6 +75,7 @@ public final class DialogPictureChecks {
             float width = (Float) c.get("pictureWidth"), height = (Float) c.get("pictureHeight");
             c.expect(picture != null && size(picture, "getWidth") == width && size(picture, "getHeight") == height,
                     "the planet picture keeps its size (" + (int) width + " x " + (int) height + " on open, " + describe(picture) + " after)");
+            c.expect("You decide to...".equals(dialog().getPromptText()), "the menu prompt is back (" + dialog().getPromptText() + ")");
             c.shot("picture-after");
         });
         steps.add(c -> {

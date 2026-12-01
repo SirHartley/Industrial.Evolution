@@ -2,6 +2,7 @@
 5.1.b - UNRELEASED
 General
 Fixed - Planet picture no longer stretches after closing IE colony screens
+Fixed - "You decide to..." prompt missing after closing IE colony screens
 
 Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components

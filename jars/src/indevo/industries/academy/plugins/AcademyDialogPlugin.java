@@ -106,6 +106,7 @@ public class AcademyDialogPlugin implements InteractionDialogPlugin, EscapeBlock
 
         dialog.setPlugin(originalPlugin);
         dialog.showTextPanel();
+        dialog.setPromptText("You decide to...");
 
         new ShowDefaultVisual().execute(null, dialog, Misc.tokenize(""), memoryMap);
         memoryMap.get(MemKeys.LOCAL).set("$option", returnOption, 0f);
