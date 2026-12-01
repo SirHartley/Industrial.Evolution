@@ -82,7 +82,7 @@ public final class Ui {
         return null;
     }
 
-    private static List<?> children(Object node) {
+    static List<?> children(Object node) {
         try {
             MethodHandle getter = MethodHandles.privateLookupIn(node.getClass(), MethodHandles.lookup()).findVirtual(node.getClass(), "getChildrenCopy", MethodType.methodType(List.class));
             return (List<?>) getter.invoke(node);

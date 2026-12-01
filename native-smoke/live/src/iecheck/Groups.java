@@ -43,6 +43,8 @@ public final class Groups {
                 return PetsStatusChecks.steps();
             case "petsreport":
                 return PetsReportChecks.steps();
+            case "dialogpicture":
+                return DialogPictureChecks.steps();
             case "petsguide":
                 return PetsGuideChecks.steps();
             case "petsmemo":

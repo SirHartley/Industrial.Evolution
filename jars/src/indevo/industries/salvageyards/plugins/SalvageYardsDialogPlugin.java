@@ -77,7 +77,7 @@ public class SalvageYardsDialogPlugin implements InteractionDialogPlugin, Escape
 
         dialog.setPromptText("");
         dialog.getOptionPanel().clearOptions();
-        dialog.hideVisualPanel();
+        dialog.getVisualPanel().fadeVisualOut();
         dialog.hideTextPanel();
         showPanel();
     }
@@ -112,7 +112,6 @@ public class SalvageYardsDialogPlugin implements InteractionDialogPlugin, Escape
 
         dialog.setPlugin(originalPlugin);
         dialog.showTextPanel();
-        dialog.showVisualPanel();
         dialog.setPromptText("You decide to...");
 
         new ShowDefaultVisual().execute(null, dialog, Misc.tokenize(""), memoryMap);
