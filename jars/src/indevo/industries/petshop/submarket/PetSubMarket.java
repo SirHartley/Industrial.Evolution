@@ -8,6 +8,7 @@ import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.submarkets.BaseSubmarketPlugin;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
+import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
@@ -98,13 +99,13 @@ public class PetSubMarket extends BaseSubmarketPlugin {
     }
 
     @Override
-    public boolean isTooltipExpandable() {
-        return super.isTooltipExpandable();
-    }
-
-    @Override
     protected void createTooltipAfterDescription(TooltipMakerAPI tooltip, boolean expanded) {
-        super.createTooltipAfterDescription(tooltip, expanded);
-        tooltip.addPara("Purchase all your pets here! No returns accepted.", 10f);
+        int days = Math.max(1, (int) Math.ceil(minSWUpdateInterval - sinceSWUpdate));
+        tooltip.addPara("New stock in %s " + (days == 1 ? "day." : "days."), 10f, Misc.getHighlightColor(), String.valueOf(days));
+        tooltip.addPara("Buys only Cryochambers with a young inside.", 10f);
+
+        if (market.getIndustry(Ids.PET_STORE) instanceof PetShop shop && shop.hasAdoption()) {
+            tooltip.addPara("Named pets up for adoption at the Animal Center.", Misc.getGrayColor(), 10f);
+        }
     }
 }

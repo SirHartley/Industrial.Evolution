@@ -134,6 +134,7 @@ Code paths relative to `jars/src/indevo/`.
 
 - Restock: weighted picker over pets without `no_sell`, weight = rarity (x1.3 with an alpha core when rarity < 0.5). Picks = market size; amount per pick = floor(rarity x 3), at least 1.
 - Tariff 0.2, 0 with a beta core. Selling to the submarket is illegal except for a Cryochamber with a young (`PetItemPlugin.chamberPet`).
+- Tooltip (`createTooltipAfterDescription`): csv description, days to the next restock (`minSWUpdateInterval - sinceSWUpdate`, at least 1), the buy rule, and a grey adoption line where `PetShop.hasAdoption()`.
 - Drops (`resolveDropParams`): tier rare rarity <= 0.4, uncommon 0.4 to 0.8, common >= 0.8; `no_drop` pets skipped. Price = pet `value`.
 
 ### Assigned pet

@@ -7,7 +7,7 @@ Deconstruction",player,Deposit ships to deconstruct for transfer onto a Forge Te
 IndEvo_EngStorage,Engineering Hub,player,"Deposit ships for disassembly here, to gain progress on the research of a blueprint.",indevo.submarkets.impl.ReverseEngineeringSubmarketPlugin,graphics/factions/reverseEngineering.png,1200
 IndEvo_SharedStore,"Industrial
 Supply Store",player,Storage for buildings to take resources from.,indevo.submarkets.impl.SharedSubmarketPlugin,graphics/factions/sharedIndStorage.png,1500
-IndEvo_PetSubMarket,Animal Market,player,"Buy pets, and everything for your pet here! No refunds.",indevo.industries.petshop.submarket.PetSubMarket,graphics/factions/petStorage.png,1050
+IndEvo_PetSubMarket,Animal Market,player,Purchase all your pets here! No returns accepted.,indevo.industries.petshop.submarket.PetSubMarket,graphics/factions/petStorage.png,1050
 ,,,,,,
 IndEvo_MuseumStorage,Museum,player,The main museum storage. Ships stored here will count towards the local museum effects and periodically go on parades.,indevo.industries.museum.submarket.MuseumSubmarketPlugin,graphics/factions/museumStorageIcon.png,1600
 IndEvo_WarehouseStorage_1,Warehouse 1,player,A storage added and managed by the warehouse complex.,indevo.industries.warehouses.submarket.WarehouseSubmarketPlugin,graphics/factions/storage_1.png,1601
