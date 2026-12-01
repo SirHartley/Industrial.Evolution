@@ -54,7 +54,6 @@ public class RatSettlements {
     public static void returnTo(InteractionDialogAPI dialog, InteractionDialogPlugin ratPlugin) {
         dialog.setPlugin(ratPlugin);
         dialog.showTextPanel();
-        dialog.showVisualPanel();
         dialog.getTextPanel().clear();
         dialog.setPromptText("You decide to...");
         ratPlugin.init(dialog);

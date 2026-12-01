@@ -61,7 +61,7 @@ Load chain: `onGameLoad -> createAcademyMarket -> setListenersIfNeeded -> market
 | Market menu option (rule `IndEvo_AcademyBaseMenu`, needs `IndEvo_marketHasIndustry IndEvo_Academy`, rep at worst inhospitable) and IE colony option point (`IndEvo_AcademyBaseColonyOptionMenu`) | `IndEvo_IntitiateAcademyMenu` runs `IndEvo_ShowAcademyPanel IndEvo_SelectreturnToMenu`; Return goes back to the market menu |
 | Galatia station option "Visit the Academy proper" (rule `IndEvo_AcademyBaseMenu_GA`, `$id == station_galatia_academy`) | `IndEvo_IntitiateAcademyMenu_GA` runs `IndEvo_ShowAcademyPanel gaMeetingEnd`; Return ends the vanilla Galatia meeting |
 
-Rules mode follows the Courier Port pattern: the command swaps in `AcademyDialogPlugin`, which on return restores the original plugin, shows the text and visual panels, runs `ShowDefaultVisual`, sets `$option` to the return option and fires `DialogOptionSelected` one frame after the panel is gone.
+Rules mode follows the Courier Port pattern: the command swaps in `AcademyDialogPlugin`, which on return restores the original plugin, shows the text panel, runs `ShowDefaultVisual` (picture rule: [UI](../core/UI.md#opening-a-panel)), sets `$option` to the return option and fires `DialogOptionSelected` one frame after the panel is gone.
 
 ### Panel
 

@@ -36,7 +36,6 @@ public class IndEvo_ShowPetCenter extends BaseCommandPlugin {
         PetsDialogPlugin plugin = new PetsDialogPlugin(shop, new PetsView(), d -> {
             d.setPlugin(rules);
             d.showTextPanel();
-            d.showVisualPanel();
             new ShowDefaultVisual().execute(null, d, Misc.tokenize(""), memoryMap);
             memoryMap.get(MemKeys.LOCAL).set("$option", returnOption, 0f);
             FireAll.fire(null, d, memoryMap, "DialogOptionSelected");
