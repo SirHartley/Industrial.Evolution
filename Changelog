@@ -9,6 +9,9 @@ Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
 Adjusted - IE research nodes: one Research Databank less each
 
+Meteor Showers
+Fixed - Meteors and rogue asteroids now pass over stations, a rock drizzle over a colony kept exploding on its station
+
 Pets
 Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
 Fixed - Animal Market tooltip showing two near identical lines
@@ -1019,7 +1022,7 @@ SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0
 General
 Adjusted - Improved industry settings readability
 
-Meteors
+Meteor Showers
 Fixed - Ice meteor null ship recovery crash
 Fixed - Meteor intel text no longer displays "0 days" instead of severity
 Fixed - Meteor intel now expires after 30 days
