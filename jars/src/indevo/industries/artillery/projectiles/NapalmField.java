@@ -442,6 +442,22 @@ public class NapalmField {
         }
     }
 
+    // one reticule over each cluster instead of one per pool, timed by the cluster's first pool
+    public void renderClusterWarning(float alpha) {
+        if (elapsed < revealSeconds) return;
+        for (int i = 0; i < 3; i++) {
+            float land = Float.MAX_VALUE, reach = 0f;
+            for (Pool q : pools) {
+                if (q.cluster != i) continue;
+                land = Math.min(land, q.land);
+                reach = Math.max(reach, (float) Math.hypot(q.x - clusters[i][0], q.y - clusters[i][1]) + q.r);
+            }
+            if (elapsed >= land) continue;
+            float warn = land - revealSeconds, shown = elapsed - revealSeconds, tr = 1f - Math.min(shown / warn, 1f);
+            sprite(target, clusters[i][0], clusters[i][1], reach * 2f, reach * 2f, i, new float[]{255, 200 * tr, 100 * tr}, MortarProjectileEntityPlugin.MAX_RETICULE_ALPHA * warnFade(shown, warn) * alpha, true);
+        }
+    }
+
     public void render(float alpha) {
         if (pools.isEmpty()) return;
         renderSplats(alpha);
