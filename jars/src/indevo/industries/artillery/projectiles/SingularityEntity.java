@@ -72,7 +72,8 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             seed = (long) (Math.random() * Long.MAX_VALUE);
             center = getAnticipatedTargetLoc(p.target);
             entity.setLocation(center.x, center.y);
-            MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f);
+            // init runs inside addCustomEntity, before the entity has a location
+            MortarProjectileEntityPlugin.warnFleetsAround(origin.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f);
         }
     }
 
