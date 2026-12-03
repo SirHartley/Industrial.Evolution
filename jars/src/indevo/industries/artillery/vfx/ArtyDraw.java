@@ -2,6 +2,7 @@ package indevo.industries.artillery.vfx;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.graphics.SpriteAPI;
+import indevo.industries.artillery.projectiles.MortarProjectileEntityPlugin;
 import org.lwjgl.opengl.GL11;
 
 import java.awt.Color;
@@ -146,6 +147,13 @@ public final class ArtyDraw {
     public static float sstep(float a, float b, float x) {
         float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
         return t * t * (3f - 2f * t);
+    }
+
+    // the mortar reticule's fade: in over the first 10%, out from 80%, zero when the effect starts
+    public static float warnFade(float shown, float warn) {
+        if (shown <= 0f || warn <= 0f) return 0f;
+        return sstep(0f, warn * MortarProjectileEntityPlugin.RETICULE_ALPHA_RAMPUP_FRACTION, shown)
+                * (1f - sstep(warn * MortarProjectileEntityPlugin.RETICULE_ALPHA_FADEOUT_FRACTION, warn, shown));
     }
 
     public static float easeOut(float k) {

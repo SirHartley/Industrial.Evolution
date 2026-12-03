@@ -286,8 +286,7 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
     private void renderWarning(float alpha, float viewMult) {
         if (!revealed || burst) return;
         float shown = elapsed - revealSeconds, warn = impactSeconds - revealSeconds;
-        if (shown <= 0f) return;
-        renderBlades(apex, axis, BLADE_LENGTH, Math.min(1f, shown / warn), clamp(shown / (0.1f * warn), 0f, 1f) * alpha, viewMult);
+        renderBlades(apex, axis, BLADE_LENGTH, Math.min(1f, shown / warn), warnFade(shown, warn) * alpha, viewMult);
     }
 
     public static void renderDust(Vector2f apex, float axis, float length, float dt, float time, float alpha) {
@@ -302,6 +301,7 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
     // plain line art in the mortar reticule's colour rule, no fill and no pulse; k is the warning progress
     public static void renderBlades(Vector2f apex, float axis, float length, float k, float fade, float viewMult) {
         float a = WARNING_ALPHA * fade;
+        if (a <= 0.002f) return;
         float[] col = {255, 200 * (1f - k), 100 * (1f - k)};
 
         for (float off : new float[]{-BLADE_SPREAD, 0f, BLADE_SPREAD}) {

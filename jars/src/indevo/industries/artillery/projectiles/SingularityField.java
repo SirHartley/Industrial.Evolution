@@ -249,12 +249,7 @@ public class SingularityField {
     }
 
     public void renderWarning(float alpha, float viewMult) {
-        float pull = pull();
         renderLock(alpha, viewMult);
-        if (pull > 0f) {
-            arc(center.x, center.y, PULL_RANGE, elapsed * 0.05f, elapsed * 0.05f + TAU, 4f, ARC_OUT, 0.22f * pull * alpha, 3, 0f, viewMult);
-            arc(center.x, center.y, PULL_REF, 0f, TAU, 4f, ARC_IN, (0.3f + 0.6f * flash) * pull * alpha, 0, 0f, viewMult);
-        }
     }
 
     public void render(float alpha) {
@@ -274,9 +269,12 @@ public class SingularityField {
     }
 
     private void renderLock(float alpha, float viewMult) {
+        // lock reticule and pull reach, gone by the time the hole opens
         if (elapsed > LOCK_1 && elapsed < OPEN) {
-            float k = (elapsed - LOCK_1) / (OPEN - LOCK_1), s = 320f * (1.4f - 0.4f * Math.min(1f, k * 4f));
-            sprite(target, center.x, center.y, s, s, -elapsed * 0.6f, TARGET, 0.7f * Math.min(1f, k * 5f) * alpha, true);
+            float k = (elapsed - LOCK_1) / (OPEN - LOCK_1), s = 320f * (1.4f - 0.4f * Math.min(1f, k * 4f)), fade = warnFade(elapsed - LOCK_1, OPEN - LOCK_1) * alpha;
+            sprite(target, center.x, center.y, s, s, -elapsed * 0.6f, TARGET, 0.7f * fade, true);
+            arc(center.x, center.y, PULL_RANGE, elapsed * 0.05f, elapsed * 0.05f + TAU, 4f, ARC_OUT, 0.22f * fade, 3, 0f, viewMult);
+            arc(center.x, center.y, PULL_REF, 0f, TAU, 4f, ARC_IN, 0.3f * fade, 0, 0f, viewMult);
         }
 
         // the projector link: a thin flickering line from the station that opens the hole
@@ -287,7 +285,7 @@ public class SingularityField {
             if (runningBeam) renderRunningBeam(k, a, viewMult);
             else ribbon(foggy, o.x, o.y, center.x, center.y, 5f + 9f * k, BEAM_COL, a, BEAM_REPEAT, -elapsed * 6f);
             shellGlow(center.x, center.y, BEAM_GLOW, 30f + 90f * k, (0.5f + 0.5f * fl) * alpha);
-            arc(center.x, center.y, 420f * (1f - k) + 30f, -elapsed * 2f, -elapsed * 2f + TAU, 3f, TARGET, 0.5f * k * alpha, 0, 0f, 1f);
+            arc(center.x, center.y, 420f * (1f - k) + 30f, -elapsed * 2f, -elapsed * 2f + TAU, 3f, TARGET, 0.5f * k * (1f - sstep(0.8f, 1f, k)) * alpha, 0, 0f, 1f);
         }
     }
 
