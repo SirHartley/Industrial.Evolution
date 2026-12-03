@@ -16,6 +16,9 @@ public class IndEvo_DangerMines {
     public static final String WEAPON_ID = "IndEvo_artillery_danger_minelayer";
     public static final String PROJECTILE_ID = "IndEvo_artillery_danger_mine";
 
+    // the ai ignores a mine it sits in until the mine is 3 s from going off (CollisionAnalysisModule), so the timer never reads more
+    public static final float AI_SOON = 2.5f;
+
     private final List<MissileAPI> mines = new ArrayList<>();
     private final List<Float> ranges = new ArrayList<>();
 
@@ -39,7 +42,7 @@ public class IndEvo_DangerMines {
         mine.setNoMineFFConcerns(false);
         mine.setMineExplosionRange(range);
         mine.setMinePrimed(true);
-        mine.setUntilMineExplosion(1f);
+        mine.setUntilMineExplosion(AI_SOON);
         mines.add(mine);
         ranges.add(range);
     }
@@ -74,7 +77,7 @@ public class IndEvo_DangerMines {
         m.getVelocity().set(0f, 0f);
         m.setMinePrimed(true);
         m.setMineExplosionRange(ranges.get(i));
-        m.setUntilMineExplosion(Math.max(0.01f, untilHit));
+        m.setUntilMineExplosion(Math.max(0.01f, Math.min(AI_SOON, untilHit)));
     }
 
     public void update(float untilHit) {
