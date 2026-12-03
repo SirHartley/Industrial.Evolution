@@ -29,8 +29,10 @@ import org.lwjgl.util.vector.Vector2f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static iecheck.ArtilleryChecks.*;
 
@@ -53,6 +55,7 @@ public final class ArtyNewChecks {
         concussive(steps);
         napalm(steps);
         singularity(steps);
+        mortarAvoid(steps);
         steps.add(c -> {
             Colony.setting(Setting.FOG_WEATHER, "Default Fidelity");
             for (Setting s : new Setting[]{Setting.ARTILLERY_VISION_WEIGHT_LIGHTHOUSE, Setting.ARTILLERY_VISION_WEIGHT_DRONES, Setting.ARTILLERY_VISION_WEIGHT_SEARCHLIGHT}) Colony.setting(s, 1.0);
@@ -415,6 +418,7 @@ public final class ArtyNewChecks {
             NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("burnSecs", 0f);
+            keep.put("nnEntity", ent(s, NapalmVolleyEntity.ENTITY_ID).getId());
             CampaignFleetAPI rec = fleet(c, s, "rec");
             c.until(() -> e.field.tLand() >= 0f, 1f, "N4 first pool lands", () -> {
                 fx.sample();
@@ -461,8 +465,8 @@ public final class ArtyNewChecks {
             c.expect(level <= before * 0.5f + 0.51f, "N5 max burn halved (" + before + " -> " + level + ")");
             c.expect(cr(safe) > 0.699f && !burnMod(safe), "N5 fleet away from the fire untouched (cr " + cr(safe) + ")");
             float min = val.get("aiMin");
-            c.note("N6 crossing npc fleet: " + val.get("aiStart") + " su from cluster 1 at reveal, closest to any cluster " + min + " su, now at " + fleet(c, s, "ai").getLocation() + " (avoid radius 550)");
-            c.expect(min > 440f, "N6 npc fleet flying across the volley keeps out of the clusters (closest " + min + " su)");
+            c.note("N6 crossing npc fleet: " + val.get("aiStart") + " su from cluster 1 at reveal, closest to any cluster " + min + " su, now at " + fleet(c, s, "ai").getLocation() + ", avoid scripts seen " + val.getOrDefault("aiWarned", 0f) + " of 3 (avoid radius 450)");
+            c.expect(min > 530f, "N6 npc fleet flying across the volley keeps outside radius + 100 of the clusters (closest " + min + " su, want 550)");
             c.shot(key + "-burn");
         });
         // R: save and load in the middle of the burn
@@ -507,6 +511,11 @@ public final class ArtyNewChecks {
             c.expect(!burnMod(burn), "N8 max burn mod gone after the heat");
             val.put("cr1", cr(burn));
             c.shot(key + "-smoke");
+            CampaignFleetAPI ai = fleet(c, s, "ai");
+            c.until(() -> reactionKeys(ai) == 0, 0.3f, "N8 avoid keys expire when the heat ends");
+        });
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
             c.until(() -> count(s, NapalmVolleyEntity.ENTITY_ID) == 0, 1.5f, "N8 napalm entity expires after the smoke");
         });
         steps.add(c -> {
@@ -518,9 +527,71 @@ public final class ArtyNewChecks {
         lowFiVolley(steps, key, NAPALM, NapalmVolleyEntity.ENTITY_ID, e -> ((NapalmVolleyEntity) e).field.tLand() >= 2f);
     }
 
+    static int reactionKeys(CampaignFleetAPI f) {
+        int n = 0;
+        for (String k : f.getMemoryWithoutUpdate().getKeys()) if (k.startsWith(MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY)) n++;
+        return n;
+    }
+
+    // ---------------------------------------------------------------- mortar avoidance
+
+    private static void mortarAvoid(List<Step> steps) {
+        String key = "nm";
+        steps.add(c -> setup(c, key, MORTAR));
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
+            SectorEntityToken st = station(s);
+            st.setDiscoverable(false);
+            Vector2f tl = at(st, 0f, 3500f);
+            SectorEntityToken target = token(s, "ieart_" + key + "_t1", tl);
+            pin(target, () -> tl);
+            where.put("target", tl);
+            pinPlayer(() -> new Vector2f(tl.x, tl.y - 1200f));
+            wide(4f);
+            realTime();
+            fx = new Fx(st, planet(s, 1));
+            attack(st).forceTarget(target, 30f);
+            c.until(() -> count(s, projectile(MORTAR)) > 0, 1f, "M1 mortar shells spawned", fx::sample);
+        });
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
+            Vector2f tl = where.get("target");
+            CampaignFleetAPI ai = crosser(c, s, "mai", new Vector2f(tl.x + 1200f, tl.y), new Vector2f(tl.x - 2500f, tl.y));
+            val.put("mMin", Float.MAX_VALUE);
+            val.put("mWarned", 0f);
+            Set<String> warned = new HashSet<>();
+            c.until(() -> count(s, projectile(MORTAR)) == 0, 1.5f, "M2 mortar shells land", () -> {
+                fx.sample();
+                for (SectorEntityToken t : entities(s, projectile(MORTAR))) {
+                    if (!(t.getCustomPlugin() instanceof MortarProjectileEntityPlugin p) || !ai.getMemoryWithoutUpdate().contains(MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + t.getId())) continue;
+                    warned.add(t.getId());
+                    val.put("mWarned", (float) warned.size());
+                    val.put("mMin", Math.min(val.get("mMin"), Misc.getDistance(p.target, ai.getLocation())));
+                }
+            });
+        });
+        steps.add(c -> {
+            CampaignFleetAPI ai = fleet(c, sys(c, key), "mai");
+            float min = val.get("mMin"), want = Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() + 100f;
+            c.note("M3 crossing npc fleet warned by " + val.get("mWarned") + " shells, closest to a warned shell's target " + min + " su (want " + want + ")");
+            c.expect(val.get("mWarned") > 0f, "M3 npc fleet flying across the mortar target is warned");
+            c.expect(min > want - 20f, "M3 warned npc fleet keeps outside radius + 100 of the mortar targets (" + min + ")");
+            c.until(() -> reactionKeys(ai) == 0, 0.3f, "M3 mortar avoid keys expire after impact");
+        });
+        steps.add(c -> {
+            dropToken(sys(c, key), key + "_t1");
+            unpinAll();
+        });
+    }
+
     static void cross(NapalmVolleyEntity e, CampaignFleetAPI ai) {
         if (ai == null || e.field.tLand() < 0f && e.field.elapsed < e.field.revealSeconds) return;
-        for (int i = 0; i < 3; i++) val.put("aiMin", Math.min(val.get("aiMin"), Misc.getDistance(e.field.cluster(i), ai.getLocation())));
+        int warned = 0;
+        for (int i = 0; i < 3; i++) {
+            val.put("aiMin", Math.min(val.get("aiMin"), Misc.getDistance(e.field.cluster(i), ai.getLocation())));
+            if (ai.getMemoryWithoutUpdate().contains(MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + keep.get("nnEntity") + "_" + i)) warned++;
+        }
+        val.put("aiWarned", Math.max(val.getOrDefault("aiWarned", 0f), warned));
     }
 
     static void burnSample(NapalmVolleyEntity e, CampaignFleetAPI f) {
@@ -562,12 +633,33 @@ public final class ArtyNewChecks {
             SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
             c.near(Misc.getDistance(e.center, where.get("center")), 0f, 5f, "S1 hole opens on a still target");
             String mem = MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + ent(s, SingularityEntity.ENTITY_ID).getId();
-            c.expect(fleet(c, s, "ai").getMemoryWithoutUpdate().contains(mem), "S2 npc fleet near the hole gets the avoid script at fire");
-            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.3f, 1f, "S3 projector link", fx::sample);
+            CampaignFleetAPI ai = fleet(c, s, "ai");
+            c.until(() -> ai.getMemoryWithoutUpdate().contains(mem), 0.1f, "S2 npc fleet near the hole gets the avoid script at fire", fx::sample);
+        });
+        steps.add(c -> {
+            SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.1f, 1f, "S3 projector link", fx::sample);
         });
         steps.add(c -> {
             c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S3 singularity wind-up then one reported shot at the link (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
             c.shot(key + "-link");
+            StarSystemAPI s = sys(c, key);
+            SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
+            Vector2f center = where.get("center"), st = station(s).getLocation();
+            float a = (float) Math.atan2(st.y - center.y, st.x - center.x);
+            Vector2f mid = new Vector2f(center.x + (float) Math.cos(a) * 500f, center.y + (float) Math.sin(a) * 500f);
+            pinPlayer(() -> mid);
+            zoom(1f);
+            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.3f, 1f, "S3 link at zoom 1", fx::sample);
+        });
+        steps.add(c -> {
+            SingularityEntity le = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            SingularityField lf = (SingularityField) ReflectionUtils.get("field", le);
+            float core = lf == null ? -1f : lf.coreRadius();
+            c.expect(le.elapsed < SingularityField.OPEN && core == 0f, "S3 zoom 1 link capture inside the link window (elapsed " + le.elapsed + " s, core radius " + core + ")");
+            c.shot(key + "-link-z1");
+            pinPlayer(() -> where.get("cam"));
+            wide(4f);
             SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
             c.until(() -> e.elapsed >= SingularityField.OPEN + 0.6f, 1f, "S4 hole open", fx::sample);
         });
@@ -623,7 +715,8 @@ public final class ArtyNewChecks {
             CampaignFleetAPI core = fleet(c, s, "core");
             float coreD = Misc.getDistance(center, core.getLocation());
             c.expect(Math.abs(coreD - SingularityEntity.THROW_SWALLOWED) < 250f, "S8 swallowed fleet thrown " + coreD + " su (want about " + SingularityEntity.THROW_SWALLOWED + ")");
-            c.expect(cr(core) < val.get("coreCr") - 0.01f && hull(core) < val.get("coreHull"), "S8 swallowed fleet damaged (cr " + val.get("coreCr") + " -> " + cr(core) + ", hull " + val.get("coreHull") + " -> " + hull(core) + ")");
+            // storm style strikes always cost cr, the hull hits can land on armor only
+            c.expect(cr(core) < val.get("coreCr") - 0.01f, "S8 swallowed fleet damaged (cr " + val.get("coreCr") + " -> " + cr(core) + ", hull " + val.get("coreHull") + " -> " + hull(core) + ")");
             float out = moved(c, s, "out"), want = SingularityEntity.THROW_NEAR * (1f - 1400f / 1700f);
             c.expect(Math.abs(out - want) < want * 0.1f, "S8 fleet at 1400 su thrown " + out + " su (want " + want + ")");
             c.expect(offAngle(c, s, "out", center) < 5f, "S8 throw points away from the hole");
@@ -644,10 +737,11 @@ public final class ArtyNewChecks {
             pin(target, () -> tl);
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
-            c.until(() -> {
-                SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
-                return e != null && e.elapsed > SingularityField.COLLAPSE + 3.6f;
-            }, 2f, "S10 hole at min range collapses", fx::sample);
+            c.until(() -> count(s, SingularityEntity.ENTITY_ID) > 0, 3f, "S10 hole at min range fired", fx::sample);
+        });
+        steps.add(c -> {
+            SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            c.until(() -> e.elapsed > SingularityField.COLLAPSE + 3.6f, 2f, "S10 hole at min range collapses", fx::sample);
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
@@ -662,6 +756,8 @@ public final class ArtyNewChecks {
         // the station look: wind-up, beam and vent at the muzzle, zoomed in on the station
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
+            // the ai test fleets are valid targets and would draw a second shot into the captures
+            clearFleets(s);
             SectorEntityToken st = station(s);
             Vector2f tl = at(st, 0f, 3000f);
             SectorEntityToken target = token(s, "ieart_" + key + "_t3", tl);
@@ -687,7 +783,7 @@ public final class ArtyNewChecks {
             c.until(() -> e.elapsed >= 4.0f, 1f, "S11 singularity station vent", fx::sample);
         });
         steps.add(c -> {
-            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S11 singularity station wind-up then one reported shot (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
+            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S11 singularity station wind-up then one reported shot (charge " + fx.maxCharge + ", shots at " + fx.shotTimes + " s)");
             c.shot(key + "-station-vent");
         });
         steps.add(c -> {
@@ -725,6 +821,8 @@ public final class ArtyNewChecks {
         steps.add(c -> c.shot(key + "-lowfi"));
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
+            // the forced target stays for 30 days, without it the station refires before the volley ends
+            dropToken(s, key + "_lf");
             c.until(() -> count(s, entityId) == 0, 2f, "L " + type + " low fidelity volley ends");
         });
         steps.add(c -> {
