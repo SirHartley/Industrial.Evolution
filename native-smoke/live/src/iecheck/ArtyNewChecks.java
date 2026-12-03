@@ -650,9 +650,13 @@ public final class ArtyNewChecks {
             Vector2f mid = new Vector2f(center.x + (float) Math.cos(a) * 500f, center.y + (float) Math.sin(a) * 500f);
             pinPlayer(() -> mid);
             zoom(1f);
-            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.5f, 1f, "S3 link at zoom 1", fx::sample);
+            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.3f, 1f, "S3 link at zoom 1", fx::sample);
         });
         steps.add(c -> {
+            SingularityEntity le = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            SingularityField lf = (SingularityField) ReflectionUtils.get("field", le);
+            float core = lf == null ? -1f : lf.coreRadius();
+            c.expect(le.elapsed < SingularityField.OPEN && core == 0f, "S3 zoom 1 link capture inside the link window (elapsed " + le.elapsed + " s, core radius " + core + ")");
             c.shot(key + "-link-z1");
             pinPlayer(() -> where.get("cam"));
             wide(4f);
