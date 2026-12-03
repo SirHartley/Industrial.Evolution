@@ -16,27 +16,44 @@ import java.util.Random;
 public class StationFireEffect {
 
     private enum Profile {
-        MORTAR(new Color(255, 150, 70), new Color(122, 110, 100), 1f, 0.5f, Setting.ARTILLERY_MORTAR_PROJECTILES_PER_SHOT),
-        RAILGUN(new Color(150, 215, 255), new Color(170, 200, 222), 1f, 0.8f, Setting.ARTILLERY_RAILGUN_PROJECTILES_PER_SHOT),
-        MISSILE(new Color(255, 200, 95), new Color(158, 158, 164), 0.6f, 0.3f, Setting.ARTILLERY_MISSILE_PROJECTILES_PER_SHOT);
+        MORTAR(new Color(255, 150, 70), new Color(122, 110, 100), 1f, 0.5f, Setting.ARTILLERY_MORTAR_PROJECTILES_PER_SHOT, null),
+        RAILGUN(new Color(150, 215, 255), new Color(170, 200, 222), 1f, 0.8f, Setting.ARTILLERY_RAILGUN_PROJECTILES_PER_SHOT, null),
+        MISSILE(new Color(255, 200, 95), new Color(158, 158, 164), 0.6f, 0.3f, Setting.ARTILLERY_MISSILE_PROJECTILES_PER_SHOT, null),
+        // the new types borrow a look, one report per volley
+        CONCUSSIVE(new Color(190, 215, 255), new Color(158, 158, 164), 0.6f, 0.3f, null, MISSILE),
+        NAPALM(new Color(255, 140, 50), new Color(110, 96, 88), 1f, 0.5f, null, MORTAR),
+        SINGULARITY(new Color(210, 140, 255), new Color(170, 150, 210), 1f, 0.8f, null, RAILGUN);
 
         final Color hot;
         final Color smoke;
         final float maxHeat;
         final float windup;
         final Setting shots;
+        final Profile look;
 
-        Profile(Color hot, Color smoke, float maxHeat, float windup, Setting shots) {
+        Profile(Color hot, Color smoke, float maxHeat, float windup, Setting shots, Profile look) {
             this.hot = hot;
             this.smoke = smoke;
             this.maxHeat = maxHeat;
             this.windup = windup;
             this.shots = shots;
+            this.look = look;
+        }
+
+        Profile style() {
+            return look == null ? this : look;
+        }
+
+        int shots() {
+            return shots == null ? 1 : Math.max(1, shots.intValue());
         }
 
         static Profile of(String type) {
             if (ArtilleryStationEntityPlugin.TYPE_RAILGUN.equals(type)) return RAILGUN;
             if (ArtilleryStationEntityPlugin.TYPE_MISSILE.equals(type)) return MISSILE;
+            if (ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE.equals(type)) return CONCUSSIVE;
+            if (ArtilleryStationEntityPlugin.TYPE_NAPALM.equals(type)) return NAPALM;
+            if (ArtilleryStationEntityPlugin.TYPE_SINGULARITY.equals(type)) return SINGULARITY;
             return MORTAR;
         }
     }
@@ -167,7 +184,7 @@ public class StationFireEffect {
     }
 
     public void shot(float angle) {
-        heat = Math.min(profile.maxHeat, getHeat() + profile.maxHeat / Math.max(1, profile.shots.intValue()));
+        heat = Math.min(profile.maxHeat, getHeat() + profile.maxHeat / profile.shots());
         venting = false;
         sinceShot = 0f;
         flow = 0f;
@@ -175,7 +192,7 @@ public class StationFireEffect {
         direction = angle;
 
         Flash flash = new Flash();
-        Vector2f at = port(angle, profile == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
+        Vector2f at = port(angle, profile.style() == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
         flash.x = at.x;
         flash.y = at.y;
         flash.angle = angle;
@@ -183,7 +200,7 @@ public class StationFireEffect {
 
         Vector2f rear = port(angle + 180f, REAR_PORT_DIST);
 
-        switch (profile) {
+        switch (profile.style()) {
             case MORTAR:
                 burst(7, rear, angle + 180f, 29f, 50f, 175f, 1.6f, 3f, 5f, 20f, profile.smoke, 0.5f, 2.2f, 0.9f);
                 for (int side = -1; side <= 1; side += 2) {
@@ -262,7 +279,7 @@ public class StationFireEffect {
         }
 
         float rate = 0f;
-        switch (profile) {
+        switch (profile.style()) {
             case MORTAR:
                 while (pulses < PULSES && ventTime >= pulses * getPulseGap(cool)) {
                     pulse();
@@ -286,7 +303,7 @@ public class StationFireEffect {
         emit = Math.min(MAX_EMITS_PER_FRAME, emit + rate * flow * amount);
         while (emit >= 1f) {
             emit--;
-            if (profile == Profile.RAILGUN) jets();
+            if (profile.style() == Profile.RAILGUN) jets();
             else ring();
         }
     }
@@ -317,14 +334,14 @@ public class StationFireEffect {
         float share = ventTime / cool;
         float left = 1f - share;
 
-        if (profile == Profile.MORTAR) {
+        if (profile.style() == Profile.MORTAR) {
             left = 1f - SLOW_COOL_SHARE * share;
             float drop = (1f - SLOW_COOL_SHARE) / PULSES;
             for (int i = 0; i < PULSES; i++) {
                 float since = ventTime - i * getPulseGap(cool);
                 if (since > 0f) left -= drop * Math.min(1f, since / PULSE_DROP_SECONDS);
             }
-        } else if (profile == Profile.RAILGUN) {
+        } else if (profile.style() == Profile.RAILGUN) {
             left = 1f - (1f - JET_COOL_SHARE) * share - JET_COOL_SHARE * Math.min(1f, ventTime / JET_SECONDS);
         }
 
@@ -409,7 +426,7 @@ public class StationFireEffect {
         float current = getHeat();
 
         if (charge > 0f) {
-            Vector2f at = port(chargeAngle, profile == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
+            Vector2f at = port(chargeAngle, profile.style() == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
             float size = (4f + 9f * charge) * 3f;
             glow(glow, at.x, at.y, size, profile.hot, alphaMult * (0.35f + 0.5f * charge));
         }
@@ -419,7 +436,7 @@ public class StationFireEffect {
             renderRim(loc, alphaMult * MAX_RIM_ALPHA * current);
         }
 
-        if (profile == Profile.MORTAR && sincePulse < PULSE_GLOW_SECONDS && current > 0f) {
+        if (profile.style() == Profile.MORTAR && sincePulse < PULSE_GLOW_SECONDS && current > 0f) {
             float fade = alphaMult * 0.7f * (1f - sincePulse / PULSE_GLOW_SECONDS);
             Vector2f rear = port(direction + 180f, REAR_PORT_DIST);
             glow(glow, rear.x, rear.y, 18f, PORT_GLOW, fade);
@@ -429,7 +446,7 @@ public class StationFireEffect {
             }
         }
 
-        if (profile == Profile.RAILGUN && flow > 0f) {
+        if (profile.style() == Profile.RAILGUN && flow > 0f) {
             for (int side = -1; side <= 1; side += 2) {
                 Vector2f at = nozzle(side);
                 glow(glow, at.x, at.y, 15f, profile.hot, alphaMult * 0.7f * flow);
@@ -492,7 +509,7 @@ public class StationFireEffect {
         float done = flash.age / FLASH_SECONDS;
         float alpha = alphaMult * (1f - done);
 
-        switch (profile) {
+        switch (profile.style()) {
             case MORTAR:
                 renderStar(flash, alpha, done, glow);
                 break;
