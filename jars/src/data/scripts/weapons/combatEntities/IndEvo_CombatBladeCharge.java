@@ -139,7 +139,7 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
     protected void renderWarning(float alpha, float viewMult) {
         if (burst) return;
         float k = Math.min(1f, time / WARNING);
-        renderBlades(apex, axis, LENGTH, k, ArtyDraw.warnFade(time, WARNING) * alpha, viewMult);
+        renderBlades(apex, axis, LENGTH, k, ArtyDraw.warnFade(time, WARNING) * alpha);
     }
 
     @Override
