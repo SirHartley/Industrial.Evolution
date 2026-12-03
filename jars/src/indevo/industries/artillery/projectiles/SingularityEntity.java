@@ -4,8 +4,16 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignEngineLayers;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
+import com.fs.starfarer.api.characters.AbilityPlugin;
 import com.fs.starfarer.api.combat.ViewportAPI;
+import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.BaseCustomEntityPlugin;
+import com.fs.starfarer.api.impl.campaign.ids.Abilities;
+import com.fs.starfarer.api.impl.campaign.ids.Stats;
+import com.fs.starfarer.api.impl.campaign.ids.Tags;
+import com.fs.starfarer.api.impl.campaign.terrain.CRLossPerSecondBuff;
+import com.fs.starfarer.api.impl.campaign.terrain.PeakPerformanceBuff;
+import com.fs.starfarer.api.impl.campaign.terrain.StarCoronaTerrainPlugin;
 import com.fs.starfarer.api.util.Misc;
 import indevo.achievements.Achievements;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
@@ -19,8 +27,6 @@ import indevo.industries.artillery.vfx.ArtyDraw;
 import indevo.items.consumables.itemAbilities.missiles.ArtilleryRemoteAbilityPlugin;
 import org.lwjgl.util.vector.Vector2f;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 
 import static indevo.industries.artillery.projectiles.SingularityField.*;
@@ -31,18 +37,21 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
 
     public static final String ENTITY_ID = "IndEvo_SingularityEntity";
 
-    public static final float SWALLOW_RANGE = 75f;
-    public static final float THROW_SWALLOWED = 2400f, THROW_SWALLOWED_DECAY = 2.6f, THROW_RANGE = 1500f, THROW_NEAR = 900f;
-    public static final float SWALLOW_DAMAGE = 0.6f;
+    // vanilla black hole: star_gen_data.csv black_hole radius 150 to 200, solarWind -10, crLossMult 25
+    public static final float HORIZON_RADIUS = 175f, WIND_BURN = 10f, CR_LOSS_MULT = 25f;
+    public static final float CORE_RANGE = 150f, BURN_OUT_INTENSITY = 0.25f;
+    public static final float THROW_CORE = 2400f, THROW_CORE_DECAY = 2.6f, THROW_RANGE = 1500f, THROW_NEAR = 900f;
+    public static final float COLLAPSE_DAMAGE = 0.6f, COLLAPSE_DAMAGE_RANGE = 600f;
     public static final String DAMAGE_ID = "IndEvo_singularity";
     public static final String DAMAGE_DESC = "[placeholder]";
+    public static final String PULL_ID = "IndEvo_singularity_pull";
+    public static final String PULL_DESC = "[placeholder]";
 
     public SectorEntityToken origin;
     public Vector2f center;
     public float elapsed = 0f;
     public boolean remote, collapsed = false, playerReported = false;
     public long seed;
-    public List<CampaignFleetAPI> swallowed = new ArrayList<>();
 
     transient private SingularityField field;
 
@@ -124,34 +133,62 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         if (elapsed > END && (!visible() || f.isDone() || elapsed > END + 5f)) Misc.fadeAndExpire(entity, 0.1f);
     }
 
+    // StarCoronaTerrainPlugin.applyEffect with the black hole's numbers, ramped in by pull; vanilla skips it off screen too
     private void pullFleets(float amount, float pull) {
-        if (pull <= 0f) return;
+        if (pull <= 0f || !visible()) return;
+        float days = Global.getSector().getClock().convertToDays(amount);
 
         for (CampaignFleetAPI f : entity.getContainingLocation().getFleets()) {
-            if (f.getBattle() != null) continue;
-            if (swallowed.contains(f)) {
-                f.setLocation(center.x, center.y);
-                f.setVelocity(0f, 0f);
-                continue;
-            }
-
-            Vector2f l = f.getLocation();
-            float dx = l.x - center.x, dy = l.y - center.y, d = (float) Math.hypot(dx, dy);
+            if (f.getBattle() != null || f.isStationMode() || f.hasTag(Tags.FLEET_IGNORES_CORONA)) continue;
+            float d = Misc.getDistance(center, f.getLocation());
             if (d >= PULL_RANGE) continue;
 
-            if (d < SWALLOW_RANGE) {
-                swallowed.add(f);
-                f.setOrbit(null);
-                if (visible()) field.fx().glowPop(l.x, l.y, 120f, SingularityField.SWALLOW, 0.2f, 0.9f);
-                continue;
-            }
-
-            float pv = field.pullSpeed(d, pull) * (1f - sstep(PULL_FADE, PULL_RANGE, d));
-            float in = Math.min(pv * amount, d - 1f), side = pv * TANGENT * amount;
-            f.setOrbit(null);
-            f.setLocation(l.x - dx / d * in - dy / d * side, l.y - dy / d * in + dx / d * side);
+            float intensity = Math.min(1f, 1f - (d - HORIZON_RADIUS) / (PULL_RANGE - HORIZON_RADIUS)) * pull;
+            drainCR(f, intensity, days);
+            wind(f, intensity, pull, days);
             if (f.isPlayerFleet()) reportPlayer();
+            else if (intensity > BURN_OUT_INTENSITY) burnOut(f);
         }
+    }
+
+    private void drainCR(CampaignFleetAPI f, float intensity, float days) {
+        for (FleetMemberAPI m : f.getFleetData().getMembersListCopy()) {
+            float resistance = m.getStats().getDynamic().getValue(Stats.CORONA_EFFECT_MULT);
+            float recovery = m.getStats().getBaseCRRecoveryRatePercentPerDay().getModifiedValue();
+            float base = m.getStats().getBaseCRRecoveryRatePercentPerDay().getBaseValue();
+            float loss = (recovery + base * CR_LOSS_MULT * intensity * resistance * StarCoronaTerrainPlugin.CR_LOSS_MULT_GLOBAL) * days * 0.01f;
+            loss = Math.min(loss, m.getRepairTracker().getBaseCR());
+            if (loss > 0f && resistance > 0f) m.getRepairTracker().applyCREvent(-loss, PULL_ID, PULL_DESC);
+
+            float peakLost = (1f - 1f / Math.max(1.3333f, 1f + CR_LOSS_MULT * intensity)) * resistance;
+            m.getBuffManager().addBuffOnlyUpdateStat(new PeakPerformanceBuff(PULL_ID + "_1", 1f - peakLost, 0.1f));
+            m.getBuffManager().addBuffOnlyUpdateStat(new CRLossPerSecondBuff(PULL_ID + "_2", 1f + CR_LOSS_MULT * intensity * resistance / 2f, 0.1f));
+        }
+    }
+
+    // vanilla wind: a steady inward push, harder once the fleet burns outward faster than its max burn minus the wind
+    private void wind(CampaignFleetAPI f, float intensity, float pull, float days) {
+        Vector2f in = Misc.getUnitVectorAtDegreeAngle(Misc.getAngleInDegreesStrict(f.getLocation(), center));
+        Vector2f vel = Misc.normalise(new Vector2f(f.getVelocity()));
+        vel.scale(f.getCurrBurnLevel());
+
+        float intoWind = f.getFleetData().getBurnLevel() - intensity * WIND_BURN;
+        float against = -Vector2f.dot(in, vel);
+        float accelMult = 0.5f;
+        if (against > intoWind) accelMult += 0.75f + 0.25f * (against - intoWind);
+        float fleetAccelMult = f.getStats().getAccelerationMult().getModifiedValue();
+        if (fleetAccelMult > 0f) accelMult /= fleetAccelMult;
+
+        in.scale(days * Global.getSector().getClock().getSecondsPerDay() * f.getAcceleration() * accelMult * pull);
+        f.setVelocity(f.getVelocity().x + in.x, f.getVelocity().y + in.y);
+    }
+
+    // npc fleets the nav avoid has turned outward use emergency burn, which gets a player out too
+    private void burnOut(CampaignFleetAPI f) {
+        AbilityPlugin eb = f.getAbility(Abilities.EMERGENCY_BURN);
+        if (eb == null || !eb.isUsable() || eb.isActiveOrInProgress() || f.getAI() == null) return;
+        Vector2f out = Vector2f.sub(f.getLocation(), center, new Vector2f());
+        if (Vector2f.dot(out, f.getVelocity()) > 0f) eb.activate();
     }
 
     private void reportPlayer() {
@@ -166,23 +203,17 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         ArtilleryMeteors.breakRocks(entity.getContainingLocation(), center, PULL_RANGE);
 
         Random r = new Random(seed);
-        for (CampaignFleetAPI f : swallowed) {
-            if (!f.isAlive() || f.getContainingLocation() != entity.getContainingLocation()) continue;
-            float a = r.nextFloat() * TAU;
-            f.setLocation(center.x + (float) Math.cos(a) * 40f, center.y + (float) Math.sin(a) * 40f);
-            ArtilleryStrike.damage(f, SWALLOW_DAMAGE, DAMAGE_ID, DAMAGE_DESC);
-            ArtilleryThrowScript.throwFleet(f, a, THROW_SWALLOWED, THROW_SWALLOWED_DECAY);
-            if (f.isPlayerFleet()) reportPlayer();
-        }
-
         for (CampaignFleetAPI f : entity.getContainingLocation().getFleets()) {
-            if (swallowed.contains(f) || f.getBattle() != null) continue;
+            if (f.getBattle() != null || f.isStationMode()) continue;
             float d = Misc.getDistance(center, f.getLocation());
             if (d >= THROW_RANGE) continue;
-            ArtilleryThrowScript.throwFleet(f, (float) Math.atan2(f.getLocation().y - center.y, f.getLocation().x - center.x), THROW_NEAR * (1f - d / 1700f));
+
+            float a = d > 1f ? (float) Math.atan2(f.getLocation().y - center.y, f.getLocation().x - center.x) : r.nextFloat() * TAU;
+            if (d < COLLAPSE_DAMAGE_RANGE) ArtilleryStrike.damage(f, COLLAPSE_DAMAGE * (1f - d / COLLAPSE_DAMAGE_RANGE), DAMAGE_ID, DAMAGE_DESC);
+            if (d < CORE_RANGE) ArtilleryThrowScript.throwFleet(f, a, THROW_CORE, THROW_CORE_DECAY);
+            else ArtilleryThrowScript.throwFleet(f, a, THROW_NEAR * (1f - d / 1700f));
             if (f.isPlayerFleet()) reportPlayer();
         }
-        swallowed.clear();
 
         if (visible()) field.collapseFx(this);
     }
