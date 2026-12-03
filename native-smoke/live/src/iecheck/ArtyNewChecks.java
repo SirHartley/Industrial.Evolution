@@ -756,6 +756,8 @@ public final class ArtyNewChecks {
         // the station look: wind-up, beam and vent at the muzzle, zoomed in on the station
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
+            // the ai test fleets are valid targets and would draw a second shot into the captures
+            clearFleets(s);
             SectorEntityToken st = station(s);
             Vector2f tl = at(st, 0f, 3000f);
             SectorEntityToken target = token(s, "ieart_" + key + "_t3", tl);
