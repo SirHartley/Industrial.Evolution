@@ -28,8 +28,9 @@ public class NapalmField {
     public static final float HEAT_END = 14.2f, HEAT_FADE = 2.6f;
     public static final float END_SECONDS = HEAT_END + 4.3f;
 
-    // along the course, across the course
+    // along the course, across the course; TRIANGLE sits COURSE_LEAD ahead with the target in the gap, ON_TARGET burns on it and closes the way ahead
     private static final float[][] TRIANGLE = {{-350, -620}, {-350, 620}, {650, 0}};
+    private static final float[][] ON_TARGET = {{0, 0}, {520, -380}, {520, 380}};
     // x, y, radius of the three pools of one cluster
     private static final float[][][] SUBS = {
             {{-43, -127, 230}, {177, 43, 200}, {-133, 83, 170}},
@@ -82,6 +83,8 @@ public class NapalmField {
     public List<Splat> splats = new ArrayList<>();
     public float elapsed = 0f, firstLand, launchSeconds, revealSeconds, flight, height, course, velocity;
     public long seed;
+    // campaign aims ON_TARGET, combat keeps TRIANGLE
+    public boolean onTarget;
 
     transient private ArtyFx fx;
     transient private Random rng;
@@ -124,7 +127,8 @@ public class NapalmField {
 
     public void place(Host host, Vector2f predicted) {
         float c = (float) Math.cos(course), s = (float) Math.sin(course);
-        float ax = predicted.x + c * COURSE_LEAD * scale, ay = predicted.y + s * COURSE_LEAD * scale;
+        float lead = onTarget ? 0f : COURSE_LEAD, ax = predicted.x + c * lead * scale, ay = predicted.y + s * lead * scale;
+        float[][] layout = onTarget ? ON_TARGET : TRIANGLE;
         int[] order = {0, 1, 2};
         for (int i = 2; i > 0; i--) {
             int j = rng.nextInt(i + 1), k = order[i];
@@ -135,7 +139,7 @@ public class NapalmField {
         boolean fresh = pools.isEmpty();
         for (int i = 0; i < 3; i++) {
             float an = rng.nextFloat() * TAU, d = (float) Math.sqrt(rng.nextFloat()) * CLUSTER_JITTER * scale;
-            float tx = TRIANGLE[i][0] * scale, ty = TRIANGLE[i][1] * scale;
+            float tx = layout[i][0] * scale, ty = layout[i][1] * scale;
             float cx = ax + tx * c - ty * s + (float) Math.cos(an) * d;
             float cy = ay + tx * s + ty * c + (float) Math.sin(an) * d;
             clusters[i][0] = cx;

@@ -67,10 +67,8 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
             track = p.target.isPlayerFleet() ? p.target : null;
             remote = ArtilleryRemoteAbilityPlugin.isRemoteTarget(p.target);
             field = new NapalmField((long) (Math.random() * Long.MAX_VALUE), 1f, SHELL_VELOCITY);
-
-            Vector2f v = p.target.getVelocity();
-            float course = v.length() > 20f ? (float) Math.atan2(v.y, v.x) : (float) Math.toRadians(Misc.getAngleInDegrees(origin.getLocation(), p.target.getLocation()));
-            field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course, WARNING_SECONDS, MIN_LAUNCH_DELAY);
+            field.onTarget = true;
+            field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course(p.target), WARNING_SECONDS, MIN_LAUNCH_DELAY);
         }
     }
 
@@ -117,9 +115,15 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         if (field.isDone()) Misc.fadeAndExpire(entity, 0.1f);
     }
 
+    private float course(SectorEntityToken target) {
+        Vector2f v = target.getVelocity();
+        return v.length() > 20f ? (float) Math.atan2(v.y, v.x) : (float) Math.toRadians(Misc.getAngleInDegrees(origin.getLocation(), target.getLocation()));
+    }
+
     private void reveal() {
         revealed = true;
         if (!launched && track != null && track.isAlive() && track.getContainingLocation() == entity.getContainingLocation()) {
+            field.course = course(track);
             field.place(this, MortarShotScript.predict(track, field.firstLand - field.elapsed));
         }
     }
