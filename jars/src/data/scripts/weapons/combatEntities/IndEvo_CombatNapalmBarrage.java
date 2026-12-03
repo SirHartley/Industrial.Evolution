@@ -16,9 +16,9 @@ public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect imp
     public static final float SHELL_VELOCITY = 1400f;
     public static final float MIN_LAUNCH_DELAY = 0.3f;
     public static final float MIN_WARNING = 3.5f;
-    public static final float HULL_DAMAGE_PER_SECOND = 120f;
+    public static final float BURN_DAMAGE_PER_SECOND = 120f;
     public static final float DAMAGE_TICK = 0.5f;
-    // soft flux per second: fighter, frigate, destroyer, cruiser, capital
+    // net soft flux per second on top of the ship's own dissipation: fighter, frigate, destroyer, cruiser, capital
     public static final float[] FLUX_PER_SECOND = {0f, 150f, 250f, 400f, 600f};
 
     private final NapalmField field;
@@ -89,12 +89,12 @@ public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect imp
             if (!field.isBurning(s.getLocation(), s.getCollisionRadius() * 0.5f)) continue;
 
             s.blockCommandForOneFrame(ShipCommand.VENT_FLUX);
-            float flux = FLUX_PER_SECOND[sizeIndex(s)] * amount;
-            if (flux > 0f) s.getFluxTracker().increaseFlux(flux, false);
+            float net = FLUX_PER_SECOND[sizeIndex(s)];
+            if (net > 0f) s.getFluxTracker().increaseFlux((net + s.getMutableStats().getFluxDissipation().getModifiedValue()) * amount, false);
 
             ShieldAPI shield = s.getShield();
             boolean bare = shield == null || shield.isOff();
-            if (tick && bare) engine.applyDamage(s, s.getLocation(), HULL_DAMAGE_PER_SECOND * DAMAGE_TICK, DamageType.FRAGMENTATION, 0f, false, true, source, false);
+            if (tick && bare) engine.applyDamage(s, s.getLocation(), BURN_DAMAGE_PER_SECOND * DAMAGE_TICK, DamageType.HIGH_EXPLOSIVE, 0f, false, true, source, false);
             if (fx.rnd() < amount * 6f) field.fx().ember(s.getLocation().x + fx.r(-30, 30), s.getLocation().y + fx.r(-30, 30), 40f, 0.9f, null);
         }
     }
