@@ -152,7 +152,7 @@ public class RailgunProjectileEntityPlugin extends BaseCustomEntityPlugin {
             if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
             other.addScript(new MortarProjectileEntityPlugin.ArtilleryReactionScript(target, AREA_AVOIDANCE_RADIUS, other, timing));
-            other.getMemoryWithoutUpdate().set(key, true, timing);
+            other.getMemoryWithoutUpdate().set(key, true, MortarProjectileEntityPlugin.ArtilleryReactionScript.toDays(timing));
         }
     }
 

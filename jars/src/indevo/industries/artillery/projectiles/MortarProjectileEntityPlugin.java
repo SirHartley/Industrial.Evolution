@@ -79,6 +79,8 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     //add the avoidance script
 
     public static class ArtilleryReactionScript implements EveryFrameScript {
+        public static final float STEER_BAND = 400f;
+
         float delay;
         boolean done;
         CampaignFleetAPI other;
@@ -108,8 +110,10 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
             }
 
             ModularFleetAIAPI ai = (ModularFleetAIAPI) other.getAI();
-            ai.getNavModule().avoidLocation(other.getContainingLocation(),
-                    target, avoidRange, avoidRange + 10, secondsUntilActivation + 0.01f);
+            float days = toDays(secondsUntilActivation) + 0.01f;
+            // nav weight runs 1 at max range to 2 at min range and drops to 1 inside, a band of 1 keeps 2 inside
+            ai.getNavModule().avoidLocation(other.getContainingLocation(), target, avoidRange, avoidRange + STEER_BAND, days);
+            ai.getNavModule().avoidLocation(other.getContainingLocation(), target, avoidRange, avoidRange + 1f, days);
 
             done = true;
         }
@@ -120,6 +124,11 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
         public boolean runWhilePaused() {
             return false;
+        }
+
+        // nav avoids and memory expiry count days
+        public static float toDays(float seconds) {
+            return Global.getSector().getClock().convertToDays(seconds);
         }
     }
 
@@ -259,12 +268,13 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
     // npc fleets within radius + 500 steer clear of radius + 100 for the given seconds, once per key
     public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds) {
+        if (seconds <= 0f) return;
         for (CampaignFleetAPI other : loc.getFleets()) {
             if (Misc.getDistance(target, other.getLocation()) > radius + 500f) continue;
             if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
             other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds));
-            other.getMemoryWithoutUpdate().set(key, true, seconds);
+            other.getMemoryWithoutUpdate().set(key, true, ArtilleryReactionScript.toDays(seconds));
         }
     }
 

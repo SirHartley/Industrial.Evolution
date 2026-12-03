@@ -10,6 +10,7 @@ Added - Napalm Artillery: cluster shells split into burning pools that drain CR 
 Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in, then collapses and flings them out
 Added - Combat versions of all three for fights against artillery stations
 Note - Derelict artillery now picks among all six types (new game)
+Fixed - NPC fleets now properly steer around artillery impact zones and stop avoiding them once the danger is over
 
 Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
