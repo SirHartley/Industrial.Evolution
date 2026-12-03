@@ -25,6 +25,7 @@ public class SingularityField {
     public static final float AIM_LEAD = OPEN + 3f;
     public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 1.5f, TANGENT = 0.35f;
     public static final float CORE_RADIUS = 70f;
+    public static final float BEAM_RUN_SPEED = 1400f, BEAM_PIECE_RAMP = 14f, BEAM_REPEAT = 320f, BEAM_MIN_PIXELS = 1.5f;
     public static final int MAX_MOTES = 800;
 
     public static final float[] SWALLOW = {255, 200, 255};
@@ -47,12 +48,16 @@ public class SingularityField {
     public final Vector2f origin = new Vector2f();
     public final long seed;
     public float elapsed = 0f;
+    // campaign draws the link as thin pieces running to the target, combat as one solid line
+    public boolean runningBeam;
 
     private final ArtyFx fx;
     private final List<Mote> motes = new ArrayList<>();
     private final List<Flow> flows = new ArrayList<>();
     private float flash, nextFlash = -1f;
     private int flashes;
+    private float[] beamCells;
+    private final float[] bx = new float[4], by = new float[4], bw = new float[4], ba = {0f, 1f, 1f, 0f};
 
     // fxLocation is the campaign location for screen distortion, null in combat
     public SingularityField(Vector2f center, long seed, com.fs.starfarer.api.campaign.LocationAPI fxLocation) {
@@ -245,7 +250,7 @@ public class SingularityField {
 
     public void renderWarning(float alpha, float viewMult) {
         float pull = pull();
-        renderLock(alpha);
+        renderLock(alpha, viewMult);
         if (pull > 0f) {
             arc(center.x, center.y, PULL_RANGE, elapsed * 0.05f, elapsed * 0.05f + TAU, 4f, ARC_OUT, 0.22f * pull * alpha, 3, 0f, viewMult);
             arc(center.x, center.y, PULL_REF, 0f, TAU, 4f, ARC_IN, (0.3f + 0.6f * flash) * pull * alpha, 0, 0f, viewMult);
@@ -268,7 +273,7 @@ public class SingularityField {
         return 0.55f + 0.45f * (float) (Math.sin(t * 47f) * Math.sin(t * 31f));
     }
 
-    private void renderLock(float alpha) {
+    private void renderLock(float alpha, float viewMult) {
         if (elapsed > LOCK_1 && elapsed < OPEN) {
             float k = (elapsed - LOCK_1) / (OPEN - LOCK_1), s = 320f * (1.4f - 0.4f * Math.min(1f, k * 4f));
             sprite(target, center.x, center.y, s, s, -elapsed * 0.6f, TARGET, 0.7f * Math.min(1f, k * 5f) * alpha, true);
@@ -278,10 +283,50 @@ public class SingularityField {
         if (elapsed > BEAM && elapsed < OPEN) {
             float k = (elapsed - BEAM) / (OPEN - BEAM), fl = flicker(elapsed);
             Vector2f o = origin;
-            ribbon(foggy, o.x, o.y, center.x, center.y, 5f + 9f * k, BEAM_COL, 0.5f * fl * Math.min(1f, k * 4f) * alpha, 320f, -elapsed * 6f);
+            float a = 0.5f * fl * Math.min(1f, k * 4f) * alpha;
+            if (runningBeam) renderRunningBeam(k, a, viewMult);
+            else ribbon(foggy, o.x, o.y, center.x, center.y, 5f + 9f * k, BEAM_COL, a, BEAM_REPEAT, -elapsed * 6f);
             shellGlow(center.x, center.y, BEAM_GLOW, 30f + 90f * k, (0.5f + 0.5f * fl) * alpha);
             arc(center.x, center.y, 420f * (1f - k) + 30f, -elapsed * 2f, -elapsed * 2f + TAU, 3f, TARGET, 0.5f * k * alpha, 0, 0f, 1f);
         }
+    }
+
+    // pieces sit at fixed offsets along the link and slide toward the target, clipped at both ends
+    private void renderRunningBeam(float k, float a, float viewMult) {
+        float dx = center.x - origin.x, dy = center.y - origin.y, len = (float) Math.hypot(dx, dy);
+        if (len < 1f) return;
+        dx /= len;
+        dy /= len;
+        if (beamCells == null) beamCells = beamCells(len);
+        float shift = BEAM_RUN_SPEED * (elapsed - BEAM), w = Math.max(2f + 3f * k, BEAM_MIN_PIXELS * viewMult);
+        for (int i = 0; i + 1 < beamCells.length; i += 2) {
+            float d0 = Math.max(0f, beamCells[i] + shift), d1 = Math.min(len, beamCells[i + 1] + shift);
+            if (d1 <= d0) continue;
+            float ramp = Math.min(BEAM_PIECE_RAMP, (d1 - d0) / 3f);
+            float[] ds = {d0, d0 + ramp, d1 - ramp, d1};
+            for (int j = 0; j < 4; j++) {
+                bx[j] = origin.x + dx * ds[j];
+                by[j] = origin.y + dy * ds[j];
+                bw[j] = w;
+            }
+            strip(foggy, bx, by, bw, ba, 4, BEAM_COL, a, BEAM_REPEAT, -elapsed * 6f + d0 / BEAM_REPEAT);
+        }
+    }
+
+    // q0, q1 pairs from far enough behind the muzzle to keep the link filled until the hole opens
+    private float[] beamCells(float len) {
+        Random r = new Random(seed * 31L + 7L);
+        List<Float> out = new ArrayList<>();
+        float q = -BEAM_RUN_SPEED * (OPEN - BEAM) - 300f, end = len + 600f;
+        while (q < end) {
+            float piece = 50f + r.nextFloat() * 210f, gap = 25f + r.nextFloat() * 85f;
+            out.add(q);
+            out.add(q + piece);
+            q += piece + gap;
+        }
+        float[] cells = new float[out.size()];
+        for (int i = 0; i < cells.length; i++) cells[i] = out.get(i);
+        return cells;
     }
 
     private void renderMotes(float alpha, float pull, float rc) {

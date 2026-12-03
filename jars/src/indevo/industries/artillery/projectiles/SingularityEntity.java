@@ -79,6 +79,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         if (field == null) {
             field = new SingularityField(center, seed, entity.getContainingLocation());
             field.elapsed = elapsed;
+            field.runningBeam = true;
         }
         return field;
     }
