@@ -18,7 +18,6 @@ IndEvo_research_interstellar_comms,Interstellar Comms,2,45,IndEvo_research_relay
 IndEvo_research_orbital_artillery,Orbital Artillery,4,80,"IndEvo_research_interstellar_comms,IndEvo_research_reverse_engineering","research_databank:21,IndEvo_rare_parts:60",IndEvo_research_orbital_artillery,"IndEvo_Artillery_mortar:industry
 IndEvo_Artillery_missile:industry
 IndEvo_Artillery_railgun:industry
-IndEvo_Artillery_concussive:industry
 IndEvo_Artillery_napalm:industry
 IndEvo_Artillery_singularity:industry",0,4,false,,,IndEvo
 IndEvo_research_ship_procurement,Procurement,1,30,IndEvo_research_diplomatic_corps,research_databank:3,IndEvo_research_ship_procurement,"IndEvo_ReqCenter:industry

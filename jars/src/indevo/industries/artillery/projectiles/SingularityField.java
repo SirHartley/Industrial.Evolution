@@ -21,14 +21,14 @@ public class SingularityField {
         void loop(String id, float pitch, float volume, Vector2f at);
     }
 
-    public static final float LOCK_1 = 0.4f, LOCK_2 = 1.0f, BEAM = 1.6f, OPEN = 2.4f, UNSTABLE = 7.4f, COLLAPSE = 9.6f, END = COLLAPSE + 3.5f;
-    public static final float AIM_LEAD = OPEN + 3f;
-    public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 1.5f, TANGENT = 0.35f;
+    public static final float LOCK_1 = 0.6f, LOCK_2 = 1.6f, BEAM = 3.0f, OPEN = 4.2f, UNSTABLE = 11.7f, COLLAPSE = 15f, END = COLLAPSE + 3.5f;
+    public static final float GROW = 4.5f;
+    public static final float AIM_LEAD = OPEN + 4.5f;
+    public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 2.25f, TANGENT = 0.35f;
     public static final float CORE_RADIUS = 70f;
     public static final float BEAM_RUN_SPEED = 1400f, BEAM_PIECE_RAMP = 14f, BEAM_REPEAT = 320f, BEAM_MIN_PIXELS = 1.5f;
     public static final int MAX_MOTES = 800;
 
-    public static final float[] SWALLOW = {255, 200, 255};
     private static final float[] VIOLET = {220, 150, 255}, TARGET = {230, 150, 255}, BEAM_COL = {200, 120, 255}, BEAM_GLOW = {235, 190, 255}, OPEN_GLOW = {240, 190, 255}, OPEN_SHOCK = {210, 150, 255};
     private static final float[] FLASH_SHOCK = {225, 170, 255}, ARC_OUT = {190, 130, 255}, ARC_IN = {255, 150, 230}, WHIRL_A = {200, 150, 255}, WHIRL_B = {150, 120, 255};
     private static final float[] FLASH_SPRITE = {245, 215, 255}, FLASH_GLOW = {240, 200, 255}, BOLT = {225, 170, 255}, BOLT_CORE = {235, 245, 255}, COLLAPSE_BACK = {150, 110, 255}, COLLAPSE_FLASH = {255, 235, 255};
@@ -95,7 +95,7 @@ public class SingularityField {
 
     public float coreRadius() {
         if (elapsed < OPEN) return 0f;
-        if (elapsed < COLLAPSE) return CORE_RADIUS * easeOut((elapsed - OPEN) / 3f);
+        if (elapsed < COLLAPSE) return CORE_RADIUS * easeOut((elapsed - OPEN) / GROW);
         return Math.max(0f, CORE_RADIUS * (1f - (elapsed - COLLAPSE) / 0.12f));
     }
 
@@ -182,7 +182,7 @@ public class SingularityField {
                 f.shakeAtLeast(0.5f + 0.7f * un);
             }
         }
-        if (pull > 0f) f.shakeAtLeast(0.12f + 0.42f * pull * Math.min(1f, (elapsed - OPEN) / 5f) + 0.45f * un);
+        if (pull > 0f) f.shakeAtLeast(0.12f + 0.42f * pull * Math.min(1f, (elapsed - OPEN) / (UNSTABLE - OPEN)) + 0.45f * un);
 
         float rc = coreRadius();
         if (rc > 0.5f && ArtyShaders.on()) {
@@ -340,7 +340,7 @@ public class SingularityField {
     }
 
     private void renderHole(float alpha, float pull, float rc) {
-        float a = Math.min(1f, pull * 2f + 0.3f), heat = elapsed > UNSTABLE && elapsed < COLLAPSE ? (elapsed - UNSTABLE) / 2.2f : 0f;
+        float a = Math.min(1f, pull * 2f + 0.3f), heat = elapsed > UNSTABLE && elapsed < COLLAPSE ? (elapsed - UNSTABLE) / (COLLAPSE - UNSTABLE) : 0f;
         sprite(whirl2, center.x, center.y, rc * 13f, rc * 13f, elapsed * 0.5f, WHIRL_A, 0.5f * a * alpha, true);
         sprite(whirl, center.x, center.y, rc * 17f, rc * 17f, -elapsed * 0.22f, WHIRL_B, 0.32f * a * alpha, true);
 

@@ -33,7 +33,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import static indevo.industries.artillery.entities.WatchtowerEntityPlugin.MEM_SENSOR_LOCK_ACTIVE;
@@ -364,8 +363,7 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
     public void setType() {
         MarketAPI market = primaryEntity.getMarket();
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>();
-        picker.addAll(Arrays.asList(ArtilleryStationEntityPlugin.TYPE_MORTAR, ArtilleryStationEntityPlugin.TYPE_RAILGUN, ArtilleryStationEntityPlugin.TYPE_MISSILE,
-                ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE, ArtilleryStationEntityPlugin.TYPE_NAPALM, ArtilleryStationEntityPlugin.TYPE_SINGULARITY));
+        picker.addAll(ArtilleryStationEntityPlugin.ENABLED_TYPES);
         market.getMemoryWithoutUpdate().set(TYPE_KEY, picker.pick());
     }
 

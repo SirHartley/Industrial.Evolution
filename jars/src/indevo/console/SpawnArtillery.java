@@ -19,13 +19,7 @@ import java.util.Locale;
 import java.util.Random;
 
 public class SpawnArtillery implements BaseCommand {
-    private static final List<String> TYPES = List.of(
-            ArtilleryStationEntityPlugin.TYPE_RAILGUN,
-            ArtilleryStationEntityPlugin.TYPE_MORTAR,
-            ArtilleryStationEntityPlugin.TYPE_MISSILE,
-            ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE,
-            ArtilleryStationEntityPlugin.TYPE_NAPALM,
-            ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+    private static final List<String> TYPES = ArtilleryStationEntityPlugin.ENABLED_TYPES;
     private static final String USAGE = "indevo_spawnArtillery <type> [vision], types: " + String.join(", ", TYPES)
             + ", vision: lighthouse, drones, searchlight, watchtower";
 
@@ -72,6 +66,8 @@ public class SpawnArtillery implements BaseCommand {
         boolean hadVision = ArtilleryStationPlacer.hasVision(system);
         if (!hadVision && vision != null) ArtilleryStationPlacer.placeVision(system, Ids.DERELICT_FACTION_ID, vision, new Random());
         ArtilleryStationPlacer.addArtilleryToPlanet(planet, false);
+        // the script spawns the station on its first frame, do it now so it shows while the console pauses the game
+        if (planet.getMemoryWithoutUpdate().get(ArtilleryStationScript.SCRIPT_KEY) instanceof ArtilleryStationScript script) script.aliveActions();
 
         String net = system.getMemoryWithoutUpdate().getString(Ids.MEM_SYSTEM_ARTILLERY_VISION);
         if (net == null) net = VisionType.WATCHTOWER.name();

@@ -31,6 +31,9 @@ public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
     public static final String TYPE_NAPALM = "napalm";
     public static final String TYPE_SINGULARITY = "singularity";
 
+    // concussive is off: its code stays, but nothing places or unlocks it
+    public static final List<String> ENABLED_TYPES = List.of(TYPE_MORTAR, TYPE_RAILGUN, TYPE_MISSILE, TYPE_NAPALM, TYPE_SINGULARITY);
+
     private String type;
 
     public boolean disrupted = true;
