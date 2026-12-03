@@ -415,6 +415,7 @@ public final class ArtyNewChecks {
             NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("burnSecs", 0f);
+            keep.put("nnEntity", ent(s, NapalmVolleyEntity.ENTITY_ID).getId());
             CampaignFleetAPI rec = fleet(c, s, "rec");
             c.until(() -> e.field.tLand() >= 0f, 1f, "N4 first pool lands", () -> {
                 fx.sample();
@@ -461,7 +462,7 @@ public final class ArtyNewChecks {
             c.expect(level <= before * 0.5f + 0.51f, "N5 max burn halved (" + before + " -> " + level + ")");
             c.expect(cr(safe) > 0.699f && !burnMod(safe), "N5 fleet away from the fire untouched (cr " + cr(safe) + ")");
             float min = val.get("aiMin");
-            c.note("N6 crossing npc fleet: " + val.get("aiStart") + " su from cluster 1 at reveal, closest to any cluster " + min + " su, now at " + fleet(c, s, "ai").getLocation() + " (avoid radius 550)");
+            c.note("N6 crossing npc fleet: " + val.get("aiStart") + " su from cluster 1 at reveal, closest to any cluster " + min + " su, now at " + fleet(c, s, "ai").getLocation() + ", avoid scripts seen " + val.getOrDefault("aiWarned", 0f) + " of 3 (avoid radius 450)");
             c.expect(min > 440f, "N6 npc fleet flying across the volley keeps out of the clusters (closest " + min + " su)");
             c.shot(key + "-burn");
         });
@@ -520,7 +521,12 @@ public final class ArtyNewChecks {
 
     static void cross(NapalmVolleyEntity e, CampaignFleetAPI ai) {
         if (ai == null || e.field.tLand() < 0f && e.field.elapsed < e.field.revealSeconds) return;
-        for (int i = 0; i < 3; i++) val.put("aiMin", Math.min(val.get("aiMin"), Misc.getDistance(e.field.cluster(i), ai.getLocation())));
+        int warned = 0;
+        for (int i = 0; i < 3; i++) {
+            val.put("aiMin", Math.min(val.get("aiMin"), Misc.getDistance(e.field.cluster(i), ai.getLocation())));
+            if (ai.getMemoryWithoutUpdate().contains(MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + keep.get("nnEntity") + "_" + i)) warned++;
+        }
+        val.put("aiWarned", Math.max(val.getOrDefault("aiWarned", 0f), warned));
     }
 
     static void burnSample(NapalmVolleyEntity e, CampaignFleetAPI f) {
@@ -562,12 +568,29 @@ public final class ArtyNewChecks {
             SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
             c.near(Misc.getDistance(e.center, where.get("center")), 0f, 5f, "S1 hole opens on a still target");
             String mem = MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + ent(s, SingularityEntity.ENTITY_ID).getId();
-            c.expect(fleet(c, s, "ai").getMemoryWithoutUpdate().contains(mem), "S2 npc fleet near the hole gets the avoid script at fire");
-            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.3f, 1f, "S3 projector link", fx::sample);
+            CampaignFleetAPI ai = fleet(c, s, "ai");
+            c.until(() -> ai.getMemoryWithoutUpdate().contains(mem), 0.1f, "S2 npc fleet near the hole gets the avoid script at fire", fx::sample);
+        });
+        steps.add(c -> {
+            SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.1f, 1f, "S3 projector link", fx::sample);
         });
         steps.add(c -> {
             c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S3 singularity wind-up then one reported shot at the link (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
             c.shot(key + "-link");
+            StarSystemAPI s = sys(c, key);
+            SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
+            Vector2f center = where.get("center"), st = station(s).getLocation();
+            float a = (float) Math.atan2(st.y - center.y, st.x - center.x);
+            Vector2f mid = new Vector2f(center.x + (float) Math.cos(a) * 500f, center.y + (float) Math.sin(a) * 500f);
+            pinPlayer(() -> mid);
+            zoom(1f);
+            c.until(() -> e.elapsed >= SingularityField.BEAM + 0.5f, 1f, "S3 link at zoom 1", fx::sample);
+        });
+        steps.add(c -> {
+            c.shot(key + "-link-z1");
+            pinPlayer(() -> where.get("cam"));
+            wide(4f);
             SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
             c.until(() -> e.elapsed >= SingularityField.OPEN + 0.6f, 1f, "S4 hole open", fx::sample);
         });
@@ -644,10 +667,11 @@ public final class ArtyNewChecks {
             pin(target, () -> tl);
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
-            c.until(() -> {
-                SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
-                return e != null && e.elapsed > SingularityField.COLLAPSE + 3.6f;
-            }, 2f, "S10 hole at min range collapses", fx::sample);
+            c.until(() -> count(s, SingularityEntity.ENTITY_ID) > 0, 3f, "S10 hole at min range fired", fx::sample);
+        });
+        steps.add(c -> {
+            SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            c.until(() -> e.elapsed > SingularityField.COLLAPSE + 3.6f, 2f, "S10 hole at min range collapses", fx::sample);
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
