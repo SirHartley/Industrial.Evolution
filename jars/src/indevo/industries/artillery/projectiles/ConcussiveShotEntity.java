@@ -13,6 +13,7 @@ import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.ArtilleryThrowScript;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryStrike;
 import indevo.industries.artillery.vfx.ArtyDraw;
 import indevo.industries.artillery.vfx.ArtyFx;
 import indevo.industries.artillery.vfx.ArtyShaders;
@@ -30,6 +31,8 @@ import static indevo.industries.artillery.vfx.ArtyDraw.*;
 public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
 
     public static final String ENTITY_ID = "IndEvo_ConcussiveShotEntity";
+    public static final String HIT_ID = "IndEvo_concussive";
+    public static final String HIT_DESC = "[placeholder]";
 
     public static final float PROJECTILE_VELOCITY = 700f;
     public static final float MIN_LAUNCH_DELAY = 0.3f;
@@ -39,6 +42,8 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
     public static final float BLADE_HALF = 0.12f;
     public static final float BLADE_SPREAD = 0.5f;
     public static final float THROW_DISTANCE = 1500f;
+    // one mortar shell: vanilla's low explosion level, scaled like the throw
+    public static final float HIT_DAMAGE = 0.1f;
     public static final float WAVE_SECONDS = 0.55f;
     public static final float DUST_SECONDS = 3.4f;
     public static final float WARNING_ALPHA = 0.5f;
@@ -248,7 +253,9 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
     private void applyHit(Hit h) {
         CampaignFleetAPI f = h.fleet;
         if (f == null || !f.isAlive() || f.getContainingLocation() != entity.getContainingLocation()) return;
-        ArtilleryThrowScript.throwFleet(f, h.angle, THROW_DISTANCE * (1f - 0.55f * h.distance / BLADE_LENGTH));
+        float fall = 1f - 0.55f * h.distance / BLADE_LENGTH;
+        ArtilleryThrowScript.throwFleet(f, h.angle, THROW_DISTANCE * fall);
+        ArtilleryStrike.damage(f, HIT_DAMAGE * fall, HIT_ID, HIT_DESC);
         if (f.isPlayerFleet()) Achievements.artilleryHit(ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE, remote);
         if (visible()) hitFx(fx(), f.getLocation());
     }

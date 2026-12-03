@@ -26,7 +26,8 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     public static final float SHELL_VELOCITY = 1150f;
     public static final float MIN_LAUNCH_DELAY = 0.5f;
     public static final float WARNING_SECONDS = 3.5f;
-    public static final float CR_LOSS_PER_SECOND = 0.01f;
+    // star coronas run 0.25 to 6.25 (StarCoronaTerrainPlugin, crLossMult x CR_LOSS_MULT_GLOBAL), a neutron star 3.75
+    public static final float CR_LOSS_MULT = 4f;
     public static final float BURN_SPEED_MULT = 0.5f;
     public static final String BURN_ID = "IndEvo_napalm";
     public static final String BURN_DESC = "[placeholder]";
@@ -66,10 +67,8 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
             track = p.target.isPlayerFleet() ? p.target : null;
             remote = ArtilleryRemoteAbilityPlugin.isRemoteTarget(p.target);
             field = new NapalmField((long) (Math.random() * Long.MAX_VALUE), 1f, SHELL_VELOCITY);
-
-            Vector2f v = p.target.getVelocity();
-            float course = v.length() > 20f ? (float) Math.atan2(v.y, v.x) : (float) Math.toRadians(Misc.getAngleInDegrees(origin.getLocation(), p.target.getLocation()));
-            field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course, WARNING_SECONDS, MIN_LAUNCH_DELAY);
+            field.onTarget = true;
+            field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course(p.target), WARNING_SECONDS, MIN_LAUNCH_DELAY);
         }
     }
 
@@ -116,9 +115,15 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         if (field.isDone()) Misc.fadeAndExpire(entity, 0.1f);
     }
 
+    private float course(SectorEntityToken target) {
+        Vector2f v = target.getVelocity();
+        return v.length() > 20f ? (float) Math.atan2(v.y, v.x) : (float) Math.toRadians(Misc.getAngleInDegrees(origin.getLocation(), target.getLocation()));
+    }
+
     private void reveal() {
         revealed = true;
         if (!launched && track != null && track.isAlive() && track.getContainingLocation() == entity.getContainingLocation()) {
+            field.course = course(track);
             field.place(this, MortarShotScript.predict(track, field.firstLand - field.elapsed));
         }
     }
@@ -139,7 +144,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         for (CampaignFleetAPI f : entity.getContainingLocation().getFleets()) {
             if (f.getBattle() != null || !field.isBurning(f.getLocation(), 0f)) continue;
 
-            ArtilleryStrike.drainCR(f, CR_LOSS_PER_SECOND, amount, BURN_ID, BURN_DESC);
+            ArtilleryStrike.burnCR(f, CR_LOSS_MULT, amount, BURN_ID, BURN_DESC);
             f.getStats().addTemporaryModMult(0.1f, BURN_ID, BURN_DESC, BURN_SPEED_MULT, f.getStats().getFleetwideMaxBurnMod());
             if (f.isPlayerFleet() && !burnReported) {
                 burnReported = true;

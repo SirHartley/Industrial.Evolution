@@ -24,11 +24,15 @@ public class NapalmField {
     public static final float CLUSTER_JITTER = 60f;
     public static final float CLUSTER_ROLL = 1.2f;
     public static final float GAP_KEEP = 360f;
-    public static final float END_SECONDS = 13.5f;
-    public static final float HEAT_END = 9.2f;
+    // shell glow, canister and trail size
+    public static final float SHELL_SIZE = 0.4f;
+    // seconds after the first landing; flames, smoke and fuel gobs are timed from HEAT_END
+    public static final float HEAT_END = 14.2f, HEAT_FADE = 2.6f;
+    public static final float END_SECONDS = HEAT_END + 4.3f;
 
-    // along the course, across the course
+    // along the course, across the course; TRIANGLE sits COURSE_LEAD ahead with the target in the gap, ON_TARGET burns on it and closes the way ahead
     private static final float[][] TRIANGLE = {{-350, -620}, {-350, 620}, {650, 0}};
+    private static final float[][] ON_TARGET = {{0, 0}, {520, -380}, {520, 380}};
     // x, y, radius of the three pools of one cluster
     private static final float[][][] SUBS = {
             {{-43, -127, 230}, {177, 43, 200}, {-133, 83, 170}},
@@ -81,6 +85,8 @@ public class NapalmField {
     public List<Splat> splats = new ArrayList<>();
     public float elapsed = 0f, firstLand, launchSeconds, revealSeconds, flight, height, course, velocity;
     public long seed;
+    // campaign aims ON_TARGET, combat keeps TRIANGLE
+    public boolean onTarget;
 
     transient private ArtyFx fx;
     transient private Random rng;
@@ -123,7 +129,8 @@ public class NapalmField {
 
     public void place(Host host, Vector2f predicted) {
         float c = (float) Math.cos(course), s = (float) Math.sin(course);
-        float ax = predicted.x + c * COURSE_LEAD * scale, ay = predicted.y + s * COURSE_LEAD * scale;
+        float lead = onTarget ? 0f : COURSE_LEAD, ax = predicted.x + c * lead * scale, ay = predicted.y + s * lead * scale;
+        float[][] layout = onTarget ? ON_TARGET : TRIANGLE;
         int[] order = {0, 1, 2};
         for (int i = 2; i > 0; i--) {
             int j = rng.nextInt(i + 1), k = order[i];
@@ -134,7 +141,7 @@ public class NapalmField {
         boolean fresh = pools.isEmpty();
         for (int i = 0; i < 3; i++) {
             float an = rng.nextFloat() * TAU, d = (float) Math.sqrt(rng.nextFloat()) * CLUSTER_JITTER * scale;
-            float tx = TRIANGLE[i][0] * scale, ty = TRIANGLE[i][1] * scale;
+            float tx = layout[i][0] * scale, ty = layout[i][1] * scale;
             float cx = ax + tx * c - ty * s + (float) Math.cos(an) * d;
             float cy = ay + tx * s + ty * c + (float) Math.sin(an) * d;
             clusters[i][0] = cx;
@@ -174,11 +181,11 @@ public class NapalmField {
     }
 
     public float heat() {
-        return 1f - sstep(6.6f, HEAT_END, tLand());
+        return 1f - sstep(HEAT_END - HEAT_FADE, HEAT_END, tLand());
     }
 
     private float smokeEnvelope() {
-        return 1f - sstep(9.2f, 12.8f, tLand());
+        return 1f - sstep(HEAT_END, HEAT_END + 3.6f, tLand());
     }
 
     private float reach() {
@@ -187,7 +194,7 @@ public class NapalmField {
 
     private float plume() {
         float t = tLand();
-        return sstep(0.6f, 3f, t) * (1f - sstep(10f, 13.3f, t));
+        return sstep(0.6f, 3f, t) * (1f - sstep(HEAT_END + 0.8f, HEAT_END + 4.1f, t));
     }
 
     private static float poolWidth(Pool q) {
@@ -238,7 +245,7 @@ public class NapalmField {
         if (s[3] < 0.5f && q.sub > 0) return;
         float[] p = shellState(q, elapsed - 0.02f);
         float angle = Misc.getAngleInDegrees(new Vector2f(p[0], p[1] + p[2]), new Vector2f(s[0], s[1] + s[2]));
-        host.trail(q.trailId, new Vector2f(s[0], s[1] + s[2]), angle, 36f, 10f, TRAIL, 0.65f, 0.43f);
+        host.trail(q.trailId, new Vector2f(s[0], s[1] + s[2]), angle, 36f * SHELL_SIZE, 10f * SHELL_SIZE, TRAIL, 0.65f, 0.43f);
     }
 
     private void split(Host host, int cluster) {
@@ -258,7 +265,7 @@ public class NapalmField {
         float a0 = rng.nextFloat() * TAU;
         for (int i = 0; i < n; i++) {
             float dist = r * (1.2f + rng.nextFloat() * 1.1f), gr = (i < 2 ? 62f + rng.nextFloat() * 20f : 30f + rng.nextFloat() * 28f) * scale;
-            addGob(host, q.x, q.y, a0 + i / (float) n * TAU + (rng.nextFloat() * 0.8f - 0.4f), dist, gr, 7.4f * (0.7f + rng.nextFloat() * 0.3f), q.cluster, false);
+            addGob(host, q.x, q.y, a0 + i / (float) n * TAU + (rng.nextFloat() * 0.8f - 0.4f), dist, gr, (HEAT_END - 1.8f) * (0.7f + rng.nextFloat() * 0.3f), q.cluster, false);
         }
 
         if (!vis) return;
@@ -284,7 +291,7 @@ public class NapalmField {
             p.fin = 0f;
             p.fout = 0.4f;
         }
-        f.haze(q.x, q.y, q.r * 1.4f, 4.5f, 11f);
+        f.haze(q.x, q.y, q.r * 1.4f, 4.5f, HEAT_END + 1.8f);
     }
 
     private boolean keepsOut(int cluster, float x, float y) {
@@ -396,7 +403,7 @@ public class NapalmField {
         f.sparks(px, py, 8, FLARE_SPARK, 220f, 560f, 0.5f, 6f, SPARK_END, 2.6f);
         f.rip(px, py, z * 1.6f, 0.3f, 18f, 7f);
         f.shakeAtLeast(0.16f);
-        float life = Math.min(4.5f, 8.4f - tLand());
+        float life = Math.min(4.5f, HEAT_END - 0.8f - tLand());
         if (f.rnd() < 0.4f && life > 1.6f) addGob(host, px, py, a + f.r(-0.6f, 0.6f), q.r * f.r(0.7f, 1.4f), f.r(24, 44) * scale, life * f.r(0.6f, 1f), q.cluster, true);
     }
 
@@ -520,7 +527,7 @@ public class NapalmField {
             boolean split = s[3] > 0.5f;
             if (!split && q.sub > 0) continue;
             float[] p = shellState(q, elapsed - 0.03f);
-            float sc = (1f + s[2] / height * 0.7f) * (split ? 0.8f : 1.45f);
+            float sc = (1f + s[2] / height * 0.7f) * (split ? 0.8f : 1.45f) * SHELL_SIZE;
             float an = (float) Math.atan2(s[1] + s[2] - (p[1] + p[2]), s[0] - p[0]);
             shellGlow(s[0], s[1] + s[2], SHELL, 50f * sc, 0.9f * alpha);
             sprite(canister, s[0], s[1] + s[2], 24f * sc, 32f * sc, an - (float) Math.PI / 2f, null, alpha, false);
