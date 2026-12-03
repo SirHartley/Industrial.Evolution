@@ -12,6 +12,8 @@ import org.lwjgl.util.vector.Vector2f;
 import java.util.HashSet;
 import java.util.Set;
 
+import static data.scripts.weapons.ai.IndEvo_mortarProjectileAI.EXPLOSION_MAX_DAMAGE;
+import static data.scripts.weapons.ai.IndEvo_mortarProjectileAI.EXPLOSION_MIN_DAMAGE;
 import static indevo.industries.artillery.projectiles.ConcussiveShotEntity.*;
 
 // combat side of the concussive artillery: three blade outlines, then a wave down each blade that shoves ships and kills missile engines
@@ -108,6 +110,10 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
 
         push(s, apex, SHOVE[size] * fall * (blocked ? SHIELD_SHOVE_MULT : 1f));
         if (blocked && FLUX[size] > 0f) s.getFluxTracker().increaseFlux(FLUX[size] * fall, true);
+        if (!blocked) {
+            float dmg = EXPLOSION_MIN_DAMAGE + (EXPLOSION_MAX_DAMAGE - EXPLOSION_MIN_DAMAGE) * (1f - Math.min(d, LENGTH) / LENGTH);
+            Global.getCombatEngine().applyDamage(s, s.getLocation(), dmg, DamageType.HIGH_EXPLOSIVE, 0f, true, false, source, false);
+        }
         hitFx(fx, s.getLocation());
     }
 
