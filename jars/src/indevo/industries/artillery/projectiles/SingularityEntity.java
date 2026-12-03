@@ -72,8 +72,6 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             seed = (long) (Math.random() * Long.MAX_VALUE);
             center = getAnticipatedTargetLoc(p.target);
             entity.setLocation(center.x, center.y);
-            // init runs inside addCustomEntity, before the entity has a location
-            MortarProjectileEntityPlugin.warnFleetsAround(origin.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f);
         }
     }
 
@@ -113,6 +111,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         Vector2f muzzle = Misc.getUnitVectorAtDegreeAngle(aim);
         f.origin.set(origin.getLocation().x + muzzle.x * StationFireEffect.MUZZLE_DIST, origin.getLocation().y + muzzle.y * StationFireEffect.MUZZLE_DIST);
 
+        if (elapsed < COLLAPSE) MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f - elapsed);
         if (elapsed < BEAM) ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim, BEAM - elapsed);
         if (at(t0, BEAM)) ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim);
 

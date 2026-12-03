@@ -100,6 +100,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         field.origin.set(origin.getLocation());
 
         if (!revealed && field.elapsed + amount >= field.revealSeconds) reveal();
+        if (revealed) warnFleets();
 
         if (!launched) {
             float angle = Misc.getAngleInDegrees(origin.getLocation(), field.cluster(2));
@@ -120,8 +121,12 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         if (!launched && track != null && track.isAlive() && track.getContainingLocation() == entity.getContainingLocation()) {
             field.place(this, MortarShotScript.predict(track, field.firstLand - field.elapsed));
         }
+    }
 
+    // every frame until the heat ends so fleets that arrive late steer clear too, once per fleet and cluster
+    private void warnFleets() {
         float until = field.firstLand - field.elapsed + NapalmField.HEAT_END;
+        if (until <= 0f) return;
         for (int i = 0; i < 3; i++) {
             MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId() + "_" + i,
                     field.cluster(i), 450f, until);
