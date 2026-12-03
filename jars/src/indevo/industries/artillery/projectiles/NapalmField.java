@@ -24,6 +24,8 @@ public class NapalmField {
     public static final float CLUSTER_JITTER = 60f;
     public static final float CLUSTER_ROLL = 1.2f;
     public static final float GAP_KEEP = 360f;
+    // shell glow, canister and trail size
+    public static final float SHELL_SIZE = 0.4f;
     // seconds after the first landing; flames, smoke and fuel gobs are timed from HEAT_END
     public static final float HEAT_END = 14.2f, HEAT_FADE = 2.6f;
     public static final float END_SECONDS = HEAT_END + 4.3f;
@@ -243,7 +245,7 @@ public class NapalmField {
         if (s[3] < 0.5f && q.sub > 0) return;
         float[] p = shellState(q, elapsed - 0.02f);
         float angle = Misc.getAngleInDegrees(new Vector2f(p[0], p[1] + p[2]), new Vector2f(s[0], s[1] + s[2]));
-        host.trail(q.trailId, new Vector2f(s[0], s[1] + s[2]), angle, 36f, 10f, TRAIL, 0.65f, 0.43f);
+        host.trail(q.trailId, new Vector2f(s[0], s[1] + s[2]), angle, 36f * SHELL_SIZE, 10f * SHELL_SIZE, TRAIL, 0.65f, 0.43f);
     }
 
     private void split(Host host, int cluster) {
@@ -525,7 +527,7 @@ public class NapalmField {
             boolean split = s[3] > 0.5f;
             if (!split && q.sub > 0) continue;
             float[] p = shellState(q, elapsed - 0.03f);
-            float sc = (1f + s[2] / height * 0.7f) * (split ? 0.8f : 1.45f);
+            float sc = (1f + s[2] / height * 0.7f) * (split ? 0.8f : 1.45f) * SHELL_SIZE;
             float an = (float) Math.atan2(s[1] + s[2] - (p[1] + p[2]), s[0] - p[0]);
             shellGlow(s[0], s[1] + s[2], SHELL, 50f * sc, 0.9f * alpha);
             sprite(canister, s[0], s[1] + s[2], 24f * sc, 32f * sc, an - (float) Math.PI / 2f, null, alpha, false);
