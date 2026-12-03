@@ -29,8 +29,10 @@ import org.lwjgl.util.vector.Vector2f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static iecheck.ArtilleryChecks.*;
 
@@ -53,6 +55,7 @@ public final class ArtyNewChecks {
         concussive(steps);
         napalm(steps);
         singularity(steps);
+        mortarAvoid(steps);
         steps.add(c -> {
             Colony.setting(Setting.FOG_WEATHER, "Default Fidelity");
             for (Setting s : new Setting[]{Setting.ARTILLERY_VISION_WEIGHT_LIGHTHOUSE, Setting.ARTILLERY_VISION_WEIGHT_DRONES, Setting.ARTILLERY_VISION_WEIGHT_SEARCHLIGHT}) Colony.setting(s, 1.0);
@@ -463,7 +466,7 @@ public final class ArtyNewChecks {
             c.expect(cr(safe) > 0.699f && !burnMod(safe), "N5 fleet away from the fire untouched (cr " + cr(safe) + ")");
             float min = val.get("aiMin");
             c.note("N6 crossing npc fleet: " + val.get("aiStart") + " su from cluster 1 at reveal, closest to any cluster " + min + " su, now at " + fleet(c, s, "ai").getLocation() + ", avoid scripts seen " + val.getOrDefault("aiWarned", 0f) + " of 3 (avoid radius 450)");
-            c.expect(min > 440f, "N6 npc fleet flying across the volley keeps out of the clusters (closest " + min + " su)");
+            c.expect(min > 530f, "N6 npc fleet flying across the volley keeps outside radius + 100 of the clusters (closest " + min + " su, want 550)");
             c.shot(key + "-burn");
         });
         // R: save and load in the middle of the burn
@@ -508,6 +511,11 @@ public final class ArtyNewChecks {
             c.expect(!burnMod(burn), "N8 max burn mod gone after the heat");
             val.put("cr1", cr(burn));
             c.shot(key + "-smoke");
+            CampaignFleetAPI ai = fleet(c, s, "ai");
+            c.until(() -> reactionKeys(ai) == 0, 0.3f, "N8 avoid keys expire when the heat ends");
+        });
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
             c.until(() -> count(s, NapalmVolleyEntity.ENTITY_ID) == 0, 1.5f, "N8 napalm entity expires after the smoke");
         });
         steps.add(c -> {
@@ -517,6 +525,63 @@ public final class ArtyNewChecks {
             dropToken(s, key + "_t1");
         });
         lowFiVolley(steps, key, NAPALM, NapalmVolleyEntity.ENTITY_ID, e -> ((NapalmVolleyEntity) e).field.tLand() >= 2f);
+    }
+
+    static int reactionKeys(CampaignFleetAPI f) {
+        int n = 0;
+        for (String k : f.getMemoryWithoutUpdate().getKeys()) if (k.startsWith(MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY)) n++;
+        return n;
+    }
+
+    // ---------------------------------------------------------------- mortar avoidance
+
+    private static void mortarAvoid(List<Step> steps) {
+        String key = "nm";
+        steps.add(c -> setup(c, key, MORTAR));
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
+            SectorEntityToken st = station(s);
+            st.setDiscoverable(false);
+            Vector2f tl = at(st, 0f, 3500f);
+            SectorEntityToken target = token(s, "ieart_" + key + "_t1", tl);
+            pin(target, () -> tl);
+            where.put("target", tl);
+            pinPlayer(() -> new Vector2f(tl.x, tl.y - 1200f));
+            wide(4f);
+            realTime();
+            fx = new Fx(st, planet(s, 1));
+            attack(st).forceTarget(target, 30f);
+            c.until(() -> count(s, projectile(MORTAR)) > 0, 1f, "M1 mortar shells spawned", fx::sample);
+        });
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
+            Vector2f tl = where.get("target");
+            CampaignFleetAPI ai = crosser(c, s, "mai", new Vector2f(tl.x + 1200f, tl.y), new Vector2f(tl.x - 2500f, tl.y));
+            val.put("mMin", Float.MAX_VALUE);
+            val.put("mWarned", 0f);
+            Set<String> warned = new HashSet<>();
+            c.until(() -> count(s, projectile(MORTAR)) == 0, 1.5f, "M2 mortar shells land", () -> {
+                fx.sample();
+                for (SectorEntityToken t : entities(s, projectile(MORTAR))) {
+                    if (!(t.getCustomPlugin() instanceof MortarProjectileEntityPlugin p) || !ai.getMemoryWithoutUpdate().contains(MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + t.getId())) continue;
+                    warned.add(t.getId());
+                    val.put("mWarned", (float) warned.size());
+                    val.put("mMin", Math.min(val.get("mMin"), Misc.getDistance(p.target, ai.getLocation())));
+                }
+            });
+        });
+        steps.add(c -> {
+            CampaignFleetAPI ai = fleet(c, sys(c, key), "mai");
+            float min = val.get("mMin"), want = Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() + 100f;
+            c.note("M3 crossing npc fleet warned by " + val.get("mWarned") + " shells, closest to a warned shell's target " + min + " su (want " + want + ")");
+            c.expect(val.get("mWarned") > 0f, "M3 npc fleet flying across the mortar target is warned");
+            c.expect(min > want - 20f, "M3 warned npc fleet keeps outside radius + 100 of the mortar targets (" + min + ")");
+            c.until(() -> reactionKeys(ai) == 0, 0.3f, "M3 mortar avoid keys expire after impact");
+        });
+        steps.add(c -> {
+            dropToken(sys(c, key), key + "_t1");
+            unpinAll();
+        });
     }
 
     static void cross(NapalmVolleyEntity e, CampaignFleetAPI ai) {
