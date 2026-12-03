@@ -65,6 +65,14 @@ public final class ArtilleryStrike {
     }
 
     // continuous loss, crPerSecond as a fraction (0.01 is 1% per second)
+    // hull fraction per second on random spots of every ship, stops at 1% hull like damage
+    public static void burnHull(CampaignFleetAPI fleet, float fractionPerSecond, float amount) {
+        for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
+            float hull = member.getStatus().getHullFraction(), loss = Math.min(fractionPerSecond * amount, hull - 0.01f);
+            if (loss > 0f) member.getStatus().applyHullFractionDamage(loss);
+        }
+    }
+
     // the star corona's drain (StarCoronaTerrainPlugin.applyEffect): recovery stops and each ship loses lossMult times its base recovery per day
     public static void burnCR(CampaignFleetAPI fleet, float lossMult, float amount, String id, String desc) {
         float days = Global.getSector().getClock().convertToDays(amount);
