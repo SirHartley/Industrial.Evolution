@@ -65,10 +65,13 @@ public final class ArtilleryStrike {
     }
 
     // continuous loss, crPerSecond as a fraction (0.01 is 1% per second)
-    // hull fraction per second on random spots of every ship, stops at 1% hull like damage
+    // hull fraction per second on random spots of every ship, stops at 1% hull like damage; adds the repair rate since repairs keep running, as burnCR adds recovery
     public static void burnHull(CampaignFleetAPI fleet, float fractionPerSecond, float amount) {
+        float days = Global.getSector().getClock().convertToDays(amount);
         for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
-            float hull = member.getStatus().getHullFraction(), loss = Math.min(fractionPerSecond * amount, hull - 0.01f);
+            float loss = fractionPerSecond * amount;
+            if (member.canBeRepaired()) loss += member.getRepairTracker().getRepairRatePerDay() * days;
+            loss = Math.min(loss, member.getStatus().getHullFraction() - 0.01f);
             if (loss > 0f) member.getStatus().applyHullFractionDamage(loss);
         }
     }
