@@ -51,7 +51,7 @@ Concussive, napalm and singularity fire a placeholder shot that hands over to a 
 | `IndEvo_artillery_railgun` | ballistic large, `SYSTEM` | `everyFrameEffect` `IndEvo_targetingBeamEffect`; proj `IndEvo_railgun_projectile` (no script) | `skins/IndEvo_artilleryStation_railgun.skin:17` |
 | `IndEvo_artillery_missile` | missile large, `SYSTEM` | proj `IndEvo_missile_projectile` (missile): on fire effect, AI from `ModPlugin.pickMissileAI` | `skins/IndEvo_artilleryStation_missile.skin:17` |
 | `IndEvo_artillery_concussive` | missile large, `SYSTEM` | proj `IndEvo_concussive_projectile` (missile, collision `NONE`): on fire `IndEvo_mortarProjectileOnFireEffect`, AI from `ModPlugin.pickMissileAI` | `skins/IndEvo_artilleryStation_concussive.skin:17` |
-| `IndEvo_artillery_napalm` | ballistic large, `SYSTEM` | proj `IndEvo_napalm_projectile` (collision `NONE`): on fire `IndEvo_napalmOnFireEffect` | `skins/IndEvo_artilleryStation_napalm.skin:17` |
+| `IndEvo_artillery_napalm` | ballistic large, `SYSTEM`; 3 shots stored, one back every 25 s, chargedown 18 s so a new volley comes once the last fire burns down (`HEAT_END` 14.2 s) | proj `IndEvo_napalm_projectile` (collision `NONE`): on fire `IndEvo_napalmOnFireEffect` | `skins/IndEvo_artilleryStation_napalm.skin:17` |
 | `IndEvo_artillery_singularity` | energy large, `SYSTEM` | proj `IndEvo_singularity_projectile` (collision `NONE`): on fire `IndEvo_singularityOnFireEffect` | `skins/IndEvo_artilleryStation_singularity.skin:17` |
 | `IndEvo_artillery_danger_minelayer` | missile small, hint `SYSTEM` | proj `IndEvo_artillery_danger_mine`, AI `IndEvo_dangerMineAI` | `IndEvo_DangerMines.add` only |
 
