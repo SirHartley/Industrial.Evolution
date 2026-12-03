@@ -65,9 +65,13 @@ public final class ArtilleryStrike {
     }
 
     // continuous loss, crPerSecond as a fraction (0.01 is 1% per second)
-    public static void drainCR(CampaignFleetAPI fleet, float crPerSecond, float amount, String id, String desc) {
+    // the star corona's drain (StarCoronaTerrainPlugin.applyEffect): recovery stops and each ship loses lossMult times its base recovery per day
+    public static void burnCR(CampaignFleetAPI fleet, float lossMult, float amount, String id, String desc) {
+        float days = Global.getSector().getClock().convertToDays(amount);
         for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
-            float loss = Math.min(member.getRepairTracker().getBaseCR(), crPerSecond * amount);
+            float recovery = member.getStats().getBaseCRRecoveryRatePercentPerDay().getModifiedValue();
+            float base = member.getStats().getBaseCRRecoveryRatePercentPerDay().getBaseValue();
+            float loss = Math.min(member.getRepairTracker().getBaseCR(), (recovery + base * lossMult) * days * 0.01f);
             if (loss > 0f) member.getRepairTracker().applyCREvent(-loss, id, desc);
         }
     }
