@@ -106,6 +106,34 @@ public final class ArtyDraw {
         GL11.glPopAttrib();
     }
 
+    // curved additive ribbon through n points with a width and alpha per point, texture like ribbon
+    public static void strip(SpriteAPI tex, float[] xs, float[] ys, float[] ws, float[] as, int n, float[] col, float alpha, float repeatLen, float scroll) {
+        if (alpha <= 0.002f || n < 2) return;
+
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        tex.bindTexture();
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+        GL11.glBegin(GL11.GL_QUAD_STRIP);
+        float v = scroll;
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+            float dx = xs[b] - xs[a], dy = ys[b] - ys[a], len = (float) Math.hypot(dx, dy);
+            if (len < 0.001f) len = 1f;
+            float nx = -dy / len * ws[i] / 2f, ny = dx / len * ws[i] / 2f;
+            if (i > 0) v += (float) Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) / repeatLen;
+            GL11.glColor4f(col[0] / 255f, col[1] / 255f, col[2] / 255f, Math.min(1f, alpha * as[i]));
+            GL11.glTexCoord2f(0f, v);
+            GL11.glVertex2f(xs[i] + nx, ys[i] + ny);
+            GL11.glTexCoord2f(1f, v);
+            GL11.glVertex2f(xs[i] - nx, ys[i] - ny);
+        }
+        GL11.glEnd();
+        GL11.glPopAttrib();
+    }
+
     public static void shellGlow(float x, float y, float[] col, float size, float alpha) {
         float w = size;
         sprite(glow, x, y, w, w, 0f, col, 0.5f * alpha, true);

@@ -263,6 +263,11 @@ public class SingularityField {
         fx.render(alpha);
     }
 
+    // flicker of the projector beam, shared with the station's draw in look
+    public static float flicker(float t) {
+        return 0.55f + 0.45f * (float) (Math.sin(t * 47f) * Math.sin(t * 31f));
+    }
+
     private void renderLock(float alpha) {
         if (elapsed > LOCK_1 && elapsed < OPEN) {
             float k = (elapsed - LOCK_1) / (OPEN - LOCK_1), s = 320f * (1.4f - 0.4f * Math.min(1f, k * 4f));
@@ -271,7 +276,7 @@ public class SingularityField {
 
         // the projector link: a thin flickering line from the station that opens the hole
         if (elapsed > BEAM && elapsed < OPEN) {
-            float k = (elapsed - BEAM) / (OPEN - BEAM), fl = 0.55f + 0.45f * (float) (Math.sin(elapsed * 47f) * Math.sin(elapsed * 31f));
+            float k = (elapsed - BEAM) / (OPEN - BEAM), fl = flicker(elapsed);
             Vector2f o = origin;
             ribbon(foggy, o.x, o.y, center.x, center.y, 5f + 9f * k, BEAM_COL, 0.5f * fl * Math.min(1f, k * 4f) * alpha, 320f, -elapsed * 6f);
             shellGlow(center.x, center.y, BEAM_GLOW, 30f + 90f * k, (0.5f + 0.5f * fl) * alpha);
