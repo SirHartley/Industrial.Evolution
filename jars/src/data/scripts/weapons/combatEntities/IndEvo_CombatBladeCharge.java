@@ -22,7 +22,8 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
     public static final float LENGTH = 2500f;
     public static final float WARNING = 2.5f;
     public static final float WAVE = 0.55f;
-    public static final float MINE_STEP = 330f;
+    public static final float MINE_NEAR = 300f;
+    public static final int MAX_MINES = 64;
     public static final float SHIELD_SHOVE_MULT = 0.25f;
     // hard flux on a shield that faces the wave: fighter, frigate, destroyer, cruiser, capital
     public static final float[] FLUX = {0f, 1200f, 2000f, 3500f, 5000f};
@@ -30,22 +31,12 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
     private final Vector2f apex;
     private final float axis;
     private final Set<CombatEntityAPI> hit = new HashSet<>();
-    private final float[] mineDist = new float[64];
     private boolean burst = false;
 
     public IndEvo_CombatBladeCharge(ShipAPI source, Vector2f apex, float axisRad) {
         super(source);
         this.apex = new Vector2f(apex);
         this.axis = axisRad;
-
-        float half = (float) Math.tan(BLADE_HALF);
-        for (float off : new float[]{-BLADE_SPREAD, 0f, BLADE_SPREAD}) {
-            for (float d = MINE_STEP; d <= LENGTH; d += MINE_STEP) {
-                if (mines.size() >= mineDist.length) break;
-                mineDist[mines.size()] = d;
-                mines.add(source, at(axis + off, d), Math.max(120f, d * half) + 60f);
-            }
-        }
     }
 
     public static void spawn(ShipAPI source, Vector2f apex, float axisRad) {
@@ -59,7 +50,7 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
     @Override
     protected void tick(float amount) {
         if (!burst) {
-            for (int i = 0; i < mines.size(); i++) mines.update(i, WARNING + mineDist[i] / LENGTH * WAVE - time);
+            placeMines();
             if (time >= WARNING) burst();
             return;
         }
@@ -83,6 +74,31 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
             if (!m.isFizzling() && !m.isFading()) m.flameOut();
             push(m, apex, SHOVE[0] * fall(d));
         }
+    }
+
+    // one mine per ship and blade on the nearest axis point, sized to the blade: a row of overlapping circles left the ai no free heading
+    private void placeMines() {
+        float half = (float) Math.tan(BLADE_HALF);
+        int n = 0;
+
+        for (ShipAPI s : Global.getCombatEngine().getShips()) {
+            if (!s.isAlive() || s.isFighter() || isImmune(s)) continue;
+            float rx = s.getLocation().x - apex.x, ry = s.getLocation().y - apex.y, r = s.getCollisionRadius();
+
+            for (float off : new float[]{-BLADE_SPREAD, 0f, BLADE_SPREAD}) {
+                float cos = (float) Math.cos(axis + off), sin = (float) Math.sin(axis + off);
+                float along = rx * cos + ry * sin;
+                if (along < -r || along > LENGTH + r || n >= MAX_MINES) continue;
+
+                float d = Math.max(0f, Math.min(LENGTH, along));
+                float reach = d * half;
+                if (Math.abs(rx * sin - ry * cos) > reach + r + MINE_NEAR) continue;
+
+                mines.set(n++, source, at(axis + off, d), IndEvo_DangerMines.aiRange(reach), WARNING + d / LENGTH * WAVE - time);
+            }
+        }
+
+        mines.trim(n);
     }
 
     // distance from the apex if the entity is inside a blade and the wave reached it, else -1
