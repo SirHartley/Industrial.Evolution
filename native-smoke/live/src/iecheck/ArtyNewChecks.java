@@ -592,6 +592,9 @@ public final class ArtyNewChecks {
             c.expect(moved(c, s, "out") < 1f && moved(c, s, "far") < 1f, "S5 fleets outside PULL_RANGE stay (" + moved(c, s, "out") + ", " + moved(c, s, "far") + ")");
             c.near(Misc.getDistance(center, fleet(c, s, "core").getLocation()), 0f, 1f, "S5 swallowed fleet is held on the centre");
             c.shot(key + "-unstable");
+        });
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
             val.put("coreCr", cr(fleet(c, s, "core")));
             val.put("coreHull", hull(fleet(c, s, "core")));
             keep.put("nsEntity", ent(s, SingularityEntity.ENTITY_ID).getId());

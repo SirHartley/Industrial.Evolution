@@ -497,6 +497,7 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
         }
         if (since >= SingularityField.COLLAPSE - 0.2f && once("preCollapse")) {
             num.put("outD", Misc.getDistance(center, dummies.get("out").getLocation()));
+            num.put("outHc", health(dummies.get("out")));
             for (String k : List.of("small", "big")) num.put(k + "Dc", Misc.getDistance(center, dummies.get(k).getLocation()));
         }
         if (since >= SingularityField.COLLAPSE + 0.3f && once("shotCollapse")) shot("bs-collapse");
@@ -509,7 +510,9 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
                 c.note("B singularity " + k + " was " + d + " su from the centre at collapse, hull+armor change " + dh);
                 if (d < IndEvo_CombatSingularity.COLLAPSE_RADIUS * 0.5f) c.expect(dh < -500f, "B singularity collapse damages a ship at " + d + " su (" + dh + ")");
             }
-            c.expect(health(out) >= num.get("outH") - 1f, "B singularity ship outside COLLAPSE_RADIUS undamaged");
+            // station guns and fighters keep shooting the dummies, only collapse sized damage counts
+            float outDh = health(out) - num.get("outHc");
+            c.expect(outDh > -300f, "B singularity ship outside COLLAPSE_RADIUS takes no collapse damage (" + outDh + ")");
             c.expect(station == null || Misc.getDistance(station.getLocation(), stationStart) < 5f, "B singularity station not moved (" + (station == null ? 0f : Misc.getDistance(station.getLocation(), stationStart)) + ")");
             shot("bs-after");
         }
