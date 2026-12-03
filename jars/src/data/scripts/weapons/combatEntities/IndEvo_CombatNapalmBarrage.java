@@ -38,7 +38,7 @@ public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect imp
         field.setup(this, from, predicted, course, MIN_WARNING, MIN_LAUNCH_DELAY);
         field.revealSeconds = 0f;
 
-        for (NapalmField.Pool q : field.pools) mines.add(source, new Vector2f(q.x, q.y), q.r * 1.1f + 60f);
+        for (NapalmField.Pool q : field.pools) mines.add(source, new Vector2f(q.x, q.y), IndEvo_DangerMines.aiRange(q.r + 60f));
     }
 
     public static void spawn(ShipAPI source, WeaponAPI weapon, Vector2f target, Vector2f targetVel) {

@@ -23,8 +23,6 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     public static final float COLLAPSE_DAMAGE = 4000f;
     public static final float COLLAPSE_MIN_DAMAGE = 1500f;
     public static final float FLING_RANGE = 1500f;
-    public static final int RING_MINES = 6;
-    public static final float RING_RADIUS = 800f;
     // pull taken by hull size: fighter, frigate, destroyer, cruiser, capital
     public static final float[] PULL_MULT = {1.4f, 1f, 0.8f, 0.6f, 0.45f};
 
@@ -38,11 +36,8 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         field = new SingularityField(center, (long) (Math.random() * Long.MAX_VALUE), null);
         field.origin.set(weapon != null ? weapon.getLocation() : source.getLocation());
 
-        mines.add(source, center, COLLAPSE_RADIUS + 150f);
-        for (int i = 0; i < RING_MINES; i++) {
-            float a = (float) (i / (float) RING_MINES * Math.PI * 2f);
-            mines.add(source, new Vector2f(center.x + (float) Math.cos(a) * RING_RADIUS, center.y + (float) Math.sin(a) * RING_RADIUS), PULL_RANGE - RING_RADIUS + 100f);
-        }
+        // one mine on the centre: a ship inside gets one blocked arc toward the hole and every heading out stays free
+        mines.add(source, center, IndEvo_DangerMines.aiRange(PULL_RANGE));
     }
 
     public static void spawn(ShipAPI source, WeaponAPI weapon, Vector2f center) {
