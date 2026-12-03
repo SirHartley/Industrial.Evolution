@@ -10,6 +10,7 @@ import com.fs.starfarer.api.util.Misc;
 import indevo.achievements.Achievements;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
+import indevo.industries.artillery.renderers.StationFireEffect;
 import indevo.industries.artillery.scripts.ArtilleryThrowScript;
 import indevo.industries.artillery.scripts.DroneNetScript;
 import indevo.industries.artillery.utils.ArtilleryStrike;
@@ -107,10 +108,12 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         SingularityField f = field();
         float t0 = elapsed;
         elapsed += amount;
-        f.origin.set(origin.getLocation());
+        float aim = Misc.getAngleInDegrees(origin.getLocation(), center);
+        Vector2f muzzle = Misc.getUnitVectorAtDegreeAngle(aim);
+        f.origin.set(origin.getLocation().x + muzzle.x * StationFireEffect.MUZZLE_DIST, origin.getLocation().y + muzzle.y * StationFireEffect.MUZZLE_DIST);
 
-        if (elapsed < OPEN) ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, Misc.getAngleInDegrees(origin.getLocation(), center), OPEN - elapsed);
-        if (at(t0, BEAM)) ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, Misc.getAngleInDegrees(origin.getLocation(), center));
+        if (elapsed < BEAM) ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim, BEAM - elapsed);
+        if (at(t0, BEAM)) ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim);
 
         f.advance(amount, this, visible());
         pullFleets(amount, f.pull());
