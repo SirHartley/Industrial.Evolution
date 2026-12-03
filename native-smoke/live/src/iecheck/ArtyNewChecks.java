@@ -814,6 +814,8 @@ public final class ArtyNewChecks {
         steps.add(c -> c.shot(key + "-lowfi"));
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
+            // the forced target stays for 30 days, without it the station refires before the volley ends
+            dropToken(s, key + "_lf");
             c.until(() -> count(s, entityId) == 0, 2f, "L " + type + " low fidelity volley ends");
         });
         steps.add(c -> {
