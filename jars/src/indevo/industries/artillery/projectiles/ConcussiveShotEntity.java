@@ -43,6 +43,7 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
     public static final float DUST_SECONDS = 3.4f;
     public static final float WARNING_ALPHA = 0.5f;
     public static final float WARNING_LINE = 4f;
+    public static final float WARNING_GAP = 190f, WARNING_SIGN_AT = 0.75f;
 
     private static final float[] TRAIL = {170, 195, 255}, SHELL = {190, 215, 255}, FRONT = {205, 224, 255}, BACK = {125, 160, 250}, PALE = {220, 232, 255}, GLOW = {235, 242, 255}, MOTE = {200, 220, 255}, DUST = {0.72f, 0.8f, 1f};
 
@@ -269,7 +270,7 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
         ArtyDraw.load();
 
         if (layer == CampaignEngineLayers.TERRAIN_7) {
-            renderWarning(alpha, viewport.getViewMult());
+            renderWarning(alpha);
             return;
         }
 
@@ -283,11 +284,10 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
         if (fx != null) fx.render(alpha);
     }
 
-    private void renderWarning(float alpha, float viewMult) {
+    private void renderWarning(float alpha) {
         if (!revealed || burst) return;
         float shown = elapsed - revealSeconds, warn = impactSeconds - revealSeconds;
-        if (shown <= 0f) return;
-        renderBlades(apex, axis, BLADE_LENGTH, Math.min(1f, shown / warn), clamp(shown / (0.1f * warn), 0f, 1f) * alpha, viewMult);
+        renderBlades(apex, axis, BLADE_LENGTH, Math.min(1f, shown / warn), warnFade(shown, warn) * alpha);
     }
 
     public static void renderDust(Vector2f apex, float axis, float length, float dt, float time, float alpha) {
@@ -299,19 +299,19 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
         }
     }
 
-    // plain line art in the mortar reticule's colour rule, no fill and no pulse; k is the warning progress
-    public static void renderBlades(Vector2f apex, float axis, float length, float k, float fade, float viewMult) {
+    // plain line art in the mortar reticule's colour rule: three open wedges that start clear of the apex marker; k is the warning progress
+    public static void renderBlades(Vector2f apex, float axis, float length, float k, float fade) {
         float a = WARNING_ALPHA * fade;
+        if (a <= 0.002f) return;
         float[] col = {255, 200 * (1f - k), 100 * (1f - k)};
 
         for (float off : new float[]{-BLADE_SPREAD, 0f, BLADE_SPREAD}) {
             float d = axis + off;
-            sprite(danger, apex.x + (float) Math.cos(d) * length * 0.62f, apex.y + (float) Math.sin(d) * length * 0.62f, 110f, 110f, 0f, col, a * 1.4f, true);
+            sprite(danger, apex.x + (float) Math.cos(d) * length * WARNING_SIGN_AT, apex.y + (float) Math.sin(d) * length * WARNING_SIGN_AT, 110f, 110f, 0f, col, a * 1.4f, true);
             for (int sg = -1; sg <= 1; sg += 2) {
-                float an = d + sg * BLADE_HALF;
-                line(apex.x, apex.y, apex.x + (float) Math.cos(an) * length, apex.y + (float) Math.sin(an) * length, WARNING_LINE, col, a);
+                float c = (float) Math.cos(d + sg * BLADE_HALF), s = (float) Math.sin(d + sg * BLADE_HALF);
+                line(apex.x + c * WARNING_GAP, apex.y + s * WARNING_GAP, apex.x + c * length, apex.y + s * length, WARNING_LINE, col, a);
             }
-            arc(apex.x, apex.y, length, d - BLADE_HALF, d + BLADE_HALF, WARNING_LINE, col, a, 0, 0f, viewMult);
         }
         sprite(missileTarget, apex.x, apex.y, 150f, 150f, axis - (float) Math.PI / 2f, col, a * 0.8f, true);
     }

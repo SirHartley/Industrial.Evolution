@@ -3,6 +3,7 @@ package data.scripts.weapons.combatEntities;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.combat.*;
 import com.fs.starfarer.api.util.Misc;
+import indevo.industries.artillery.vfx.ArtyDraw;
 import org.dark.shaders.distortion.DistortionShader;
 import org.dark.shaders.distortion.RippleDistortion;
 import org.lazywizard.lazylib.MathUtils;
@@ -138,7 +139,7 @@ public class IndEvo_CombatBladeCharge extends IndEvo_ArtilleryCombatEffect {
     protected void renderWarning(float alpha, float viewMult) {
         if (burst) return;
         float k = Math.min(1f, time / WARNING);
-        renderBlades(apex, axis, LENGTH, k, Math.min(1f, time / (0.1f * WARNING)) * alpha, viewMult);
+        renderBlades(apex, axis, LENGTH, k, ArtyDraw.warnFade(time, WARNING) * alpha);
     }
 
     @Override
