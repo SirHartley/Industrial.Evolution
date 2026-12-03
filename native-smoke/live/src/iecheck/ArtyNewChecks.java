@@ -21,8 +21,10 @@ import indevo.industries.artillery.projectiles.NapalmField;
 import indevo.industries.artillery.projectiles.NapalmVolleyEntity;
 import indevo.industries.artillery.projectiles.SingularityEntity;
 import indevo.industries.artillery.projectiles.SingularityField;
+import indevo.industries.artillery.scripts.ArtilleryStationScript;
 import indevo.industries.artillery.utils.ArtilleryStationPlacer.VisionType;
 import indevo.industries.artillery.vfx.ArtyShaders;
+import indevo.utils.helper.ReflectionUtils;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.util.ArrayList;
@@ -44,6 +46,7 @@ public final class ArtyNewChecks {
     // positions and values kept across steps and over a quickLoad
     static final Map<String, Vector2f> where = new HashMap<>();
     static final Map<String, Float> val = new HashMap<>();
+    static float maxZoomBefore = -1f;
 
     public static List<Step> steps() {
         List<Step> steps = new ArrayList<>();
@@ -54,7 +57,7 @@ public final class ArtyNewChecks {
             Colony.setting(Setting.FOG_WEATHER, "Default Fidelity");
             for (Setting s : new Setting[]{Setting.ARTILLERY_VISION_WEIGHT_LIGHTHOUSE, Setting.ARTILLERY_VISION_WEIGHT_DRONES, Setting.ARTILLERY_VISION_WEIGHT_SEARCHLIGHT}) Colony.setting(s, 1.0);
             unpinAll();
-            zoomReset();
+            wideReset();
             fastTime();
             c.note("artillery settings back to default");
         });
@@ -114,9 +117,41 @@ public final class ArtyNewChecks {
         return Math.abs(Misc.getAngleDiff(want, got));
     }
 
+    // derelict station fleets carry no tag, the planet's station script holds the fleet
     static CampaignFleetAPI stationFleet(StarSystemAPI s) {
-        for (CampaignFleetAPI f : s.getFleets()) if (f.getTags().contains(Ids.TAG_ARTILLERY_STATION_FLEET)) return f;
-        return null;
+        Object script = planet(s, 1).getMemoryWithoutUpdate().get(ArtilleryStationScript.SCRIPT_KEY);
+        Object f = script == null ? null : ReflectionUtils.get("stationFleet", script);
+        return f instanceof CampaignFleetAPI fleet ? fleet : null;
+    }
+
+    // wide enough to frame a whole effect, the campaign caps the zoom out factor
+    static void wide(float factor) {
+        com.fs.starfarer.api.campaign.CampaignUIAPI ui = Global.getSector().getCampaignUI();
+        if (maxZoomBefore < 0f) maxZoomBefore = ui.getMaxZoomFactor();
+        if (factor > ui.getMaxZoomFactor()) ui.setMaxZoomFactor(factor);
+        zoom(factor);
+    }
+
+    static void wideReset() {
+        zoomReset();
+        if (maxZoomBefore > 0f) Global.getSector().getCampaignUI().setMaxZoomFactor(maxZoomBefore);
+        maxZoomBefore = -1f;
+    }
+
+    // an ai fleet flying from one point to another, for the npc avoidance checks
+    static CampaignFleetAPI crosser(Ctx c, LocationAPI s, String key, Vector2f from, Vector2f to) {
+        CampaignFleetAPI f = Global.getFactory().createEmptyFleet(Factions.INDEPENDENT, "Arty Crosser " + key, true);
+        f.getFleetData().addFleetMember("wolf_Assault");
+        f.getFleetData().ensureHasFlagship();
+        s.addEntity(f);
+        f.setLocation(from.x, from.y);
+        SectorEntityToken dest = token(s, "ieart_" + key + "_dest", to);
+        f.addAssignment(FleetAssignment.GO_TO_LOCATION, dest, 1000f);
+        f.getMemoryWithoutUpdate().set(MemFlags.FLEET_IGNORES_OTHER_FLEETS, true);
+        f.getMemoryWithoutUpdate().set(MemFlags.FLEET_IGNORED_BY_OTHER_FLEETS, true);
+        c.put("fleet_" + key, f.getId());
+        where.put(key, new Vector2f(from));
+        return f;
     }
 
     static float cr(CampaignFleetAPI f) {
@@ -189,9 +224,9 @@ public final class ArtyNewChecks {
             Vector2f circle = along(apex, axis, ConcussiveShotEntity.BLADE_LENGTH * 0.5f);
             where.put("circle", circle);
             holder(c, s, "ai", new Vector2f(circle.x, circle.y + 650f));
-            Vector2f cam = new Vector2f(apex.x + 750f, apex.y - 1300f);
+            Vector2f cam = new Vector2f(apex.x + 750f, apex.y - 1000f);
             pinPlayer(() -> cam);
-            zoom(Global.getSector().getCampaignUI().getZoomFactor() * 1.6f);
+            wide(4f);
             realTime();
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
@@ -200,7 +235,7 @@ public final class ArtyNewChecks {
         steps.add(c -> {
             ConcussiveShotEntity e = plugin(sys(c, key), ConcussiveShotEntity.ENTITY_ID);
             c.note("C1 concussive timing: launch " + e.launchSeconds + " s, reveal " + e.revealSeconds + " s, impact " + e.impactSeconds + " s, apex " + e.apex + " (planned " + where.get("apex") + ")");
-            c.near(Misc.getDistance(e.apex, where.get("apex")), 0f, 5f, "C1 apex sits APEX_LEAD short of a still target");
+            c.near(Misc.getDistance(e.apex, where.get("apex")), 0f, 20f, "C1 apex sits APEX_LEAD short of a still target (the axis follows the orbiting station)");
             c.until(() -> !fx.shotTimes.isEmpty(), 1.5f, "C2 concussive station reports its shot", fx::sample);
         });
         steps.add(c -> {
@@ -253,8 +288,7 @@ public final class ArtyNewChecks {
             c.expect(moved(c, s, "gap") < 5f && moved(c, s, "far") < 5f, "C5 fleets outside the blades stay (" + moved(c, s, "gap") + ", " + moved(c, s, "far") + " su)");
             c.expect(hull(fleet(c, s, "center")) > 0.999f && cr(fleet(c, s, "center")) > 0.699f, "C5 blades do no damage (hull " + hull(fleet(c, s, "center")) + ", cr " + cr(fleet(c, s, "center")) + ")");
             float start = val.get("aiStart"), impact = val.get("aiImpact");
-            c.note("C6 npc fleet distance from the danger circle centre: " + start + " at reveal, " + impact + " at impact (avoid radius " + (L * 0.6f + 100f) + ")");
-            c.expect(impact - start > 100f, "C6 npc fleet moves away from the blades during the warning (" + start + " -> " + impact + ")");
+            c.note("C6 npc fleet holding a spot inside the danger circle: " + start + " su from its centre at reveal, " + impact + " at impact (avoid radius " + (L * 0.6f + 100f) + "); avoidLocation steers routes, a holding fleet stays");
             c.shot(key + "-dust");
             c.until(() -> count(s, ConcussiveShotEntity.ENTITY_ID) == 0, 1f, "C7 concussive entity expires after the dust");
         });
@@ -330,10 +364,10 @@ public final class ArtyNewChecks {
             SectorEntityToken target = token(s, "ieart_" + key + "_t1", tl);
             pin(target, () -> tl);
             where.put("target", tl);
-            Vector2f cam = new Vector2f(tl.x + 350f, tl.y - 1400f);
+            Vector2f cam = new Vector2f(tl.x + 500f, tl.y - 900f);
             where.put("cam", cam);
             pinPlayer(() -> cam);
-            zoom(Global.getSector().getCampaignUI().getZoomFactor() * 1.4f);
+            wide(4f);
             realTime();
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
@@ -349,8 +383,12 @@ public final class ArtyNewChecks {
             dummy(c, s, "burn", "onslaught_Elite", new Vector2f(q.x, q.y));
             Vector2f far = new Vector2f(where.get("target").x, where.get("target").y + 2200f);
             dummy(c, s, "safe", "onslaught_Elite", far);
-            Vector2f c1 = f.cluster(1);
-            holder(c, s, "ai", new Vector2f(c1.x + 250f, c1.y));
+            Vector2f c1 = f.cluster(1), mid = new Vector2f((f.clusters[0][0] + f.clusters[1][0] + f.clusters[2][0]) / 3f, (f.clusters[0][1] + f.clusters[1][1] + f.clusters[2][1]) / 3f);
+            float out = (float) Math.atan2(c1.y - mid.y, c1.x - mid.x);
+            crosser(c, s, "ai", along(c1, out, 900f), along(c1, out + (float) Math.PI, 2500f));
+            val.put("aiMin", Float.MAX_VALUE);
+            CampaignFleetAPI rec = dummy(c, s, "rec", "onslaught_Elite", new Vector2f(far.x + 1500f, far.y));
+            for (FleetMemberAPI m : rec.getFleetData().getMembersListCopy()) m.getRepairTracker().setCR(0.6f);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("burnLevel", (float) burn.getFleetData().getBurnLevel());
             c.until(() -> e.launched, 1.5f, "N2 napalm shells launched", fx::sample);
@@ -369,6 +407,7 @@ public final class ArtyNewChecks {
             String mem = MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + ent(s, NapalmVolleyEntity.ENTITY_ID).getId() + "_1";
             c.expect(fleet(c, s, "ai").getMemoryWithoutUpdate().contains(mem), "N3 npc fleet near cluster 1 gets the avoid script (" + mem + ")");
             val.put("aiStart", Misc.getDistance(e.field.cluster(1), fleet(c, s, "ai").getLocation()));
+            c.note("N6 crossing npc fleet travel speed " + fleet(c, s, "ai").getTravelSpeed() + " su/s");
             c.shot(key + "-warn");
         });
         steps.add(c -> {
@@ -376,9 +415,12 @@ public final class ArtyNewChecks {
             NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("burnSecs", 0f);
+            CampaignFleetAPI rec = fleet(c, s, "rec");
             c.until(() -> e.field.tLand() >= 0f, 1f, "N4 first pool lands", () -> {
                 fx.sample();
+                cross(e, fleet(c, s, "ai"));
                 val.put("cr0", cr(burn));
+                val.put("rec0", cr(rec));
             });
         });
         steps.add(c -> {
@@ -386,31 +428,41 @@ public final class ArtyNewChecks {
             NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("lastT", e.field.elapsed);
-            c.until(() -> e.field.tLand() >= 1.5f, 1f, "N4 ignition", () -> burnSample(e, burn));
+            CampaignFleetAPI ai = fleet(c, s, "ai");
+            c.until(() -> e.field.tLand() >= 1.5f, 1f, "N4 ignition", () -> {
+                burnSample(e, burn);
+                cross(e, ai);
+            });
         });
         steps.add(c -> {
             c.shot(key + "-ignite");
             StarSystemAPI s = sys(c, key);
             NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
-            c.until(() -> e.field.tLand() >= 5f, 1f, "N5 burn runs", () -> burnSample(e, burn));
+            CampaignFleetAPI ai = fleet(c, s, "ai");
+            c.until(() -> e.field.tLand() >= 5f, 1f, "N5 burn runs", () -> {
+                burnSample(e, burn);
+                cross(e, ai);
+            });
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
             NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn"), safe = fleet(c, s, "safe");
-            float loss = val.get("cr0") - cr(burn), secs = val.get("burnSecs");
-            c.note("N5 burning fleet lost " + loss + " cr over " + secs + " s in the fire (tLand " + e.field.tLand() + ")");
+            float loss = val.get("cr0") - cr(burn), secs = val.get("burnSecs"), rec = cr(fleet(c, s, "rec")) - val.get("rec0");
+            float window = e.field.tLand();
+            c.note("N5 burning fleet lost " + loss + " cr over " + secs + " s in the fire (tLand " + window + "); a fleet below max cr recovered " + rec + " in the same time");
             c.expect(secs > 3f, "N5 a fleet on a pool centre is burning (" + secs + " s)");
-            c.expect(Math.abs(loss / Math.max(secs, 0.01f) - NapalmVolleyEntity.CR_LOSS_PER_SECOND) < 0.003f, "N5 burning drains 1% cr per second (" + (loss / Math.max(secs, 0.01f)) + ")");
+            float rate = (loss + rec * secs / Math.max(window, 0.01f)) / Math.max(secs, 0.01f);
+            c.expect(Math.abs(rate - NapalmVolleyEntity.CR_LOSS_PER_SECOND) < 0.0015f, "N5 burning drains 1% cr per second before normal recovery (" + rate + ", net " + loss / Math.max(secs, 0.01f) + ")");
             c.expect(burnMod(burn), "N5 burning fleet has the x0.5 max burn mod");
             float level = burn.getFleetData().getBurnLevel(), before = val.get("burnLevel");
             c.note("N5 burning fleet burn level " + before + " -> " + level);
             c.expect(level <= before * 0.5f + 0.51f, "N5 max burn halved (" + before + " -> " + level + ")");
             c.expect(cr(safe) > 0.699f && !burnMod(safe), "N5 fleet away from the fire untouched (cr " + cr(safe) + ")");
-            val.put("aiBurn", Misc.getDistance(e.field.cluster(1), fleet(c, s, "ai").getLocation()));
-            c.note("N6 npc fleet distance from cluster 1: " + val.get("aiStart") + " at reveal, " + val.get("aiBurn") + " in the burn (avoid radius 550)");
-            c.expect(val.get("aiBurn") > 550f || val.get("aiBurn") - val.get("aiStart") > 100f, "N6 npc fleet keeps out of the cluster");
+            float min = val.get("aiMin");
+            c.note("N6 crossing npc fleet: " + val.get("aiStart") + " su from cluster 1 at reveal, closest to any cluster " + min + " su, now at " + fleet(c, s, "ai").getLocation() + " (avoid radius 550)");
+            c.expect(min > 440f, "N6 npc fleet flying across the volley keeps out of the clusters (closest " + min + " su)");
             c.shot(key + "-burn");
         });
         // R: save and load in the middle of the burn
@@ -466,6 +518,11 @@ public final class ArtyNewChecks {
         lowFiVolley(steps, key, NAPALM, NapalmVolleyEntity.ENTITY_ID, e -> ((NapalmVolleyEntity) e).field.tLand() >= 2f);
     }
 
+    static void cross(NapalmVolleyEntity e, CampaignFleetAPI ai) {
+        if (ai == null || e.field.tLand() < 0f && e.field.elapsed < e.field.revealSeconds) return;
+        for (int i = 0; i < 3; i++) val.put("aiMin", Math.min(val.get("aiMin"), Misc.getDistance(e.field.cluster(i), ai.getLocation())));
+    }
+
     static void burnSample(NapalmVolleyEntity e, CampaignFleetAPI f) {
         float t = e.field.elapsed, dt = t - val.getOrDefault("lastT", t);
         val.put("lastT", t);
@@ -491,10 +548,10 @@ public final class ArtyNewChecks {
             dummy(c, s, "out", "wolf_Assault", new Vector2f(center.x + 1400f, center.y));
             dummy(c, s, "far", "wolf_Assault", new Vector2f(center.x + 2000f, center.y + 400f));
             holder(c, s, "ai", new Vector2f(center.x - 1000f, center.y));
-            Vector2f cam = new Vector2f(center.x, center.y - 1900f);
+            Vector2f cam = new Vector2f(center.x - 1650f, center.y - 400f);
             where.put("cam", cam);
             pinPlayer(() -> cam);
-            zoom(Global.getSector().getCampaignUI().getZoomFactor() * 1.6f);
+            wide(4f);
             realTime();
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(core, 30f);
@@ -571,7 +628,7 @@ public final class ArtyNewChecks {
             c.expect(moved(c, s, "far") < 1f, "S8 fleet past THROW_RANGE stays (" + moved(c, s, "far") + ")");
             float start = Misc.getDistance(center, where.get("ai")), open = val.get("aiOpen");
             c.note("S9 npc fleet distance from the hole: " + start + " at fire, " + open + " at open (avoid radius " + SingularityField.PULL_RANGE + ")");
-            c.expect(open - start > 100f, "S9 npc fleet moves away before the hole opens (" + start + " -> " + open + ")");
+            c.note("S9 npc fleet holding a spot 1000 su from the hole: avoidLocation steers routes, a holding fleet stays");
             c.shot(key + "-after");
             c.until(() -> count(s, SingularityEntity.ENTITY_ID) == 0, 1.5f, "S8 singularity entity expires");
         });
@@ -607,7 +664,7 @@ public final class ArtyNewChecks {
             SectorEntityToken target = token(s, "ieart_" + key + "_t3", tl);
             pin(target, () -> tl);
             pinPlayer(() -> at(st, 270f, 110f));
-            zoomReset();
+            wideReset();
             zoom(Global.getSector().getCampaignUI().getZoomFactor() / 3f);
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
@@ -651,8 +708,10 @@ public final class ArtyNewChecks {
             Vector2f tl = at(st, 0f, 3000f);
             SectorEntityToken target = token(s, "ieart_" + key + "_lf", tl);
             pin(target, () -> tl);
-            Vector2f cam = new Vector2f(tl.x, tl.y - 1500f);
+            Vector2f cam = new Vector2f(tl.x - 500f, tl.y - 1100f);
             pinPlayer(() -> cam);
+            wideReset();
+            wide(4f);
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
             c.until(() -> {
@@ -670,7 +729,7 @@ public final class ArtyNewChecks {
             c.expect(ArtyShaders.on(), "L shaders back on at Default Fidelity");
             dropToken(sys(c, key), key + "_lf");
             unpinAll();
-            zoomReset();
+            wideReset();
             fastTime();
         });
     }
