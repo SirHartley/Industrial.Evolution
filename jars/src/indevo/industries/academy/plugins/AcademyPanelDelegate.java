@@ -7,6 +7,7 @@ import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.characters.PersonAPI;
 import com.fs.starfarer.api.characters.SkillSpecAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
+import com.fs.starfarer.api.impl.campaign.OfficerLevelupPluginImpl;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.plugins.OfficerLevelupPlugin;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
@@ -37,6 +38,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
     static final float EMPTY_H = 24f;
     static final float PORTRAIT = 46f;
     static final float SKILL = 40f;
+    static final float MARKER = 28f;
     // portrait, ship and colony box keep the same space on every side
     static final float PAD = (ROW_H - PORTRAIT) / 2f;
     static final float SKILL_Y = (ROW_H - SKILL) / 2f;
@@ -318,6 +320,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         String personality = person.getPersonalityAPI().getId();
         Ui.text(row, TEXT_X, LINE_1, NAME_W, person.getNameString(), selected ? Ui.bright() : Ui.text());
         Ui.text(row, TEXT_X, LINE_2, NAME_W, "Level " + person.getStats().getLevel(), Ui.gray());
+        addMentored(row, person);
         Ui.text(row, STATE_X, LINE_1, 80f, getPersonalityName(personality), getPersonalityColor(personality));
         pips(row, STATE_X, LINE_1 + 24f, personality);
 
@@ -331,6 +334,18 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         FleetMemberAPI ship = Academy.getCommandedShip(person);
         if (ship != null) UiImages.ship(row, shipX, PAD, PORTRAIT, ship, true, false);
         else Ui.tooltip(row, Ui.dashbox(row, shipX, PAD, PORTRAIT, PORTRAIT), null, "Unassigned");
+    }
+
+    // 22 px icon box 8 px over the portrait's right edge and 4 px over its top, as on the pet tiles; the sprite carries its 3 px outline
+    private static void addMentored(CustomPanelAPI row, PersonAPI person) {
+        if (!Misc.isMentored(person)) return;
+
+        CustomPanelAPI icon = UiImages.img(row, PAD + PORTRAIT - 17f, PAD - 7f, MARKER, MARKER, Global.getSettings().getSpriteName("IndEvo", "marker_mentored"));
+        Ui.tooltip(row, icon, Ui.TOOLTIP_W, TooltipMakerAPI.TooltipLocation.BELOW, t -> {
+            t.addPara("Mentored", Ui.hl(), 0f);
+            t.addPara("Chooses from %s skills at a level up instead of %s.", 10f, Ui.hl(),
+                    OfficerLevelupPluginImpl.OFFICER_SKILL_CHOICES_MENTORED + "", OfficerLevelupPluginImpl.OFFICER_SKILL_CHOICES_BASE + "");
+        });
     }
 
     // null without a Holobench
@@ -418,6 +433,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         if (!view.admins) {
             String from = person.getPersonalityAPI().getId();
             String to = academy.getOfficerTrainingTarget();
+            addMentored(row, person);
             Ui.text(row, TEXT_X, LINE_2, NAME_W, "Level " + person.getStats().getLevel(), Ui.gray());
             Ui.text(row, STATE_X, LINE_1, 84f, getPersonalityName(from), getPersonalityColor(from));
             Ui.runs(row, STATE_X, LINE_2, 84f, Ui.INS15, Ui.gray(), Ui.LEFT, "to " + getPersonalityName(to), new String[]{getPersonalityName(to)}, new Color[]{getPersonalityColor(to)});

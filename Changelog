@@ -4,6 +4,9 @@ General
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
 
+Academy
+Added - Marker on the portrait of mentored officers in the officer list
+
 Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
