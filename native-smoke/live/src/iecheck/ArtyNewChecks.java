@@ -781,7 +781,7 @@ public final class ArtyNewChecks {
             c.until(() -> e.elapsed >= 4.0f, 1f, "S11 singularity station vent", fx::sample);
         });
         steps.add(c -> {
-            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S11 singularity station wind-up then one reported shot (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
+            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S11 singularity station wind-up then one reported shot (charge " + fx.maxCharge + ", shots at " + fx.shotTimes + " s)");
             c.shot(key + "-station-vent");
         });
         steps.add(c -> {

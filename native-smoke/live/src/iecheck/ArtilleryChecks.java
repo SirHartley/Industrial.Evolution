@@ -221,6 +221,7 @@ public final class ArtilleryChecks {
             frames++;
             Object e = effect(station);
             if (e != null) {
+                Object prev = effect;
                 effect = e;
                 sawEffect = true;
                 idle = false;
@@ -233,7 +234,8 @@ public final class ArtilleryChecks {
                 }
                 // beam profiles add no flash, the beam start is the shot
                 boolean beam = (Boolean) ReflectionUtils.get("beaming", e);
-                if (beam && !beaming) shotTimes.add(t);
+                // a recreated effect that is already beaming is the same shot
+                if (beam && !beaming && e == prev) shotTimes.add(t);
                 beaming = beam;
                 venting = (Boolean) ReflectionUtils.get("venting", e);
                 ventTime = f(e, "ventTime");
