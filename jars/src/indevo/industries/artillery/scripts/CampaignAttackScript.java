@@ -43,6 +43,9 @@ public class CampaignAttackScript implements EveryFrameScript {
     public static final String TYPE_NAPALM = ArtilleryStationEntityPlugin.TYPE_NAPALM;
     public static final String TYPE_SINGULARITY = ArtilleryStationEntityPlugin.TYPE_SINGULARITY;
 
+    // a singularity runs about 18 s, its reload stays well past that
+    public static final float SINGULARITY_COOLDOWN_MULT = 2f;
+
     public static final String FORCED_TARGET = "$IndEvo_ForcedTarget";
     public static final String FORCE_INVALID = "$IndEvo_FORCE";
 
@@ -295,6 +298,7 @@ public class CampaignAttackScript implements EveryFrameScript {
 
             if (isHostileTo(f) && isValid(f)) {
                 float reloadTimeFactor = f.isPlayerFleet() ? 1f : Setting.ARTILLERY_COOLDOWN_NPC_MULT.value();
+                if (TYPE_SINGULARITY.equals(type)) reloadTimeFactor *= SINGULARITY_COOLDOWN_MULT;
 
                 IntervalUtil interval = new IntervalUtil(Setting.ARTILLERY_MIN_COOLDOWN.value() * reloadTimeFactor, Setting.ARTILLERY_MAX_COOLDOWN.value() * reloadTimeFactor);
                 interval.forceIntervalElapsed();
