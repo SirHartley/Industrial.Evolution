@@ -28,6 +28,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     public static final float WARNING_SECONDS = 3.5f;
     // star coronas run 0.25 to 6.25 (StarCoronaTerrainPlugin, crLossMult x CR_LOSS_MULT_GLOBAL), a neutron star 3.75
     public static final float CR_LOSS_MULT = 4f;
+    public static final float HULL_LOSS_PER_SECOND = 0.02f;
     public static final float BURN_SPEED_MULT = 0.5f;
     public static final String BURN_ID = "IndEvo_napalm";
     public static final String BURN_DESC = "[placeholder]";
@@ -145,6 +146,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
             if (f.getBattle() != null || !field.isBurning(f.getLocation(), 0f)) continue;
 
             ArtilleryStrike.burnCR(f, CR_LOSS_MULT, amount, BURN_ID, BURN_DESC);
+            ArtilleryStrike.burnHull(f, HULL_LOSS_PER_SECOND, amount);
             f.getStats().addTemporaryModMult(0.1f, BURN_ID, BURN_DESC, BURN_SPEED_MULT, f.getStats().getFleetwideMaxBurnMod());
             if (f.isPlayerFleet() && !burnReported) {
                 burnReported = true;
