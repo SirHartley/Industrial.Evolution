@@ -24,7 +24,7 @@ The `shaderLib` and `lunalib` checks are redundant while both are hard dependenc
 
 | Mod (id) | Kind | What IE uses | Where |
 |---|---|---|---|
-| Console Commands (`lw_console`) | Optional, data driven | 7 commands in `data/console/commands.csv`, classes import `org.lazywizard.console`. Loaded only by Console Commands, so no guard needed (inferred) | `indevo/console/`. See [Console](CONSOLE.md) |
+| Console Commands (`lw_console`) | Optional, data driven | 11 commands in `data/console/commands.csv`, classes import `org.lazywizard.console`. Loaded only by Console Commands, so no guard needed (inferred) | `indevo/console/`. See [Console](CONSOLE.md) |
 | Nexerelin (`nexerelin`) | Optional, code | Changeling Managed Democracy invasion listener (`exerelin.campaign.InvasionRound`, `exerelin.utilities.InvasionListener`) | `indevo/utils/ModPlugin.java:470`, `indevo/industries/changeling/listener/ManagedDemocracyNexerelinListenerPlugin.java:13`, `:14`. See [Changeling](../industries/CHANGELING.md) |
 | Nexerelin | Optional, code | Pirate subpopulation reads `NexConfig` / `NexFactionConfig` | `indevo/industries/privateer/conditions/PirateSubpopulationCondition.java:88` (imports `:14`, `:15`). See [Privateer](../industries/PRIVATEER.md) |
 | Nexerelin | Optional, code | Ambassador uses `DiplomacyManager` | `indevo/industries/embassy/listeners/AmbassadorPersonManager.java:111` (import `:19`). See [Embassy](../industries/EMBASSY.md) |

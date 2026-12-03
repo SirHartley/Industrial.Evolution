@@ -169,12 +169,19 @@ public class ArtilleryStationPlacer {
     }
 
     public static void placeVision(StarSystemAPI system, String factionId) {
-        MemoryAPI mem = system.getMemoryWithoutUpdate();
-        if (mem.contains(Ids.MEM_SYSTEM_ARTILLERY_VISION) || !system.getEntitiesWithTag(Ids.TAG_WATCHTOWER).isEmpty()) return;
+        if (hasVision(system)) return;
 
         Random random = new Random();
         VisionType type = Ids.DERELICT_FACTION_ID.equals(factionId) ? pickVisionType(random) : VisionType.WATCHTOWER;
-        mem.set(Ids.MEM_SYSTEM_ARTILLERY_VISION, type.name());
+        placeVision(system, factionId, type, random);
+    }
+
+    public static boolean hasVision(StarSystemAPI system) {
+        return system.getMemoryWithoutUpdate().contains(Ids.MEM_SYSTEM_ARTILLERY_VISION) || !system.getEntitiesWithTag(Ids.TAG_WATCHTOWER).isEmpty();
+    }
+
+    public static void placeVision(StarSystemAPI system, String factionId, VisionType type, Random random) {
+        system.getMemoryWithoutUpdate().set(Ids.MEM_SYSTEM_ARTILLERY_VISION, type.name());
 
         switch (type) {
             case WATCHTOWER -> placeTowers(system, factionId, WatchtowerEntityPlugin.ENTITY_ID, random);
