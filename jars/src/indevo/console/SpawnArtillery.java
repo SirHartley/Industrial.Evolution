@@ -72,6 +72,8 @@ public class SpawnArtillery implements BaseCommand {
         boolean hadVision = ArtilleryStationPlacer.hasVision(system);
         if (!hadVision && vision != null) ArtilleryStationPlacer.placeVision(system, Ids.DERELICT_FACTION_ID, vision, new Random());
         ArtilleryStationPlacer.addArtilleryToPlanet(planet, false);
+        // the script spawns the station on its first frame, do it now so it shows while the console pauses the game
+        if (planet.getMemoryWithoutUpdate().get(ArtilleryStationScript.SCRIPT_KEY) instanceof ArtilleryStationScript script) script.aliveActions();
 
         String net = system.getMemoryWithoutUpdate().getString(Ids.MEM_SYSTEM_ARTILLERY_VISION);
         if (net == null) net = VisionType.WATCHTOWER.name();
