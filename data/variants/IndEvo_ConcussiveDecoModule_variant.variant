@@ -1,0 +1,14 @@
+{
+  "variantId": "IndEvo_ConcussiveDecoModule_variant",
+  "hullId": "IndEvo_ConcussiveDecoModule",
+  "displayName": "Concussive Artillery",
+  "goalVariant": false,
+  "fluxCapacitors": 0,
+  "fluxVents": 0,
+  "quality": 1,
+  "permaMods": [],
+  "hullMods": [],
+  "weaponGroups": [],
+  "modules": [],
+  "wings": []
+}

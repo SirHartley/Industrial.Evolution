@@ -27,6 +27,9 @@ public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
     public static final String TYPE_RAILGUN = "railgun";
     public static final String TYPE_MORTAR = "mortar";
     public static final String TYPE_MISSILE = "missile";
+    public static final String TYPE_CONCUSSIVE = "concussive";
+    public static final String TYPE_NAPALM = "napalm";
+    public static final String TYPE_SINGULARITY = "singularity";
 
     private String type;
 
@@ -208,6 +211,11 @@ public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
             case TYPE_MORTAR:
                 tooltip.addPara("The defence platform is armed with a %s.\n" +
                         "It will bombard targets with a high volume of explosive ordinance at extreme range.", opad, highlight, "mortar");
+                break;
+            case TYPE_CONCUSSIVE:
+            case TYPE_NAPALM:
+            case TYPE_SINGULARITY:
+                tooltip.addPara("[placeholder]", opad);
                 break;
         }
 

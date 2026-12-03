@@ -106,6 +106,11 @@ public class ArtilleryTerrain extends BaseRingTerrain {
                 tooltip.addPara("The defence platform is armed with a %s.\n" +
                         "It will bombard targets with a high volume of explosive ordinance at extreme range.", pad, highlight, "mortar");
                 break;
+            case TYPE_CONCUSSIVE:
+            case TYPE_NAPALM:
+            case TYPE_SINGULARITY:
+                tooltip.addPara("[placeholder]", pad);
+                break;
         }
     }
 

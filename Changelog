@@ -4,6 +4,13 @@ General
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
 
+Artillery
+Added - Concussive Artillery: one missile fans out into three blades, a pressure wave throws every fleet inside away
+Added - Napalm Artillery: cluster shells split into burning pools that drain CR and halve max burn
+Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in, then collapses and flings them out
+Added - Combat versions of all three for fights against artillery stations
+Note - Derelict artillery now picks among all six types (new game)
+
 Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)

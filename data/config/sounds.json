@@ -110,6 +110,47 @@
     {"file":"IndEvo/sounds/IndEvo_Missile_Hit.ogg","pitch":1,"volume":0.8},
   ],
 
+  # placeholder sounds, copies of other ie sounds
+  "IndEvo_concussive_fire":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_concussive_fire.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_concussive_hit":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_concussive_hit.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_napalm_fire":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_napalm_fire.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_napalm_split":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_napalm_split.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_napalm_hit":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_napalm_hit.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_napalm_burn_loop":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_napalm_burn_loop.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_singularity_lock":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_singularity_lock.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_singularity_open":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_singularity_open.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_singularity_loop":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_singularity_loop.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_singularity_collapse":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_singularity_collapse.ogg","pitch":1,"volume":1},
+  ],
+
   "IndEvo_hartpulse":
   [
     {"file":"IndEvo/sounds/weapons/IndEvo_hartpulse.ogg","pitch":1.01,"volume":1.1},

@@ -2,6 +2,9 @@ industry,weight
 IndEvo_Artillery_mortar,0.5
 IndEvo_Artillery_missile,0.5
 IndEvo_Artillery_railgun,0.5
+IndEvo_Artillery_concussive,0.5
+IndEvo_Artillery_napalm,0.5
+IndEvo_Artillery_singularity,0.5
 ,
 IndEvo_LightPalace,0
 IndEvo_DarkPalace,0

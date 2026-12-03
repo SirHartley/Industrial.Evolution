@@ -1,0 +1,16 @@
+{
+	"id":"IndEvo_napalm_projectile",
+	"specClass":"projectile",
+	"spawnType":"BALLISTIC",
+	"collisionClass":"NONE",
+	"collisionClassByFighter":"NONE",
+	"onFireEffect":"data.scripts.weapons.IndEvo_napalmOnFireEffect",
+	"length":32.0,
+	"width":24.0,
+	"fadeTime":0.1,
+	"fringeColor":[255,140,50,0],
+	"coreColor":[255,200,120,0],
+	"textureScrollSpeed":64.0,
+	"pixelsPerTexel":5.0,
+	"bulletSprite":"graphics/missiles/IndEvo_napalm_canister.png"
+}

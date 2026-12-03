@@ -184,7 +184,7 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     private boolean finishing = false;
     private boolean sound = true;
 
-    protected static final String ARTILLERY_REACTION_SCRIPT_KEY = "$ArtyReaction_";
+    public static final String ARTILLERY_REACTION_SCRIPT_KEY = "$ArtyReaction_";
 
     public void advance(float amount) {
         timePassedSeconds += amount;
@@ -254,19 +254,17 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     }
 
     private void warnFleets() {
-        for (CampaignFleetAPI other : entity.getContainingLocation().getFleets()) {
-            if (other == entity) continue;
+        warnFleetsAround(entity.getContainingLocation(), ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value(), impactSeconds - timePassedSeconds);
+    }
 
-            float dist = Misc.getDistance(target, other.getLocation());
-            if (dist > Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() + 500f) continue;
+    // npc fleets within radius + 500 steer clear of radius + 100 for the given seconds, once per key
+    public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds) {
+        for (CampaignFleetAPI other : loc.getFleets()) {
+            if (Misc.getDistance(target, other.getLocation()) > radius + 500f) continue;
+            if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
-            float timing = impactSeconds - timePassedSeconds;
-            String key = ARTILLERY_REACTION_SCRIPT_KEY + entity.getId();
-
-            if (!other.getMemoryWithoutUpdate().contains(key)) {
-                other.addScript(new ArtilleryReactionScript(target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() + 100f, other, timing));
-                other.getMemoryWithoutUpdate().set(key, true, timing);
-            }
+            other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds));
+            other.getMemoryWithoutUpdate().set(key, true, seconds);
         }
     }
 
