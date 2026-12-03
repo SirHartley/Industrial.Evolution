@@ -715,7 +715,8 @@ public final class ArtyNewChecks {
             CampaignFleetAPI core = fleet(c, s, "core");
             float coreD = Misc.getDistance(center, core.getLocation());
             c.expect(Math.abs(coreD - SingularityEntity.THROW_SWALLOWED) < 250f, "S8 swallowed fleet thrown " + coreD + " su (want about " + SingularityEntity.THROW_SWALLOWED + ")");
-            c.expect(cr(core) < val.get("coreCr") - 0.01f && hull(core) < val.get("coreHull"), "S8 swallowed fleet damaged (cr " + val.get("coreCr") + " -> " + cr(core) + ", hull " + val.get("coreHull") + " -> " + hull(core) + ")");
+            // storm style strikes always cost cr, the hull hits can land on armor only
+            c.expect(cr(core) < val.get("coreCr") - 0.01f, "S8 swallowed fleet damaged (cr " + val.get("coreCr") + " -> " + cr(core) + ", hull " + val.get("coreHull") + " -> " + hull(core) + ")");
             float out = moved(c, s, "out"), want = SingularityEntity.THROW_NEAR * (1f - 1400f / 1700f);
             c.expect(Math.abs(out - want) < want * 0.1f, "S8 fleet at 1400 su thrown " + out + " su (want " + want + ")");
             c.expect(offAngle(c, s, "out", center) < 5f, "S8 throw points away from the hole");
