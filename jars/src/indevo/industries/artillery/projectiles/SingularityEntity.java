@@ -13,6 +13,7 @@ import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.renderers.StationFireEffect;
 import indevo.industries.artillery.scripts.ArtilleryThrowScript;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.industries.artillery.utils.ArtilleryStrike;
 import indevo.industries.artillery.vfx.ArtyDraw;
 import indevo.items.consumables.itemAbilities.missiles.ArtilleryRemoteAbilityPlugin;
@@ -162,6 +163,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
     private void collapse() {
         collapsed = true;
         DroneNetScript.reportBlast(entity.getContainingLocation(), center, THROW_RANGE);
+        ArtilleryMeteors.breakRocks(entity.getContainingLocation(), center, PULL_RANGE);
 
         Random r = new Random(seed);
         for (CampaignFleetAPI f : swallowed) {

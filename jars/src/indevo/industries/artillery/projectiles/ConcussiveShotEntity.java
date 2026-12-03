@@ -9,10 +9,12 @@ import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.impl.campaign.BaseCustomEntityPlugin;
 import com.fs.starfarer.api.util.Misc;
 import indevo.achievements.Achievements;
+import indevo.exploration.meteor.MeteorSwarmManager;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.ArtilleryThrowScript;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.industries.artillery.utils.ArtilleryStrike;
 import indevo.industries.artillery.vfx.ArtyDraw;
 import indevo.industries.artillery.vfx.ArtyFx;
@@ -54,6 +56,7 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
 
     public static class Hit {
         public CampaignFleetAPI fleet;
+        public SectorEntityToken rock;
         public float at, distance, angle;
 
         public Hit(CampaignFleetAPI fleet, float at, float distance, float angle) {
@@ -61,6 +64,12 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
             this.at = at;
             this.distance = distance;
             this.angle = angle;
+        }
+
+        public static Hit rock(SectorEntityToken rock, float at) {
+            Hit h = new Hit(null, at, 0f, 0f);
+            h.rock = rock;
+            return h;
         }
     }
 
@@ -207,10 +216,20 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
             for (CampaignFleetAPI f : loc.getFleets()) {
                 if (f.getBattle() != null) continue;
                 float d = Misc.getDistance(apex, f.getLocation());
-                if (d > BLADE_LENGTH) continue;
+                if (d > BLADE_LENGTH || !inBlade(dir, f.getLocation())) continue;
                 float a = (float) Math.atan2(f.getLocation().y - apex.y, f.getLocation().x - apex.x);
-                if (Math.abs(MathUtils.getShortestRotation((float) Math.toDegrees(dir), (float) Math.toDegrees(a))) >= Math.toDegrees(BLADE_HALF)) continue;
                 hits.add(new Hit(f, impactSeconds + d / (BLADE_LENGTH / WAVE_SECONDS), d, a));
+            }
+        }
+
+        if (visible()) {
+            int rocks = 0;
+            for (SectorEntityToken t : loc.getEntitiesWithTag(MeteorSwarmManager.METEOR_TAG)) {
+                float d = Misc.getDistance(apex, t.getLocation());
+                if (rocks >= ArtilleryMeteors.MAX_ROCKS_PER_BLAST * 3 || d > BLADE_LENGTH || !ArtilleryMeteors.isBreakable(t)) continue;
+                if (!inBlade(axis - BLADE_SPREAD, t.getLocation()) && !inBlade(axis, t.getLocation()) && !inBlade(axis + BLADE_SPREAD, t.getLocation())) continue;
+                hits.add(Hit.rock(t, impactSeconds + d / (BLADE_LENGTH / WAVE_SECONDS)));
+                rocks++;
             }
         }
 
@@ -250,7 +269,17 @@ public class ConcussiveShotEntity extends BaseCustomEntityPlugin {
         f.glowPop(loc.x, loc.y, 160f, FRONT, 0.2f, 0.8f);
     }
 
+    private boolean inBlade(float dir, Vector2f l) {
+        float a = (float) Math.atan2(l.y - apex.y, l.x - apex.x);
+        return Math.abs(MathUtils.getShortestRotation((float) Math.toDegrees(dir), (float) Math.toDegrees(a))) < Math.toDegrees(BLADE_HALF);
+    }
+
     private void applyHit(Hit h) {
+        if (h.rock != null) {
+            ArtilleryMeteors.breakRock(h.rock, apex);
+            return;
+        }
+
         CampaignFleetAPI f = h.fleet;
         if (f == null || !f.isAlive() || f.getContainingLocation() != entity.getContainingLocation()) return;
         float fall = 1f - 0.55f * h.distance / BLADE_LENGTH;

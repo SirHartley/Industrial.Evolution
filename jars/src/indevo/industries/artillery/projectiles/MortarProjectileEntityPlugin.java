@@ -16,6 +16,7 @@ import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.utils.trails.MagicCampaignTrailPlugin;
 import org.lazywizard.lazylib.MathUtils;
 import org.lazywizard.lazylib.VectorUtils;
@@ -331,6 +332,7 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
                 "IndEvo_VariableExplosion", Factions.NEUTRAL, params);
         explosion.setLocation(target.x, target.y);
         DroneNetScript.reportBlast(cl, target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value());
+        ArtilleryMeteors.breakRocks(cl, target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value());
     }
 
     public void render(CampaignEngineLayers layer, ViewportAPI viewport) {

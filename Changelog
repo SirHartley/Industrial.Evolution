@@ -9,8 +9,9 @@ Added - Concussive Artillery: one missile fans out into three blades, a pressure
 Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
 Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in, then collapses and flings them out
 Added - Combat versions of all three for fights against artillery stations
-Added - Console command indevo_spawnArtillery (adds an artillery station of any type)
 Note - Derelict artillery now picks among all six types (new game)
+Added - Artillery explosions destroy meteors on screen caught in the blast
+Added - Console command indevo_spawnArtillery (adds an artillery station of any type)
 Fixed - NPC fleets now properly steer around artillery impact zones and stop avoiding them once the danger is over
 
 Ashes of the Domain

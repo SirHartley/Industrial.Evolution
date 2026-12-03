@@ -11,6 +11,7 @@ import indevo.achievements.Achievements;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.industries.artillery.utils.ArtilleryStrike;
 import indevo.industries.artillery.vfx.ArtyDraw;
 import indevo.industries.artillery.vfx.ArtyFx;
@@ -87,6 +88,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     @Override
     public void ignited(Vector2f at, float radius) {
         DroneNetScript.reportBlast(entity.getContainingLocation(), at, radius);
+        ArtilleryMeteors.breakRocks(entity.getContainingLocation(), at, radius);
     }
 
     @Override
