@@ -19,6 +19,11 @@ public class IndEvo_DangerMines {
     private final List<MissileAPI> mines = new ArrayList<>();
     private final List<Float> ranges = new ArrayList<>();
 
+    // the ai pads a mine range by max(50, 25%), this range makes the padded circle match the given reach
+    public static float aiRange(float reach) {
+        return reach > 250f ? reach / 1.25f : Math.max(0f, reach - 50f);
+    }
+
     public static boolean isDangerMine(Object o) {
         return o instanceof MissileAPI m && PROJECTILE_ID.equals(m.getProjectileSpecId());
     }
@@ -39,8 +44,22 @@ public class IndEvo_DangerMines {
         ranges.add(range);
     }
 
-    public void setLocation(int i, Vector2f loc) {
-        if (i < mines.size()) mines.get(i).getLocation().set(loc);
+    // mine i moves to loc, spawned when the list ends at i
+    public void set(int i, ShipAPI source, Vector2f loc, float range, float untilHit) {
+        if (i == mines.size()) add(source, loc, range);
+        if (i >= mines.size()) return;
+        mines.get(i).getLocation().set(loc);
+        ranges.set(i, range);
+        update(i, untilHit);
+    }
+
+    public void trim(int size) {
+        CombatEngineAPI engine = Global.getCombatEngine();
+        while (mines.size() > size) {
+            MissileAPI m = mines.remove(mines.size() - 1);
+            ranges.remove(ranges.size() - 1);
+            if (engine.isEntityInPlay(m)) engine.removeEntity(m);
+        }
     }
 
     public int size() {
