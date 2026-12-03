@@ -8,7 +8,7 @@ Checked against Starsector 0.98a-RC8 and IE `cbdc2e1`. Recheck engine facts afte
 
 Fourteen weapons. Six are player weapons with tier and blueprint, given out by Galatia Academy research projects. Six are artillery station weapons (mortar, railgun, missile, concussive, napalm, singularity) fitted to `WS0005` of the artillery station hulls and skins, used when the player fights an artillery station in combat. Two are internal: `IndEvo_riftgun_minelayer` (Riftpulse on hit effect) and `IndEvo_artillery_danger_minelayer` (invisible danger mines for the ship AI). Effect plugins are bound in `.wpn` / `.proj` files; the missile AIs are picked in `ModPlugin.pickMissileAI`.
 
-Concussive, napalm and singularity fire a placeholder shot that hands over to a combat effect plugin (`IndEvo_ArtilleryCombatEffect`). The effect reuses the campaign shot's logic and drawing (`NapalmField`, `SingularityField`, `ConcussiveShotEntity` statics, `ArtyFx`; see [Artillery VFX](../industries/ARTILLERY.md#artillery-vfx)).
+Concussive, napalm and singularity fire a placeholder shot that hands over to a combat effect plugin (`IndEvo_ArtilleryCombatEffect`). Concussive is disabled in the campaign ([Artillery](../industries/ARTILLERY.md#overview)), so its weapon only fires from a station that already had the type. The effect reuses the campaign shot's logic and drawing (`NapalmField`, `SingularityField`, `ConcussiveShotEntity` statics, `ArtyFx`; see [Artillery VFX](../industries/ARTILLERY.md#artillery-vfx)).
 
 ## Files
 

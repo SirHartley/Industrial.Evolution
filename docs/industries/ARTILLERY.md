@@ -6,7 +6,7 @@ Checked against Starsector 0.98a-RC8 and IE `cbdc2e1`. Recheck engine facts afte
 
 ## Overview
 
-Some planets carry the `IndEvo_ArtilleryStationCondition` condition and a station entity (`IndEvo_ArtilleryStation`) of one of six types: `mortar`, `railgun`, `missile`, `concussive`, `napalm`, `singularity`. Derelict stations pick one of the six with equal weight (`ArtilleryStationScript.setType`). The station fires campaign projectiles at hostile fleets in range once they are "seen" by a watchtower (`IndEvo_Watchtower`) or a hostile fleet. On uncolonized planets the station is derelict (`IndEvo_derelict` faction), guarded by a defender fleet, and blocks survey and salvage until beaten. After that the planet can be colonized and the station rebuilt as the industry `IndEvo_Artillery_<type>`, which then fires for the owner. Four core-world markets get one at new game.
+Some planets carry the `IndEvo_ArtilleryStationCondition` condition and a station entity (`IndEvo_ArtilleryStation`) of one of six types: `mortar`, `railgun`, `missile`, `concussive`, `napalm`, `singularity`. Concussive is disabled: `ArtilleryStationEntityPlugin.ENABLED_TYPES` leaves it out, so derelict stations pick one of the other five with equal weight (`ArtilleryStationScript.setType`), and the console, the build menu (`ArtilleryStation.isAvailableToBuild`, `showWhenUnavailable`) and the AOTD node skip it. Its code, data and combat weapon stay; a station that already has it keeps working. The station fires campaign projectiles at hostile fleets in range once they are "seen" by a watchtower (`IndEvo_Watchtower`) or a hostile fleet. On uncolonized planets the station is derelict (`IndEvo_derelict` faction), guarded by a defender fleet, and blocks survey and salvage until beaten. After that the planet can be colonized and the station rebuilt as the industry `IndEvo_Artillery_<type>`, which then fires for the owner. Four core-world markets get one at new game.
 
 ## Files
 
@@ -315,6 +315,7 @@ Watchtowers carry the `objective` tag (`data/config/custom_entities.json`, entit
 | New types: texts, sounds, turret and icon art | `[placeholder]` texts and copied sounds and sprites, see Data and ids. Philipp replaces them |
 | Collect Them All achievement | Lists the three old types only; hits by the new types are ignored (`Achievements.targets`) |
 | `IndEvo_napalm_burn_loop` | Sound registered, no caller |
+| Concussive type | Disabled (not in `ENABLED_TYPES`), code and data kept. Combat AI ships often stay inside the blades despite the danger mines (smoke round 14), not fixed |
 | `Changelog_todo` | "Artillery station needs text to clarify colonization block when non-hostile"; "Artillery can pull IBB fleets into combat"; "Allow gate hauler to move arty"; "Eye-Bots with vision cones & missile interactions"; "Watchtowers buildable in stable loc"; "Make artillery follow some kinda stealth system"; "add roaming derelict fleets to uninhabited arty systems" |
 
 Suspected bugs (not fixed): see the return report of the documentation pass; listed here for upkeep.

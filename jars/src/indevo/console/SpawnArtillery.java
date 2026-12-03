@@ -19,13 +19,7 @@ import java.util.Locale;
 import java.util.Random;
 
 public class SpawnArtillery implements BaseCommand {
-    private static final List<String> TYPES = List.of(
-            ArtilleryStationEntityPlugin.TYPE_RAILGUN,
-            ArtilleryStationEntityPlugin.TYPE_MORTAR,
-            ArtilleryStationEntityPlugin.TYPE_MISSILE,
-            ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE,
-            ArtilleryStationEntityPlugin.TYPE_NAPALM,
-            ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+    private static final List<String> TYPES = ArtilleryStationEntityPlugin.ENABLED_TYPES;
     private static final String USAGE = "indevo_spawnArtillery <type> [vision], types: " + String.join(", ", TYPES)
             + ", vision: lighthouse, drones, searchlight, watchtower";
 
