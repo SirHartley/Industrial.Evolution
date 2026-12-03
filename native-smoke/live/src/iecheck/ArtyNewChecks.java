@@ -599,6 +599,45 @@ public final class ArtyNewChecks {
             dropToken(s, key + "_t2");
             c.until(() -> count(s, SingularityEntity.ENTITY_ID) == 0, 1.5f, "S10 entity expires");
         });
+        // the station look: wind-up, beam and vent at the muzzle, zoomed in on the station
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
+            SectorEntityToken st = station(s);
+            Vector2f tl = at(st, 0f, 3000f);
+            SectorEntityToken target = token(s, "ieart_" + key + "_t3", tl);
+            pin(target, () -> tl);
+            pinPlayer(() -> at(st, 270f, 110f));
+            zoomReset();
+            zoom(Global.getSector().getCampaignUI().getZoomFactor() / 3f);
+            fx = new Fx(st, planet(s, 1));
+            attack(st).forceTarget(target, 30f);
+            c.until(() -> {
+                SingularityEntity e = plugin(s, SingularityEntity.ENTITY_ID);
+                return e != null && e.elapsed >= 1.0f;
+            }, 1f, "S11 singularity station wind-up", fx::sample);
+        });
+        steps.add(c -> c.shot(key + "-station-windup"));
+        steps.add(c -> {
+            SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            c.until(() -> e.elapsed >= 2.0f, 1f, "S11 singularity station beam", fx::sample);
+        });
+        steps.add(c -> c.shot(key + "-station-beam"));
+        steps.add(c -> {
+            SingularityEntity e = plugin(sys(c, key), SingularityEntity.ENTITY_ID);
+            c.until(() -> e.elapsed >= 4.0f, 1f, "S11 singularity station vent", fx::sample);
+        });
+        steps.add(c -> {
+            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "S11 singularity station wind-up then one reported shot (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
+            c.shot(key + "-station-vent");
+        });
+        steps.add(c -> {
+            StarSystemAPI s = sys(c, key);
+            c.until(() -> count(s, SingularityEntity.ENTITY_ID) == 0, 2f, "S11 entity expires");
+        });
+        steps.add(c -> {
+            dropToken(sys(c, key), key + "_t3");
+            zoomReset();
+        });
         lowFiVolley(steps, key, SINGULARITY, SingularityEntity.ENTITY_ID, e -> ((SingularityEntity) e).elapsed >= SingularityField.OPEN + 1f);
     }
 
