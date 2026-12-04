@@ -18,6 +18,10 @@ Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
 Adjusted - IE research nodes: one Research Databank less each
 
+Fog
+Added - Napalm burns fog off round its pools and stains it with soot that drifts downwind
+Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse
+
 Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations, a rock drizzle over a colony kept exploding on its station
 

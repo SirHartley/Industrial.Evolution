@@ -1,8 +1,8 @@
 uniform vec2 uAnchor;
 
-varying vec2 w;
+varying vec2 vw;
 
 void main() {
 	gl_Position = ftransform();
-	w = gl_Vertex.xy - uAnchor;
+	vw = gl_Vertex.xy - uAnchor;
 }

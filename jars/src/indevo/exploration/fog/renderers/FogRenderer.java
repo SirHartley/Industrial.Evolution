@@ -40,6 +40,9 @@ public final class FogRenderer {
     // railgun lanes drawn per pixel: x0, y0, x1, y1, age in seconds
     public static final int MAX_LANES = 8;
     public static final int LANE_STRIDE = 5;
+    // singularity warps: x, y, radius, wind, pull in bank local coordinates
+    public static final int MAX_WARPS = 4;
+    public static final int WARP_STRIDE = 5;
     // star icon colours are fully saturated, the light is that hue pulled this far to white
     public static final float SUN_WHITE = 0.35f;
     public static final float SUN_MIN_BRIGHTNESS = 0.5f;
@@ -52,8 +55,10 @@ public final class FogRenderer {
     private static int program = 0;
     private static int texture = 0;
     private static int fxTexture = 0;
+    private static int sootTexture = 0;
     private static ByteBuffer pixels;
     private static ByteBuffer fxPixels;
+    private static ByteBuffer sootPixels;
     private static final FloatBuffer HOLES = BufferUtils.createFloatBuffer(MAX_HOLES * 3);
     private static final FloatBuffer SUNS = BufferUtils.createFloatBuffer(MAX_SUNS * 4);
     private static final FloatBuffer SUN_COLOURS = BufferUtils.createFloatBuffer(MAX_SUNS * 9);
@@ -62,12 +67,16 @@ public final class FogRenderer {
     private static final int[] RING_PICK = new int[MAX_RINGS];
     private static final FloatBuffer LANES = BufferUtils.createFloatBuffer(MAX_LANES * 4);
     private static final FloatBuffer LANE_PARAMS = BufferUtils.createFloatBuffer(MAX_LANES * 4);
+    private static final FloatBuffer WARPS = BufferUtils.createFloatBuffer(MAX_WARPS * 4);
+    private static final FloatBuffer WARP_PULLS = BufferUtils.createFloatBuffer(MAX_WARPS);
     private static int uAnchor, uGO, uGS, uTime, uCell, uAlpha, uTex, uHoles, uHN, uC0, uC1, uC2, uSun, uSunC, uSunN, uRing, uRingH, uRN;
-    private static int uFx, uFxOn, uLane, uLaneP, uLN;
+    private static int uFx, uFxOn, uLane, uLaneP, uLN, uSoot, uSootOn, uWarp, uWarpP, uWN;
     private static FogGrid packedGrid;
     private static int packedVersion;
     private static FogGrid fxPackedGrid;
     private static int fxPackedVersion;
+    private static FogGrid sootPackedGrid;
+    private static int sootPackedVersion;
 
     // offscreen target for a reduced resolution draw, made on first use
     private static final int TARGET_UNCHECKED = -1, TARGET_NONE = 0, TARGET_CORE = 1, TARGET_EXT = 2;
@@ -124,10 +133,10 @@ public final class FogRenderer {
     }
 
     // suns: x, y, radius, light reach per star in bank local coordinates; sunColours: 9 floats per star
-    // lanes: LANE_STRIDE floats per railgun lane in bank local coordinates
+    // lanes: LANE_STRIDE floats per railgun lane, warps: WARP_STRIDE floats per singularity, both in bank local coordinates
     // divisor 1 draws at screen resolution, above 1 draws smaller when the gpu has framebuffers
     public static void render(FogGrid grid, Vector2f anchor, ViewportAPI viewport, float[] holes, int holeCount, float time, float[][] colours,
-                              float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount, int divisor) {
+                              float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount, float[] warps, int warpCount, int divisor) {
         float inset = grid.cell * 2f;
         float x0 = Math.max(anchor.x + grid.ox + inset, viewport.getLLX());
         float y0 = Math.max(anchor.y + grid.oy + inset, viewport.getLLY());
@@ -137,7 +146,8 @@ public final class FogRenderer {
 
         load();
         if (program == 0) renderPlain(grid, anchor, viewport.getAlphaMult(), holes, holeCount, colours, x0, y0, x1, y1);
-        else renderShader(grid, anchor, viewport, holes, holeCount, time, colours, suns, sunCount, sunColours, lanes, laneCount, x0, y0, x1, y1, divisor);
+        else renderShader(grid, anchor, viewport, holes, holeCount, time, colours, suns, sunCount, sunColours, lanes, laneCount, warps, warpCount,
+                x0, y0, x1, y1, divisor);
     }
 
     private static void load() {
@@ -180,6 +190,11 @@ public final class FogRenderer {
         uLane = GL20.glGetUniformLocation(program, "uLane");
         uLaneP = GL20.glGetUniformLocation(program, "uLaneP");
         uLN = GL20.glGetUniformLocation(program, "uLN");
+        uSoot = GL20.glGetUniformLocation(program, "uSoot");
+        uSootOn = GL20.glGetUniformLocation(program, "uSootOn");
+        uWarp = GL20.glGetUniformLocation(program, "uWarp");
+        uWarpP = GL20.glGetUniformLocation(program, "uWarpP");
+        uWN = GL20.glGetUniformLocation(program, "uWN");
     }
 
     private static int gridTexture() {
@@ -194,7 +209,7 @@ public final class FogRenderer {
 
     private static void renderShader(FogGrid grid, Vector2f anchor, ViewportAPI viewport, float[] holes, int holeCount, float time,
                                      float[][] colours, float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount,
-                                     float x0, float y0, float x1, float y1, int divisor) {
+                                     float[] warps, int warpCount, float x0, float y0, float x1, float y1, int divisor) {
         int n = grid.n;
         float alphaMult = viewport.getAlphaMult();
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -220,6 +235,24 @@ public final class FogRenderer {
                 GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, n, n, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, fxPixels);
                 fxPackedGrid = grid;
                 fxPackedVersion = grid.version;
+            }
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+
+        // napalm soot, one byte per cell on unit 2, read only while there is any
+        boolean soot = grid.hasSoot();
+        if (soot) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            if (sootTexture == 0) sootTexture = gridTexture();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, sootTexture);
+            if (grid != sootPackedGrid || grid.version != sootPackedVersion) {
+                if (sootPixels == null || sootPixels.capacity() != n * n) sootPixels = BufferUtils.createByteBuffer(n * n);
+                grid.packSoot(sootPixels);
+                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_LUMINANCE8, n, n, 0, GL11.GL_LUMINANCE, GL11.GL_UNSIGNED_BYTE, sootPixels);
+                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+                sootPackedGrid = grid;
+                sootPackedVersion = grid.version;
             }
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
@@ -253,6 +286,9 @@ public final class FogRenderer {
         GL20.glUniform1i(uFx, 1);
         GL20.glUniform1f(uFxOn, fx ? 1f : 0f);
         putLanes(lanes, laneCount);
+        GL20.glUniform1i(uSoot, 2);
+        GL20.glUniform1f(uSootOn, soot ? 1f : 0f);
+        putWarps(warps, warpCount);
 
         // shader writes premultiplied colour
         GL11.glEnable(GL11.GL_BLEND);
@@ -262,6 +298,11 @@ public final class FogRenderer {
         GL20.glUseProgram(0);
         if (fx) {
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+        if (soot) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
@@ -414,6 +455,21 @@ public final class FogRenderer {
         GL20.glUniform4(uLane, LANES);
         GL20.glUniform4(uLaneP, LANE_PARAMS);
         GL20.glUniform1f(uLN, count);
+    }
+
+    private static void putWarps(float[] warps, int warpCount) {
+        int count = Math.min(warpCount, MAX_WARPS);
+        WARPS.clear();
+        WARP_PULLS.clear();
+        for (int i = 0; i < MAX_WARPS; i++) {
+            for (int f = 0; f < 4; f++) WARPS.put(i < count ? warps[i * WARP_STRIDE + f] : 0f);
+            WARP_PULLS.put(i < count ? warps[i * WARP_STRIDE + 4] : 0f);
+        }
+        WARPS.flip();
+        WARP_PULLS.flip();
+        GL20.glUniform4(uWarp, WARPS);
+        GL20.glUniform1(uWarpP, WARP_PULLS);
+        GL20.glUniform1f(uWN, count);
     }
 
     private static void renderPlain(FogGrid grid, Vector2f anchor, float alphaMult, float[] holes, int holeCount,

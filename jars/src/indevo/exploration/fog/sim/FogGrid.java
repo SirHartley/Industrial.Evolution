@@ -30,6 +30,12 @@ public class FogGrid {
     public static final float HEAT_TAU = 3.4f, ION_TAU = 2.6f, FLASH_TAU = 0.11f, WAKE_TAU = 2.25f;
     // below this the effect fields count as empty: not advected, not uploaded, not drawn
     public static final float EFFECT_FLOOR = 0.5f / 255f;
+    // napalm soot: fade, meandering wind speed along SOOT_WIND and across it, noise scales of the two static wind fields
+    public static final float SOOT_TAU = 11f;
+    public static final float SOOT_WIND = 125f, SOOT_ALONG = 0.35f, SOOT_ALONG_VAR = 1.3f, SOOT_ACROSS = 1.5f;
+    public static final float SOOT_WIND_A = 820f, SOOT_WIND_B = 640f;
+    // share each neighbour takes per 30 hz step
+    public static final float SOOT_BLUR = 0.03f;
 
     public final int n;
     public final float cell;
@@ -44,11 +50,18 @@ public class FogGrid {
     private float time;
     private int row = 0;
     private float effectPeak;
+    private float sootPeak;
+    // direction soot is blown, unit vector
+    public float sootWindX = 1f, sootWindY = 0f;
 
     public final float[] m, d, u, v, gx, gy;
     // blast heat, charge after missiles, lightning flashes, heat round railgun trails; 0..1, ride the flow and fade
     public final float[] heat, ion, flash, wake;
-    private final float[] t1, t2, t3, t4, t5, t6, t7, p, div, src, w, psi;
+    // napalm soot, 0..1, blown by the flow plus a meandering wind; own texture since the effect texture is full
+    public final float[] soot;
+    private final float[] t1, t2, t3, t4, t5, t6, t7, t8, p, div, src, w, psi;
+    // static noise per cell that bends the soot wind, made on the first soot
+    private float[] windA, windB;
 
     public static class Shape {
 
@@ -186,8 +199,8 @@ public class FogGrid {
         int nn = n * n;
         m = new float[nn]; d = new float[nn]; u = new float[nn]; v = new float[nn];
         gx = new float[nn]; gy = new float[nn];
-        heat = new float[nn]; ion = new float[nn]; flash = new float[nn]; wake = new float[nn];
-        t1 = new float[nn]; t2 = new float[nn]; t3 = new float[nn]; t4 = new float[nn]; t5 = new float[nn]; t6 = new float[nn]; t7 = new float[nn];
+        heat = new float[nn]; ion = new float[nn]; flash = new float[nn]; wake = new float[nn]; soot = new float[nn];
+        t1 = new float[nn]; t2 = new float[nn]; t3 = new float[nn]; t4 = new float[nn]; t5 = new float[nn]; t6 = new float[nn]; t7 = new float[nn]; t8 = new float[nn];
         p = new float[nn]; div = new float[nn]; src = new float[nn]; w = new float[nn]; psi = new float[nn];
 
         refresh(n);
@@ -219,14 +232,20 @@ public class FogGrid {
         version++;
 
         if (Math.abs(si) >= n || Math.abs(sj) >= n) {
-            for (float[] a : new float[][]{u, v, gx, gy, p, src, heat, ion, flash, wake}) java.util.Arrays.fill(a, 0f);
+            for (float[] a : new float[][]{u, v, gx, gy, p, src, heat, ion, flash, wake, soot}) java.util.Arrays.fill(a, 0f);
             effectPeak = 0f;
+            sootPeak = 0f;
             refresh(n);
             fill();
+            if (windA != null) buildWind();
             return;
         }
 
-        for (float[] a : new float[][]{m, d, u, v, gx, gy, p, src, psi, heat, ion, flash, wake}) shift(a, si, sj);
+        for (float[] a : new float[][]{m, d, u, v, gx, gy, p, src, psi, heat, ion, flash, wake, soot}) shift(a, si, sj);
+        if (windA != null) {
+            shift(windA, si, sj);
+            shift(windB, si, sj);
+        }
 
         for (int j = 0; j < n; j++) {
             boolean newRow = j + sj < 0 || j + sj >= n;
@@ -237,6 +256,7 @@ public class FogGrid {
                 m[k] = shape.gridMask(x, y, time);
                 psi[k] = shape.curl(x, y, time);
                 d[k] = m[k] * strength;
+                if (windA != null) windAt(k, x, y);
             }
         }
     }
@@ -398,6 +418,49 @@ public class FogGrid {
         }
     }
 
+    // burns fog off: gone in the middle, thinner out to rad, the normal refill brings it back
+    public void evaporate(float x, float y, float rad, float rate, float dt) {
+        int i0 = Math.max(1, (int) Math.floor((x - rad - ox) / cell)), i1 = Math.min(n - 2, (int) Math.ceil((x + rad - ox) / cell));
+        int j0 = Math.max(1, (int) Math.floor((y - rad - oy) / cell)), j1 = Math.min(n - 2, (int) Math.ceil((y + rad - oy) / cell));
+        for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
+            float dist = (float) Math.hypot(ox + (i + 0.5f) * cell - x, oy + (j + 0.5f) * cell - y);
+            if (dist >= rad) continue;
+            d[j * n + i] *= (float) Math.exp(-dt * rate * (1 - smooth(rad * 0.55, rad, dist)));
+        }
+    }
+
+    // holds a steady outflow (above 0) or inflow (below 0) in a disc, falling off linearly to rad
+    public void feed(float x, float y, float rad, float strength) {
+        int i0 = Math.max(1, (int) Math.floor((x - rad - ox) / cell)), i1 = Math.min(n - 2, (int) Math.ceil((x + rad - ox) / cell));
+        int j0 = Math.max(1, (int) Math.floor((y - rad - oy) / cell)), j1 = Math.min(n - 2, (int) Math.ceil((y + rad - oy) / cell));
+        for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
+            float dist = (float) Math.hypot(ox + (i + 0.5f) * cell - x, oy + (j + 0.5f) * cell - y);
+            if (dist >= rad) continue;
+            int k = j * n + i;
+            float f = strength * (1f - dist / rad);
+            if (strength < 0f ? f < src[k] : f > src[k]) src[k] = f;
+        }
+    }
+
+    // adds soot, falling off squared to rad, held at 1
+    public void smoke(float x, float y, float rad, float amount) {
+        if (windA == null) {
+            windA = new float[n * n];
+            windB = new float[n * n];
+            buildWind();
+        }
+        int i0 = Math.max(1, (int) Math.floor((x - rad - ox) / cell)), i1 = Math.min(n - 2, (int) Math.ceil((x + rad - ox) / cell));
+        int j0 = Math.max(1, (int) Math.floor((y - rad - oy) / cell)), j1 = Math.min(n - 2, (int) Math.ceil((y + rad - oy) / cell));
+        for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
+            float dist = (float) Math.hypot(ox + (i + 0.5f) * cell - x, oy + (j + 0.5f) * cell - y);
+            if (dist >= rad) continue;
+            int k = j * n + i;
+            float f = 1f - dist / rad;
+            soot[k] = Math.min(1f, soot[k] + amount * f * f);
+            if (soot[k] > sootPeak) sootPeak = soot[k];
+        }
+    }
+
     // raises an effect field to val inside half the radius, soft out to 1.3 radii
     public void disc(float[] a, float x, float y, float rad, float val) {
         float outer = rad * 1.3f;
@@ -447,6 +510,10 @@ public class FogGrid {
 
     public boolean hasEffects() {
         return effectPeak > EFFECT_FLOOR;
+    }
+
+    public boolean hasSoot() {
+        return sootPeak > EFFECT_FLOOR;
     }
 
     public void step(float dt, float maskTime) {
@@ -521,6 +588,7 @@ public class FogGrid {
             gy[k] = (t4[k] + v[k] * dt) * dd;
         }
         if (hasEffects()) stepEffects(dt);
+        if (hasSoot()) stepSoot(dt);
 
         // border cells stand for the fog outside the window, which sits at the rest mask
         for (int i = 0; i < n; i++) {
@@ -550,6 +618,41 @@ public class FogGrid {
         effectPeak = peak;
     }
 
+    // soot rides the flow plus a wind that meanders by two static noise fields, then blurs a little
+    private void stepSoot(float dt) {
+        float inv = dt / cell, T = time, wx = sootWindX, wy = sootWindY;
+        for (int j = 1; j < n - 1; j++) for (int i = 1; i < n - 1; i++) {
+            int k = j * n + i;
+            float a = windA[k] + 0.3f * (float) Math.sin(T * 0.55f + windB[k] * 9f), b = windB[k] + 0.3f * (float) Math.cos(T * 0.45f + windA[k] * 9f);
+            float along = SOOT_WIND * (SOOT_ALONG + SOOT_ALONG_VAR * a), across = SOOT_WIND * SOOT_ACROSS * (b - 0.5f);
+            float x = i - (u[k] + wx * along - wy * across) * inv, y = j - (v[k] + wy * along + wx * across) * inv;
+            if (x < 0.5f) x = 0.5f;
+            if (y < 0.5f) y = 0.5f;
+            if (x > n - 1.5f) x = n - 1.5f;
+            if (y > n - 1.5f) y = n - 1.5f;
+            int ia = (int) x, ib = (int) y, q = ib * n + ia;
+            float fx = x - ia, fy = y - ib;
+            t8[k] = (soot[q] * (1 - fx) + soot[q + 1] * fx) * (1 - fy) + (soot[q + n] * (1 - fx) + soot[q + n + 1] * fx) * fy;
+        }
+        float side = SOOT_BLUR * Math.min(1f, dt * 30f), centre = 1f - 4f * side, sk = (float) Math.exp(-dt / SOOT_TAU), peak = 0f;
+        for (int j = 1; j < n - 1; j++) for (int i = 1; i < n - 1; i++) {
+            int k = j * n + i;
+            float s = (t8[k] * centre + (t8[k - 1] + t8[k + 1] + t8[k - n] + t8[k + n]) * side) * sk;
+            soot[k] = s;
+            if (s > peak) peak = s;
+        }
+        sootPeak = peak;
+    }
+
+    private void buildWind() {
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) windAt(j * n + i, ox + (i + 0.5) * cell, oy + (j + 0.5) * cell);
+    }
+
+    private void windAt(int k, double x, double y) {
+        windA[k] = (float) fbm(x / SOOT_WIND_A + 5, y / SOOT_WIND_A + 11, shape.seed + 61, 3);
+        windB[k] = (float) fbm(x / SOOT_WIND_B + 23, y / SOOT_WIND_B + 2, shape.seed + 62, 3);
+    }
+
     private void setBorder(int k) {
         d[k] = m[k] * strength;
         u[k] = 0f;
@@ -577,6 +680,13 @@ public class FogGrid {
             out.put(toByte(flash[k] * 255f));
             out.put(toByte(wake[k] * 255f));
         }
+        out.flip();
+    }
+
+    // one byte per cell
+    public void packSoot(ByteBuffer out) {
+        out.clear();
+        for (int k = 0; k < n * n; k++) out.put(toByte(soot[k] * 255f));
         out.flip();
     }
 
