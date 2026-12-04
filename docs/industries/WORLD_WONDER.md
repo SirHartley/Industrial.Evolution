@@ -50,7 +50,7 @@ The `parent_item` / `sub_item` tags group the wonders under one build list entry
 - `ModPlugin.setListenersIfNeeded()`: `WorldWonderAltImageOptionProvider.register()`, `WorldWonderTexChangeOptionProvider.register()` (`ModPlugin.java:444-445`), `ShieldVisualsOptionProvider.register()` (`:473`), all transient and deduped by `hasListenerOfClass`.
 - `CloudPainterShieldPatch` and `PlanetBackgroundRefreshPatch` are `@Patch` classes; PatchLib installs them when `PlanetaryShield` and the colony screen planet background load ([Patches](../ARCHITECTURE.md#patches)).
 - `BaseIndustry.apply` adds the industry as transient immigration modifier because it implements `MarketImmigrationModifier` (skill `api/impl/campaign/econ/impl/BaseIndustry.java:209`).
-- `apply()` adds the industry as transient `EconomyTickListener` (`WorldWonder.java:61`); `ListenerManager.addListener` dedupes the same instance (skill `obf/campaign/ListenerManager.java:29`). `unapply()` removes it.
+- `apply()` adds the industry as transient `EconomyTickListener` (`WorldWonder.java:66`); `ListenerManager.addListener` dedupes the same instance (skill `obf/campaign/ListenerManager.java:29`). `unapply()` removes it.
 - Lists are loaded by `MiscIE.getCSVSetFromMemory`; see [Utils](../core/UTILS.md).
 
 Chain: `WorldWonder.apply -> system tag IndEvo_hasWonder -> addCondition(IndEvo_WorldWonderCondition) on same faction markets -> WorldWonderCondition.apply -> stability +1`.
@@ -59,7 +59,7 @@ Chain: `WorldWonder.apply -> system tag IndEvo_hasWonder -> addCondition(IndEvo_
 
 ### Base wonder
 
-- `apply()` (`WorldWonder.java:57`): `super.apply(true)`, then, if functional and not in the build tooltip, tag the system and spread the condition.
+- `apply()` (`WorldWonder.java:62`): `super.apply(true)`, then, if functional and not in the build tooltip, tag the system and spread the condition.
 - `reportEconomyMonthEnd`: `RecentUnrest.add(-1)` when the penalty is above 0.
 - `finishBuildingOrUpgrading`: player market without `$IndEvo_hasAwardedSP` gets 1 story point and the flag. One point per market, not per wonder.
 - `getCurrentImage`: alternate image when `isAlternateVisual` or the memory flag is set and `getAlternateImagePath()` resolves `getSpriteName("IndEvo", spec.getData())`; a missing key throws, which is caught and returns null.
@@ -103,6 +103,7 @@ The colony screen draws the planet from its own background panel (obf `com.fs.st
 - The cloud texture stays after the Cloud Painter is removed: `unapply` does not restore `originalClouds` (inferred from `CloudPainter.java:35`). Shield visuals go back to vanilla on the shield's next apply, the market tags stay.
 - `WorldWonderCondition` keys its mod `"WorldWonder"`, so several wonders give +1 total, not +1 each.
 - `finishBuildingOrUpgrading` on a player market ticks a checklist achievement by industry id ([ACHIEVEMENTS](../core/ACHIEVEMENTS.md)).
+- `apply` also runs on a market without a primary entity (Vaults of Knowledge research previews, [AOTD](../core/COMPATIBILITY.md#ashes-of-the-domain)): it stops after adding the listener when the market has no star system (`WorldWonder.java:69`).
 
 ## Known issues and dormant code
 
