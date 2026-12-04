@@ -29,6 +29,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     public static final float ANIM_SPEED = 0.5f;
     public static final float SHELL_VELOCITY = 1150f;
     public static final float MIN_LAUNCH_DELAY = 0.5f;
+    // real seconds, not slowed by ANIM_SPEED
     public static final float WARNING_SECONDS = 3.5f;
     // star coronas run 0.25 to 6.25 (StarCoronaTerrainPlugin, crLossMult x CR_LOSS_MULT_GLOBAL), a neutron star 3.75
     public static final float CR_LOSS_MULT = 2f;
@@ -57,7 +58,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     }
 
     public static float getLeadSeconds(SectorEntityToken origin, SectorEntityToken target) {
-        return Math.max(WARNING_SECONDS, MIN_LAUNCH_DELAY + Math.max(NapalmField.MIN_FLIGHT, Misc.getDistance(origin, target) / SHELL_VELOCITY)) / ANIM_SPEED;
+        return Math.max(WARNING_SECONDS, (MIN_LAUNCH_DELAY + Math.max(NapalmField.MIN_FLIGHT, Misc.getDistance(origin, target) / SHELL_VELOCITY)) / ANIM_SPEED);
     }
 
     public static Vector2f getAnticipatedTargetLoc(SectorEntityToken origin, SectorEntityToken target) {
@@ -73,7 +74,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
             remote = ArtilleryRemoteAbilityPlugin.isRemoteTarget(p.target);
             field = new NapalmField((long) (Math.random() * Long.MAX_VALUE), 1f, SHELL_VELOCITY);
             field.onTarget = true;
-            field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course(p.target), WARNING_SECONDS, MIN_LAUNCH_DELAY);
+            field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course(p.target), WARNING_SECONDS * ANIM_SPEED, MIN_LAUNCH_DELAY);
         }
     }
 
@@ -105,13 +106,15 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         field.origin.set(origin.getLocation());
         float dt = amount * ANIM_SPEED;
 
-        if (!revealed && field.elapsed + dt >= field.revealSeconds) reveal();
+        if (!revealed && field.elapsed + dt >= field.revealSeconds) revealed = true;
         if (revealed) warnFleets();
 
         if (!launched) {
+            boolean fire = field.elapsed + dt >= field.launchSeconds;
+            if (fire) reaim();
             float angle = Misc.getAngleInDegrees(origin.getLocation(), field.cluster(2));
             ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_NAPALM, angle, (field.launchSeconds - field.elapsed) / ANIM_SPEED);
-            if (field.elapsed + dt >= field.launchSeconds) {
+            if (fire) {
                 launched = true;
                 ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_NAPALM, angle);
             }
@@ -134,12 +137,11 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         return v.length() > 20f ? (float) Math.atan2(v.y, v.x) : (float) Math.toRadians(Misc.getAngleInDegrees(origin.getLocation(), target.getLocation()));
     }
 
-    private void reveal() {
-        revealed = true;
-        if (!launched && track != null && track.isAlive() && track.getContainingLocation() == entity.getContainingLocation()) {
-            field.course = course(track);
-            field.place(this, MortarShotScript.predict(track, (field.firstLand - field.elapsed) / ANIM_SPEED));
-        }
+    // the slowed shells always leave before the warning shows, so the last look at the player is at launch
+    private void reaim() {
+        if (track == null || !track.isAlive() || track.getContainingLocation() != entity.getContainingLocation()) return;
+        field.course = course(track);
+        field.place(this, MortarShotScript.predict(track, (field.firstLand - field.elapsed) / ANIM_SPEED));
     }
 
     // every frame until the heat ends so fleets that arrive late steer clear too, once per fleet and cluster
