@@ -9,6 +9,7 @@ import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import indevo.economy.RelicSpeedUpTarget;
 import indevo.economy.plugins.RelicSpeedUpDialog;
+import indevo.utils.helper.RelicHelper;
 import indevo.utils.helper.StarReflectionUtils;
 import indevo.utils.plugins.BaseSimpleBaseIndustryOptionProvider;
 
@@ -33,7 +34,7 @@ public class RelicBuildTimeReductionButtonAdder extends BaseSimpleBaseIndustryOp
 
     @Override
     public boolean optionEnabled(IndustryOptionData opt) {
-        return RelicSpeedUpDialog.isAvailable(new ConstructionTarget((BaseIndustry) opt.ind));
+        return RelicSpeedUpDialog.isAvailable(new ConstructionTarget((BaseIndustry) opt.ind)) && RelicHelper.isPresent(opt.ind.getMarket());
     }
 
     @Override
