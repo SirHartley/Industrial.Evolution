@@ -39,6 +39,8 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
 
     // vanilla black hole: star_gen_data.csv black_hole radius 150 to 200, solarWind -10, crLossMult 25
     public static final float HORIZON_RADIUS = 175f, WIND_BURN = 10f, CR_LOSS_MULT = 25f;
+    // share of the vanilla black hole wind push
+    public static final float PULL_MULT = 0.85f;
     public static final float CORE_RANGE = 150f, BURN_OUT_INTENSITY = 0.25f;
     public static final float THROW_CORE = 2400f, THROW_CORE_DECAY = 2.6f, THROW_RANGE = 1500f, THROW_NEAR = 900f;
     public static final float COLLAPSE_DAMAGE = 0.6f, COLLAPSE_DAMAGE_RANGE = 600f;
@@ -179,7 +181,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         float fleetAccelMult = f.getStats().getAccelerationMult().getModifiedValue();
         if (fleetAccelMult > 0f) accelMult /= fleetAccelMult;
 
-        in.scale(days * Global.getSector().getClock().getSecondsPerDay() * f.getAcceleration() * accelMult * pull);
+        in.scale(days * Global.getSector().getClock().getSecondsPerDay() * f.getAcceleration() * accelMult * pull * PULL_MULT);
         f.setVelocity(f.getVelocity().x + in.x, f.getVelocity().y + in.y);
     }
 
