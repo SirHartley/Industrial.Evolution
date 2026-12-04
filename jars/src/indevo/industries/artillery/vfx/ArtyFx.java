@@ -15,7 +15,6 @@ public class ArtyFx {
 
     public static final float[] WHITE = {255, 255, 255};
     public static final float[][] FIRE = {{255, 150, 40}, {205, 38, 10}};
-    public static final float[][] VOID = {{235, 110, 255}, {95, 20, 170}};
     public static final float[][] COLD = {{190, 215, 255}, {70, 95, 150}};
     public static final float[][] AMBER = {{255, 190, 70}, {190, 80, 10}};
 
