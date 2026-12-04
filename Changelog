@@ -12,6 +12,9 @@ Note - Derelict artillery now picks among all five types (new game)
 Added - Artillery explosions destroy meteors on screen caught in the blast
 Added - Console command indevo_spawnArtillery (adds an artillery station of any type)
 Fixed - NPC fleets now properly steer around artillery impact zones and stop avoiding them once the danger is over
+Adjusted - Artillery aims on the course of its target: a fleet holding course or holding still is always hit
+Adjusted - NPC fleets react later and more clumsily to artillery warnings, fleets holding still or in orbit do not react
+Adjusted - Missile Artillery submunitions go off when a fleet passes within their blast
 
 Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
