@@ -13,7 +13,7 @@ Fixed - Ambassador item preview showing an invalid item error
 
 Artillery
 Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
-Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in like a black hole, then collapses and flings them out
+Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in like a black hole, then collapses and flings them out. Rare, guards every Coronal Hypershunt system and is common around black holes (new game).
 Added - Combat versions of both for fights against artillery stations
 Note - Derelict artillery now picks among all five types (new game)
 Adjusted - Sindria now has Napalm Artillery instead of Missile (new game)
