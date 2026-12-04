@@ -25,6 +25,8 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
 
     public static final String ENTITY_ID = "IndEvo_NapalmVolleyEntity";
 
+    // the campaign volley plays at this speed, field seconds are real seconds times ANIM_SPEED; most players run 2x
+    public static final float ANIM_SPEED = 0.5f;
     public static final float SHELL_VELOCITY = 1150f;
     public static final float MIN_LAUNCH_DELAY = 0.5f;
     public static final float WARNING_SECONDS = 3.5f;
@@ -55,7 +57,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     }
 
     public static float getLeadSeconds(SectorEntityToken origin, SectorEntityToken target) {
-        return Math.max(WARNING_SECONDS, MIN_LAUNCH_DELAY + Math.max(NapalmField.MIN_FLIGHT, Misc.getDistance(origin, target) / SHELL_VELOCITY));
+        return Math.max(WARNING_SECONDS, MIN_LAUNCH_DELAY + Math.max(NapalmField.MIN_FLIGHT, Misc.getDistance(origin, target) / SHELL_VELOCITY)) / ANIM_SPEED;
     }
 
     public static Vector2f getAnticipatedTargetLoc(SectorEntityToken origin, SectorEntityToken target) {
@@ -78,7 +80,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     @Override
     public void trail(float id, Vector2f at, float angle, float startWidth, float endWidth, float[] col, float alpha, float duration) {
         MagicCampaignTrailPlugin.AddTrailMemberSimple(entity, id, Global.getSettings().getSprite("fx", "IndEvo_trail_foggy"), at, 0f,
-                angle, startWidth, endWidth, ArtyDraw.color(col, 1f), alpha, duration, true, new Vector2f());
+                angle, startWidth, endWidth, ArtyDraw.color(col, 1f), alpha, duration / ANIM_SPEED, true, new Vector2f());
     }
 
     @Override
@@ -101,20 +103,21 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     public void advance(float amount) {
         if (field == null) return;
         field.origin.set(origin.getLocation());
+        float dt = amount * ANIM_SPEED;
 
-        if (!revealed && field.elapsed + amount >= field.revealSeconds) reveal();
+        if (!revealed && field.elapsed + dt >= field.revealSeconds) reveal();
         if (revealed) warnFleets();
 
         if (!launched) {
             float angle = Misc.getAngleInDegrees(origin.getLocation(), field.cluster(2));
-            ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_NAPALM, angle, field.launchSeconds - field.elapsed);
-            if (field.elapsed + amount >= field.launchSeconds) {
+            ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_NAPALM, angle, (field.launchSeconds - field.elapsed) / ANIM_SPEED);
+            if (field.elapsed + dt >= field.launchSeconds) {
                 launched = true;
                 ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_NAPALM, angle);
             }
         }
 
-        field.advance(amount, this, entity.isInCurrentLocation(), entity.getContainingLocation());
+        field.advance(dt, this, entity.isInCurrentLocation(), entity.getContainingLocation());
         if (entity.isInCurrentLocation() && field.tLand() > 0f) field.plumeMult = 1f - FogTerrainPlugin.NAPALM_PLUME_CUT * fogDensity();
         if (field.tLand() > 0f) burnFleets(amount);
         if (field.isDone()) Misc.fadeAndExpire(entity, 0.1f);
@@ -135,13 +138,13 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         revealed = true;
         if (!launched && track != null && track.isAlive() && track.getContainingLocation() == entity.getContainingLocation()) {
             field.course = course(track);
-            field.place(this, MortarShotScript.predict(track, field.firstLand - field.elapsed));
+            field.place(this, MortarShotScript.predict(track, (field.firstLand - field.elapsed) / ANIM_SPEED));
         }
     }
 
     // every frame until the heat ends so fleets that arrive late steer clear too, once per fleet and cluster
     private void warnFleets() {
-        float until = field.firstLand - field.elapsed + NapalmField.HEAT_END;
+        float until = (field.firstLand - field.elapsed + NapalmField.HEAT_END) / ANIM_SPEED;
         if (until <= 0f) return;
         for (int i = 0; i < 3; i++) {
             MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId() + "_" + i,
@@ -162,7 +165,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
                 burnReported = true;
                 Achievements.artilleryHit(ArtilleryStationEntityPlugin.TYPE_NAPALM, remote);
             }
-            if (vis && fx != null && fx.rnd() < amount * 16f) fx.ember(f.getLocation().x + fx.r(-30, 30), f.getLocation().y + fx.r(-30, 30), 40f, 0.9f, null);
+            if (vis && fx != null && fx.rnd() < amount * ANIM_SPEED * 16f) fx.ember(f.getLocation().x + fx.r(-30, 30), f.getLocation().y + fx.r(-30, 30), 40f, 0.9f, null);
         }
     }
 
