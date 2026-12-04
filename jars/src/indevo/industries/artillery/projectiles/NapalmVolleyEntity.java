@@ -8,6 +8,7 @@ import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.impl.campaign.BaseCustomEntityPlugin;
 import com.fs.starfarer.api.util.Misc;
 import indevo.achievements.Achievements;
+import indevo.exploration.fog.terrain.FogTerrainPlugin;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.DroneNetScript;
@@ -114,8 +115,15 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         }
 
         field.advance(amount, this, entity.isInCurrentLocation(), entity.getContainingLocation());
+        if (entity.isInCurrentLocation() && field.tLand() > 0f) field.plumeMult = 1f - FogTerrainPlugin.NAPALM_PLUME_CUT * fogDensity();
         if (field.tLand() > 0f) burnFleets(amount);
         if (field.isDone()) Misc.fadeAndExpire(entity, 0.1f);
+    }
+
+    private float fogDensity() {
+        float sum = 0f;
+        for (int i = 0; i < 3; i++) sum += FogTerrainPlugin.getDensityAt(entity.getContainingLocation(), field.cluster(i));
+        return sum / 3f;
     }
 
     private float course(SectorEntityToken target) {

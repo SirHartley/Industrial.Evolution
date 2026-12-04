@@ -90,6 +90,10 @@ public class SingularityField {
     }
 
     public float pull() {
+        return pullAt(elapsed);
+    }
+
+    public static float pullAt(float elapsed) {
         return elapsed < OPEN || elapsed >= COLLAPSE ? 0f : Math.min(1f, (elapsed - OPEN) / PULL_RAMP);
     }
 

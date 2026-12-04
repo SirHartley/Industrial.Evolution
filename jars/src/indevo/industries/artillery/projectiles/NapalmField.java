@@ -38,7 +38,7 @@ public class NapalmField {
             {{-43, -127, 230}, {177, 43, 200}, {-133, 83, 170}},
             {{3, -90, 240}, {213, 50, 190}, {-217, 40, 180}},
             {{-60, 110, 230}, {150, -70, 200}, {-150, -90, 175}}};
-    private static final float WIND_X = 0.86f, WIND_Y = 0.5f;
+    public static final float WIND_X = 0.86f, WIND_Y = 0.5f;
 
     public static final float[] TRAIL = {255, 150, 60}, GOB_TRAIL = {255, 140, 50};
     private static final float[] SHELL = {255, 170, 80}, SPLIT = {255, 200, 120}, SPARK = {255, 190, 100}, IGNITE = {255, 190, 110}, FLASH = {255, 230, 190};
@@ -72,7 +72,7 @@ public class NapalmField {
         public int cluster;
         public boolean small;
 
-        float env() {
+        public float env() {
             return Math.min(1f, t * 3f) * (1f - sstep(life - 1.6f, life, t));
         }
     }
@@ -92,6 +92,8 @@ public class NapalmField {
     transient private Random rng;
     transient private float[] poolU, splatU;
     transient private boolean vis;
+    // the host scales the smoke plume down in fog, where soot stands in for it
+    transient public float plumeMult;
 
     public NapalmField(long seed, float scale, float velocity) {
         this.seed = seed;
@@ -105,6 +107,7 @@ public class NapalmField {
         rng = new Random(seed ^ (long) (elapsed * 1000f));
         poolU = new float[ArtyShaders.LAKE_POOLS * 4];
         splatU = new float[ArtyShaders.LAKE_SPLATS * 4];
+        plumeMult = 1f;
         return this;
     }
 
@@ -192,12 +195,12 @@ public class NapalmField {
         return 1100f * scale * (1f - (float) Math.exp(-Math.max(0f, tLand() - 0.6f) / 4.5f));
     }
 
-    private float plume() {
+    public float plume() {
         float t = tLand();
         return sstep(0.6f, 3f, t) * (1f - sstep(HEAT_END + 0.8f, HEAT_END + 4.1f, t));
     }
 
-    private static float poolWidth(Pool q) {
+    public static float poolWidth(Pool q) {
         return (0.22f + 0.78f * easeOut(q.t / 1.5f)) * (1f + 0.012f * q.t);
     }
 
@@ -531,7 +534,7 @@ public class NapalmField {
         u[13] = sE;
         u[14] = (seed % 1000) / 100f;
         u[15] = reach;
-        u[16] = plume();
+        u[16] = plume() * plumeMult;
         ArtyShaders.drawLake(ox, oy, x1 - x0, y1 - y0, tLand(), alpha, poolU, splatU, u);
     }
 
