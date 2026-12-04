@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// the only ie class that touches ashes of the domain; vok types stay in the nested class behind isVokEnabled
+// with AotdSingularityProject the only ie classes that touch ashes of the domain; vok types stay in the nested class behind isVokEnabled
 public class AotdManager {
 
     public static final String MOD_ID = "IndEvo";

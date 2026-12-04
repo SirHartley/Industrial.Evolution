@@ -81,13 +81,14 @@ public class ArtilleryStationPlacer {
         if (!Setting.ENABLE_ARTILLERY.enabled() || Global.getSector().getMemoryWithoutUpdate().contains("$IndEvo_placedDerelictArtilleries"))
             return;
 
-        int currentCount = 0;
         Random r = new Random();
+        int currentCount = placeHypershuntArtilleries(r);
 
         OUTER:
         for (StarSystemAPI s : Global.getSector().getStarSystems()) {
             if (s == null
                     || s.getPlanets().isEmpty()
+                    || s.hasTag(Ids.TAG_SYSTEM_HAS_ARTILLERY)
                     || !Misc.getMarketsInLocation(s).isEmpty()
                     || s.hasTag(Tags.SYSTEM_CUT_OFF_FROM_HYPER)
                     || s.hasTag(Tags.THEME_HIDDEN)
@@ -143,6 +144,35 @@ public class ArtilleryStationPlacer {
 
         ModPlugin.log("Placed " + currentCount + " Artillery Stations");
         Global.getSector().getMemoryWithoutUpdate().set("$IndEvo_placedDerelictArtilleries", true);
+    }
+
+    // every coronal hypershunt system gets a singularity station, outside the roll and the constellation cap
+    private static int placeHypershuntArtilleries(Random r) {
+        int count = 0;
+
+        for (StarSystemAPI s : Global.getSector().getStarSystems()) {
+            if (s == null || !s.hasTag(Tags.HAS_CORONAL_TAP) || s.hasTag(Ids.TAG_SYSTEM_HAS_ARTILLERY)) continue;
+
+            WeightedRandomPicker<PlanetAPI> picker = new WeightedRandomPicker<>(r);
+            for (PlanetAPI p : s.getPlanets()) {
+                if (p.isStar() || p.getMarket() == null || !p.getMarket().isPlanetConditionMarketOnly() || p.hasTag(Tags.NOT_RANDOM_MISSION_TARGET)) continue;
+                picker.add(p);
+            }
+
+            PlanetAPI p = picker.pick();
+            if (p == null) {
+                ModPlugin.log("No planet for hypershunt artillery in " + s.getName());
+                continue;
+            }
+
+            p.getMarket().getMemoryWithoutUpdate().set(TYPE_KEY, ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+            addArtilleryToPlanet(p, false);
+
+            ModPlugin.log("Placed hypershunt artillery at " + p.getName() + " system: " + s.getName());
+            count++;
+        }
+
+        return count;
     }
 
     public static void addArtilleryToPlanet(SectorEntityToken planet, boolean isDestroyed) {

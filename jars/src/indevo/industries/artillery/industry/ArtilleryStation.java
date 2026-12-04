@@ -31,6 +31,7 @@ import org.json.JSONObject;
 import org.lazywizard.lazylib.MathUtils;
 
 import java.awt.*;
+import java.util.List;
 
 import static indevo.ids.Ids.TAG_ARTILLERY_STATION_FLEET;
 import static indevo.ids.Ids.TAG_SYSTEM_HAS_ARTILLERY;
@@ -38,9 +39,31 @@ import static indevo.ids.Ids.TAG_SYSTEM_HAS_ARTILLERY;
 public class ArtilleryStation extends BaseIndustry implements FleetEventListener {
     public static float DEFENSE_BONUS_BASE = 0.5f;
 
+    // sector memory, suffixed with the artillery type
+    public static final String FIRED_AT_PLAYER_KEY = "$IndEvo_ArtilleryFiredAtPlayer_";
+    public static final String UNLOCKED_KEY = "$IndEvo_ArtilleryUnlocked_";
+    // the player builds these only after the galatia project or the vok black site project
+    public static final List<String> LOCKED_TYPES = List.of(ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+
     protected CampaignFleetAPI stationFleet = null;
     protected SectorEntityToken stationEntity = null;
     protected String faction;
+
+    public static void reportFiredAtPlayer(String type) {
+        Global.getSector().getMemoryWithoutUpdate().set(FIRED_AT_PLAYER_KEY + type, true);
+    }
+
+    public static boolean hasFiredAtPlayer(String type) {
+        return Global.getSector().getMemoryWithoutUpdate().getBoolean(FIRED_AT_PLAYER_KEY + type);
+    }
+
+    public static void unlock(String type) {
+        Global.getSector().getMemoryWithoutUpdate().set(UNLOCKED_KEY + type, true);
+    }
+
+    public static boolean isUnlocked(String type) {
+        return !LOCKED_TYPES.contains(type) || Global.getSector().getMemoryWithoutUpdate().getBoolean(UNLOCKED_KEY + type);
+    }
 
     @Override
     public void apply() {
@@ -563,11 +586,17 @@ public class ArtilleryStation extends BaseIndustry implements FleetEventListener
         }
 
         return market.hasCondition(ArtilleryStationCondition.ID) && canBuild && hasOrbital && Setting.ENABLE_ARTILLERY.enabled() && AotdManager.isResearched(this)
-                && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType());
+                && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType()) && isUnlockedHere();
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return super.showWhenUnavailable() && market.hasCondition(ArtilleryStationCondition.ID) && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType());
+        return super.showWhenUnavailable() && market.hasCondition(ArtilleryStationCondition.ID) && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType())
+                && isUnlockedHere();
+    }
+
+    // npc markets ignore the unlock, like AotdManager.isResearched
+    private boolean isUnlockedHere() {
+        return !market.isPlayerOwned() || isUnlocked(getType());
     }
 }

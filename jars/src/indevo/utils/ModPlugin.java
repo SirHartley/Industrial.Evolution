@@ -501,6 +501,7 @@ public class ModPlugin extends BaseModPlugin {
         CamouflageRefitListener.register();
         HasUniqueShipChecker.register();
         CorruptedNanoforgeChecker.register();
+        SingularityProjectChecker.register();
         ItemPatternChecker.register();
         SalvageYardsOptionProvider.register();
         SalvageDronesBattleListener.register();

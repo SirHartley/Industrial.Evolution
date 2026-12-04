@@ -60,6 +60,9 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
     public static final String TYPE_KEY = "$IndEvo_ArtilleryType";
     public static final String ARTILLERY_KEY = "$IndEvo_ArtilleryStation";
     public static final String SCRIPT_KEY = "$IndEvo_ArtilleryStationScript";
+    // every other type weighs 1
+    public static final float SINGULARITY_WEIGHT = 0.2f;
+    public static final float SINGULARITY_WEIGHT_BLACK_HOLE = 4f;
 
     protected CampaignFleetAPI stationFleet = null;
     protected SectorEntityToken stationEntity = null;
@@ -362,9 +365,24 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
 
     public void setType() {
         MarketAPI market = primaryEntity.getMarket();
+        float singularity = hasBlackHole(primaryEntity.getStarSystem()) ? SINGULARITY_WEIGHT_BLACK_HOLE : SINGULARITY_WEIGHT;
+
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>();
-        picker.addAll(ArtilleryStationEntityPlugin.ENABLED_TYPES);
+        for (String type : ArtilleryStationEntityPlugin.ENABLED_TYPES) {
+            picker.add(type, ArtilleryStationEntityPlugin.TYPE_SINGULARITY.equals(type) ? singularity : 1f);
+        }
+
         market.getMemoryWithoutUpdate().set(TYPE_KEY, picker.pick());
+    }
+
+    private static boolean hasBlackHole(StarSystemAPI system) {
+        if (system == null) return false;
+
+        for (PlanetAPI star : new PlanetAPI[]{system.getStar(), system.getSecondary(), system.getTertiary()}) {
+            if (star != null && star.isBlackHole()) return true;
+        }
+
+        return false;
     }
 
     protected void applyCRToStation() {
