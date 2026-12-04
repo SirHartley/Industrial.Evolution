@@ -20,6 +20,7 @@ Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations, a rock drizzle over a colony kept exploding on its station
 
 Pets
+Added - Codex: Pets category with an entry for each species, unlocked together with the Bestiary
 Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
 Fixed - Animal Market tooltip showing two near identical lines
 
