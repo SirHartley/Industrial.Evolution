@@ -30,9 +30,12 @@ public class NapalmField {
     public static final float HEAT_END = 14.2f, HEAT_FADE = 2.6f;
     public static final float END_SECONDS = HEAT_END + 4.3f;
 
-    // along the course, across the course; TRIANGLE sits COURSE_LEAD ahead with the target in the gap, ON_TARGET burns on it and closes the way ahead
+    // along the course, across the course; TRIANGLE sits COURSE_LEAD ahead with the target in the gap
     private static final float[][] TRIANGLE = {{-350, -620}, {-350, 620}, {650, 0}};
-    private static final float[][] ON_TARGET = {{0, 0}, {520, -380}, {520, 380}};
+    // campaign: on the predicted point and back along the course by these shares of pathLength, so braking straight burns too
+    private static final float[] ON_TARGET_ALONG = {0f, 0.4f, 0.8f};
+    private static final float[] ON_TARGET_ACROSS = {0f, -120f, 120f};
+    public static final float ON_TARGET_MIN_PATH = 600f;
     // x, y, radius of the three pools of one cluster
     private static final float[][][] SUBS = {
             {{-43, -127, 230}, {177, 43, 200}, {-133, 83, 170}},
@@ -85,8 +88,9 @@ public class NapalmField {
     public List<Splat> splats = new ArrayList<>();
     public float elapsed = 0f, firstLand, launchSeconds, revealSeconds, flight, height, course, velocity;
     public long seed;
-    // campaign aims ON_TARGET, combat keeps TRIANGLE
+    // campaign aims on target along pathLength (target speed times lead), combat keeps TRIANGLE
     public boolean onTarget;
+    public float pathLength;
 
     transient private ArtyFx fx;
     transient private Random rng;
@@ -130,7 +134,7 @@ public class NapalmField {
     public void place(Host host, Vector2f predicted) {
         float c = (float) Math.cos(course), s = (float) Math.sin(course);
         float lead = onTarget ? 0f : COURSE_LEAD, ax = predicted.x + c * lead * scale, ay = predicted.y + s * lead * scale;
-        float[][] layout = onTarget ? ON_TARGET : TRIANGLE;
+        float[][] layout = onTarget ? onTargetLayout() : TRIANGLE;
         int[] order = {0, 1, 2};
         for (int i = 2; i > 0; i--) {
             int j = rng.nextInt(i + 1), k = order[i];
@@ -162,6 +166,16 @@ public class NapalmField {
                 }
             }
         }
+    }
+
+    private float[][] onTargetLayout() {
+        float path = Math.max(pathLength, ON_TARGET_MIN_PATH);
+        float[][] layout = new float[3][2];
+        for (int i = 0; i < 3; i++) {
+            layout[i][0] = -ON_TARGET_ALONG[i] * path;
+            layout[i][1] = ON_TARGET_ACROSS[i];
+        }
+        return layout;
     }
 
     public Vector2f cluster(int i) {

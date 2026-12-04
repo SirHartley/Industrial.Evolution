@@ -82,8 +82,8 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
     public static class ArtilleryReactionScript implements EveryFrameScript {
         public static final float STEER_BAND = 400f;
-        // npc fleets see the warning late and judge its size loosely, so they dodge some shots and eat others
-        public static final float REACT_MIN = 1f, REACT_MAX = 2.5f;
+        // npc fleets react after a share of the time to impact (capped) and judge the size loosely, so they dodge some shots and eat others
+        public static final float REACT_MIN = 0.25f, REACT_MAX = 0.6f, REACT_CAP = 6f;
         public static final float AVOID_MIN = 0.7f, AVOID_MAX = 1f;
         // a fleet holding still or in orbit eats the shot
         public static final float STILL_SPEED_SHARE = 0.2f;
@@ -101,16 +101,21 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
         float secondsUntilActivation;
 
         public ArtilleryReactionScript(Vector2f target, float avoidRange, CampaignFleetAPI other, float secondsUntilActivation) {
+            this(target, avoidRange, other, secondsUntilActivation, secondsUntilActivation);
+        }
+
+        // secondsUntilActivation is how long the danger lasts, impactSeconds when it starts
+        public ArtilleryReactionScript(Vector2f target, float avoidRange, CampaignFleetAPI other, float secondsUntilActivation, float impactSeconds) {
             Vector2f roll = roll(other);
             this.target = target;
             this.avoidRange = avoidRange * roll.y;
             this.other = other;
             this.secondsUntilActivation = secondsUntilActivation;
-            delay = roll.x;
+            delay = roll.x * Math.min(impactSeconds, REACT_CAP);
             done = isStill(other);
         }
 
-        // x is the reaction delay in seconds, y the share of the danger radius the fleet steers clear of
+        // x is the reaction delay as a share of the time to impact, y the share of the danger radius the fleet steers clear of
         public static Vector2f roll(CampaignFleetAPI fleet) {
             if (fleet.getMemoryWithoutUpdate().get(ROLL_KEY) instanceof Vector2f v) return v;
             Vector2f v = new Vector2f(REACT_MIN + (REACT_MAX - REACT_MIN) * (float) Math.random(), AVOID_MIN + (AVOID_MAX - AVOID_MIN) * (float) Math.random());
@@ -300,12 +305,16 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
     // npc fleets within radius + 500 steer clear of radius + 100 for the given seconds, once per key
     public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds) {
+        warnFleetsAround(loc, key, target, radius, seconds, seconds);
+    }
+
+    public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds, float impactSeconds) {
         if (seconds <= 0f) return;
         for (CampaignFleetAPI other : loc.getFleets()) {
             if (Misc.getDistance(target, other.getLocation()) > radius + 500f) continue;
             if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
-            other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds));
+            other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds, Math.max(0f, impactSeconds)));
             other.getMemoryWithoutUpdate().set(key, true, ArtilleryReactionScript.toDays(seconds));
         }
     }
