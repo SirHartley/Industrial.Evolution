@@ -269,7 +269,7 @@ public class AncientLabRelicPanelDelegate extends BaseCustomDialogDelegate {
         // the cost and the button stay pinned at the bottom, the information and the lore above scroll
         float actionH = 0f;
         if (entry != null) {
-            String reason = entry.cost <= RelicHelper.getAvailable(market) ? null : "Not enough " + RelicHelper.getName() + ".";
+            String reason = RelicHelper.getBlockedReason(market, entry.cost);
             actionH = Ui.HEADING_H + 6f + UiData.COST_ROW_H + GAP + UiButtons.guardHeight(cw, BUTTON_H, reason);
         }
 
@@ -371,10 +371,10 @@ public class AncientLabRelicPanelDelegate extends BaseCustomDialogDelegate {
         CustomPanelAPI c = block(UiData.COST_ROW_H, 6f);
         UiData.costrow(c, 0f, 0f, cw, label, UiImages.relicSprite(), Ui.num(entry.cost), Ui.num(available), ok);
 
-        String reason = ok ? null : "Not enough " + RelicHelper.getName() + ".";
+        String reason = RelicHelper.getBlockedReason(market, entry.cost);
         CustomPanelAPI b = block(UiButtons.guardHeight(cw, BUTTON_H, reason), GAP);
-        ButtonAPI button = UiButtons.relic(b, 0f, 0f, cw, BUTTON_H, action, entry.cost, ok, CutStyle.ALL, ok ? run : null);
-        if (!ok) Ui.wrap(b, 0f, BUTTON_H + UiButtons.REASON_GAP, cw, reason, Ui.neg());
+        ButtonAPI button = UiButtons.relic(b, 0f, 0f, cw, BUTTON_H, action, entry.cost, ok, CutStyle.ALL, reason == null ? run : null);
+        if (reason != null) Ui.wrap(b, 0f, BUTTON_H + UiButtons.REASON_GAP, cw, reason, Ui.neg());
         Ui.tooltip(b, button, Ui.TOOLTIP_W, TooltipMakerAPI.TooltipLocation.LEFT, t -> t.addPara(lore, Misc.getGrayColor(), 0f));
     }
 
