@@ -83,6 +83,7 @@ import indevo.industries.orbitalworks.plugins.OrbitalWorksSlotOptionProvider;
 import indevo.industries.orbitalworks.scripts.OrbitalWorksSlotManager;
 import indevo.industries.warehouses.plugin.WarehouseRemoveSubmarketOptionProvider;
 import indevo.industries.petshop.PetLongevity;
+import indevo.industries.petshop.codex.PetCodex;
 import indevo.industries.petshop.memory.PetData;
 import indevo.industries.petshop.memory.PetDataRepo;
 import indevo.industries.petshop.plugins.PetCampaignPlugin;
@@ -157,6 +158,12 @@ public class ModPlugin extends BaseModPlugin {
         }
 
         //todo add the codex stuff and make own cat for consumables
+    }
+
+    @Override
+    public void onCodexDataGenerated() {
+        super.onCodexDataGenerated();
+        PetCodex.install();
     }
 
     @Override
@@ -473,6 +480,7 @@ public class ModPlugin extends BaseModPlugin {
         AncientLabCommoditySwitchOptionProvider.register();
         AncientLabRelicOptionProvider.register();
         PetCenterOptionProvider.register();
+        PetCodex.register();
         RuralPolitySubIndustry.RuralPolityTooltipAdder.register();
         RuralPolitySubIndustry.RuralPolityImageChanger.register();
         RuinfraOnDecivListener.register();
