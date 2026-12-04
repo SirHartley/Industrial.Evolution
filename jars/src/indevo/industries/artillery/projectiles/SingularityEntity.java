@@ -122,8 +122,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         Vector2f muzzle = Misc.getUnitVectorAtDegreeAngle(aim);
         f.origin.set(origin.getLocation().x + muzzle.x * StationFireEffect.MUZZLE_DIST, origin.getLocation().y + muzzle.y * StationFireEffect.MUZZLE_DIST);
 
-        // npc fleets notice the hole when it opens, not when the projector locks
-        if (elapsed >= OPEN && elapsed < COLLAPSE) MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f - elapsed, COLLAPSE - elapsed);
+        if (elapsed < COLLAPSE) MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f - elapsed);
         if (elapsed < BEAM) ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim, BEAM - elapsed);
         if (at(t0, BEAM)) ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim);
 
@@ -148,7 +147,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             drainCR(f, intensity, days);
             wind(f, intensity, pull, days);
             if (f.isPlayerFleet()) reportPlayer();
-            else if (intensity > BURN_OUT_INTENSITY) burnOut(f);
+            else if (intensity > BURN_OUT_INTENSITY) burnOut(f, d);
         }
     }
 
@@ -184,12 +183,13 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         f.setVelocity(f.getVelocity().x + in.x, f.getVelocity().y + in.y);
     }
 
-    // npc fleets the nav avoid has turned outward use emergency burn, which gets a player out too
-    private void burnOut(CampaignFleetAPI f) {
+    // npc fleets the nav avoid has turned outward use emergency burn, which gets a player out too; on the core they burn
+    // whatever their heading, as EmergencyBurnAbilityAI does inside a black hole (Misc.isInsideBlackHole)
+    private void burnOut(CampaignFleetAPI f, float d) {
         AbilityPlugin eb = f.getAbility(Abilities.EMERGENCY_BURN);
         if (eb == null || !eb.isUsable() || eb.isActiveOrInProgress() || f.getAI() == null) return;
         Vector2f out = Vector2f.sub(f.getLocation(), center, new Vector2f());
-        if (Vector2f.dot(out, f.getVelocity()) > 0f) eb.activate();
+        if (d < HORIZON_RADIUS + f.getRadius() || Vector2f.dot(out, f.getVelocity()) > 0f) eb.activate();
     }
 
     private void reportPlayer() {

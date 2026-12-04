@@ -38,8 +38,7 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
     public static final float PROJECTILE_VELOCITY = 250f;
     public static final float MIN_TRAVEL_TIME = 0.5f;
     public static final float EXPLOSION_SIZE = 350f;
-    // goes off once a hostile fleet is well inside the blast, a near pass counts
-    public static final float INITIATE_EXPLOSION_SHARE = 0.8f;
+    public static final float INITIATE_EXPLOSION_DISTANCE = 50f;
     public static final float SINE_WAVE_MAX_VARIANCE = 40f;
     public static final float TRACKING_DISTANCE = 600f;
 
@@ -123,10 +122,9 @@ public class MissileSubmunitionEntity extends BaseCustomEntityPlugin {
             else advanceProjectileTowardsEnemyV2(amount); //chase the cunt that entered range
 
             //splode when fleet in range
-            float initiate = Setting.ARTILLERY_MISSILE_EXPLOSION_RADIUS.value() * INITIATE_EXPLOSION_SHARE;
             for (CampaignFleetAPI fleet : entity.getContainingLocation().getFleets()) {
-                boolean devmodePlayerFleet = (Global.getSettings().isDevMode() && fleet.isPlayerFleet() && Misc.getDistance(entity, fleet) <= initiate);
-                boolean hostileAndClose = fleet.isHostileTo(entity) && Misc.getDistance(entity, fleet) <= initiate;
+                boolean devmodePlayerFleet = (Global.getSettings().isDevMode() && fleet.isPlayerFleet() && Misc.getDistance(entity, fleet) <= INITIATE_EXPLOSION_DISTANCE);
+                boolean hostileAndClose = fleet.isHostileTo(entity) && Misc.getDistance(entity, fleet) <= INITIATE_EXPLOSION_DISTANCE;
 
                 if (devmodePlayerFleet || hostileAndClose) {
                     spawnExplosion();
