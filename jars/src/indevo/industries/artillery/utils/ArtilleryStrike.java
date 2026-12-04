@@ -17,12 +17,17 @@ public final class ArtilleryStrike {
 
     // fraction: vanilla explosion damage level, 0.1 low, 0.3 medium, 0.6 high, 0.9 extreme
     public static void damage(CampaignFleetAPI fleet, float fraction, String id, String desc) {
-        if (fleet == null || !fleet.isAlive() || fraction <= 0f) return;
+        damage(fleet, fraction, 1f, id, desc);
+    }
+
+    // scale multiplies each strike after the STORM_MAX_STRIKE_DAMAGE cap, which flattens fraction for small ships
+    public static void damage(CampaignFleetAPI fleet, float fraction, float scale, String id, String desc) {
+        if (fleet == null || !fleet.isAlive() || fraction <= 0f || scale <= 0f) return;
         List<FleetMemberAPI> members = fleet.getFleetData().getMembersListCopy();
         if (members.isEmpty()) return;
 
         if (fleet.isInCurrentLocation() && Misc.getDistance(fleet, Global.getSector().getPlayerFleet()) < HyperspaceTerrainPlugin.STORM_STRIKE_SOUND_RANGE) {
-            Global.getSoundPlayer().playSound("gate_explosion_fleet_impact", 1f, 0.5f + 0.5f * fraction, fleet.getLocation(), Misc.ZERO);
+            Global.getSoundPlayer().playSound("gate_explosion_fleet_impact", 1f, 0.5f + 0.5f * fraction * scale, fleet.getLocation(), Misc.ZERO);
         }
 
         WeightedRandomPicker<FleetMemberAPI> picker = new WeightedRandomPicker<>();
@@ -45,7 +50,7 @@ public final class ArtilleryStrike {
             float suppliesPer100CR = suppliesPerDep / Math.max(0.01f, crPerDep);
 
             float strikeSupplies = (250f + suppliesPer100CR) * 0.5f * fraction;
-            float strikeDamage = Math.min(strikeSupplies / suppliesPer100CR * (0.75f + (float) Math.random() * 0.5f), HyperspaceTerrainPlugin.STORM_MAX_STRIKE_DAMAGE);
+            float strikeDamage = Math.min(strikeSupplies / suppliesPer100CR * (0.75f + (float) Math.random() * 0.5f), HyperspaceTerrainPlugin.STORM_MAX_STRIKE_DAMAGE) * scale;
             if (strikeDamage <= 0) continue;
 
             float crDamage = Math.min(member.getRepairTracker().getBaseCR(), strikeDamage);
