@@ -26,13 +26,14 @@ public class SingularityField {
     public static final float AIM_LEAD = OPEN + 4.5f;
     public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 2.25f, TANGENT = 0.35f;
     public static final float CORE_RADIUS = 70f;
+    public static final float ETHER_LIFE = 3.4f, ETHER_RADIUS = 430f, ETHER_QUAD = 620f, ETHER_SPIN = 0.5f, ETHER_FLASH_UNTIL = 0.62f;
     public static final float BEAM_RUN_SPEED = 1400f, BEAM_PIECE_RAMP = 14f, BEAM_REPEAT = 320f, BEAM_MIN_PIXELS = 1.5f;
     public static final int MAX_MOTES = 800;
 
     private static final float[] VIOLET = {220, 150, 255}, TARGET = {230, 150, 255}, BEAM_COL = {200, 120, 255}, BEAM_GLOW = {235, 190, 255}, OPEN_GLOW = {240, 190, 255}, OPEN_SHOCK = {210, 150, 255};
     private static final float[] FLASH_SHOCK = {225, 170, 255}, ARC_OUT = {190, 130, 255}, ARC_IN = {255, 150, 230}, WHIRL_A = {200, 150, 255}, WHIRL_B = {150, 120, 255};
     private static final float[] FLASH_SPRITE = {245, 215, 255}, FLASH_GLOW = {240, 200, 255}, BOLT = {225, 170, 255}, BOLT_CORE = {235, 245, 255}, COLLAPSE_BACK = {150, 110, 255}, COLLAPSE_FLASH = {255, 235, 255};
-    private static final float[] SPARK = {240, 200, 255}, SPARK_END = {130, 60, 255}, WARM = {215, 200, 180}, COOL = {165, 185, 215}, MOTE_HOT = {240, 195, 255}, FLOW_A = {150, 110, 255}, FLOW_B = {255, 220, 255};
+    private static final float[] SPARK = {240, 200, 255}, SPARK_END = {130, 60, 255}, WARM = {215, 200, 180}, COOL = {165, 185, 215}, MOTE_HOT = {240, 195, 255}, FLOW_A = {150, 110, 255}, FLOW_B = {255, 220, 255}, ETHER_PUFF = {26, 8, 56};
 
     private static class Mote {
         float x, y, vx, vy, sz, a, t, ph, life = -1f;
@@ -56,6 +57,9 @@ public class SingularityField {
     private final List<Flow> flows = new ArrayList<>();
     private float flash, nextFlash = -1f;
     private int flashes;
+    // seconds since the collapse cloud started, below 0 while there is none
+    private float ether = -1f, etherSeed, etherFlash, etherNextFlash;
+    private int etherFlashes;
     private float[] beamCells;
     private final float[] bx = new float[4], by = new float[4], bw = new float[4], ba = {0f, 1f, 1f, 0f};
 
@@ -116,7 +120,7 @@ public class SingularityField {
     }
 
     public boolean isDone() {
-        return elapsed > END && fx.isEmpty() && motes.isEmpty();
+        return elapsed > END && fx.isEmpty() && motes.isEmpty() && ether < 0f;
     }
 
     // advances the clock; host side gameplay reads pull() and elapsed, the look only runs while visible
@@ -131,7 +135,7 @@ public class SingularityField {
     public void collapseFx(Host host) {
         host.sound("IndEvo_singularity_collapse", 1f, 1f, center);
         ArtyFx f = fx;
-        f.blast(center.x, center.y, 420f, 2.6f, ArtyFx.VOID, 0f, 0.75f, 1.25f, 0f, 1f, 3.6f);
+        startEther();
         f.shock(center.x, center.y, 1500f, 0.8f, FLASH_SHOCK, 1.8f, 1.5f, 0f);
         f.shock(center.x, center.y, 1100f, 1f, COLLAPSE_BACK, 0.8f, 1f, 0.1f);
         f.starFlash(center.x, center.y, 1500f, 0.35f, 1f, COLLAPSE_FLASH);
@@ -159,10 +163,41 @@ public class SingularityField {
         }
     }
 
+    // the cloud the collapse leaves: a shader ink blot with lightning, dark puffs without shaders
+    private void startEther() {
+        ArtyFx f = fx;
+        if (ArtyShaders.has(ArtyShaders.ETHER)) {
+            ether = 0f;
+            etherSeed = f.rnd() * 20f;
+            etherNextFlash = 0.25f;
+            return;
+        }
+        for (int i = 0; i < 6; i++) {
+            float a = f.rnd() * TAU, d = f.r(0f, ETHER_RADIUS * 0.4f);
+            f.smokePuff(center.x + (float) Math.cos(a) * d, center.y + (float) Math.sin(a) * d, ETHER_RADIUS * f.r(0.9f, 1.4f), ETHER_LIFE * f.r(0.7f, 1f), 0.8f, 0f, 0f, ETHER_PUFF);
+        }
+    }
+
+    private void etherStep(float amount) {
+        etherFlash = Math.max(0f, etherFlash - amount * 6f);
+        if (ether < 0f) return;
+        ether += amount;
+        if (ether >= ETHER_LIFE) {
+            ether = -1f;
+            return;
+        }
+        if (ether >= etherNextFlash && ether < ETHER_LIFE * ETHER_FLASH_UNTIL) {
+            etherNextFlash = ether + fx.r(0.16f, 0.55f);
+            etherFlash = 1f;
+            etherFlashes++;
+        }
+    }
+
     private void visuals(Host host, float t0, float amount, float pull) {
         ArtyFx f = fx;
         f.shakeX = center.x;
         f.shakeY = center.y;
+        etherStep(amount);
 
         if (at(t0, LOCK_1)) host.sound("IndEvo_singularity_lock", 1f, 0.8f, center);
         if (at(t0, LOCK_1) || at(t0, LOCK_2)) f.ringPart(center.x, center.y, 60f, 460f, 0.5f, VIOLET, 0.8f, 0.05f, 0.2f, true);
@@ -260,6 +295,7 @@ public class SingularityField {
         float pull = pull(), rc = coreRadius();
         renderMotes(alpha, pull, rc);
         if (rc > 0.5f) renderHole(alpha, pull, rc);
+        if (ether >= 0f) renderEther(alpha);
         for (Flow fl : flows) {
             float x = center.x + (float) Math.cos(fl.a) * fl.r, y = center.y + (float) Math.sin(fl.a) * fl.r, k = clamp(1f - (fl.r - rc) / 1000f, 0f, 1f);
             sprite(streak, x, y, clamp(fl.v * 0.16f, 12f, 170f), 7f * fl.w, fl.a - (float) Math.PI + 0.75f, mix(FLOW_A, FLOW_B, k), (0.2f + 0.7f * k) * alpha, true);
@@ -373,6 +409,24 @@ public class SingularityField {
             sprite(hole, center.x, center.y, rc * 7f, rc * 7f, elapsed * 1.2f, null, a * alpha, true);
             sprite(glow, center.x, center.y, rc * 2.6f, rc * 2.6f, 0f, new float[]{0, 0, 0}, alpha, false);
         }
+    }
+
+    private void renderEther(float alpha) {
+        if (!ArtyShaders.has(ArtyShaders.ETHER)) return;
+        float k = ether / ETHER_LIFE, s = ETHER_QUAD * 2f;
+        float[] u = {k, etherSeed, 0f, etherFlash, ETHER_QUAD, ETHER_RADIUS, ETHER_LIFE, ETHER_SPIN};
+        ArtyShaders.draw(ArtyShaders.ETHER, center.x, center.y, s, s, 0f, elapsed, alpha, ArtyShaders.NORMAL, u);
+
+        if (etherFlash > 0.15f) {
+            Random r = new Random(4000 + etherFlashes * 13L);
+            for (int i = 0; i < 2; i++) {
+                float a0 = r.nextFloat() * TAU, a1 = a0 + 1.2f + r.nextFloat() * 1.4f, r0 = 20f + r.nextFloat() * 130f, r1 = (120f + r.nextFloat() * 180f) * (1f + 0.2f * k);
+                bolt(r, center.x + (float) Math.cos(a0) * r0, center.y + (float) Math.sin(a0) * r0, center.x + (float) Math.cos(a1) * r1, center.y + (float) Math.sin(a1) * r1, 30f, etherFlash * 0.9f * alpha, 1.1f);
+            }
+        }
+
+        u[2] = 1f;
+        ArtyShaders.draw(ArtyShaders.ETHER, center.x, center.y, s, s, 0f, elapsed, alpha, ArtyShaders.ADDITIVE, u);
     }
 
     // midpoint displaced lightning, a wide faint pass under a thin bright one
