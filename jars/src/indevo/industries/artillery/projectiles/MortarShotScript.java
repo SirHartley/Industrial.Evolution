@@ -12,7 +12,7 @@ import static java.lang.Math.*;
 public class MortarShotScript implements EveryFrameScript {
 
     // shells cover the course from PATH_MIN of the lead to the lead point: holding course or braking straight is always hit
-    public static final float PATH_MIN = 0.5f;
+    public static final float PATH_MIN = 0.25f;
     public static final float JITTER_SHARE = 0.25f;
 
     public SectorEntityToken target;
