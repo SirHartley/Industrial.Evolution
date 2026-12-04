@@ -1,0 +1,2 @@
+id,name,description,stageWeight,iconData,tags,rewards,plugin,modID
+IndEvo_singularity_artillery,[placeholder] Singularity Artillery,[placeholder],"IndEvo_singularity_stage_1:20,IndEvo_singularity_stage_2:20",aotd_tenebrium:ITEM:250,"industry,shroud,dangerous",IndEvo_Artillery_singularity:INDUSTRY:1,indevo.industries.compatibility.AotdSingularityProject,IndEvo

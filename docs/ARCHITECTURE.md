@@ -301,7 +301,7 @@ Vanilla Survival mode (extended mode in code, `Misc.isExtended()`) scales prices
 ### Shared cross-file constraints
 
 - `PlayerSettings` is the only reader for LunaLib fields; `MiscIE.getCSVSetFromMemory` the only reader for whitelists ([SETTINGS](core/SETTINGS.md)).
-- Imports from Nexerelin, RAT and Shadowyards must sit behind `isModEnabled` checks so the classes load lazily ([COMPATIBILITY](core/COMPATIBILITY.md)). Ashes of the Domain classes are imported by `indevo/industries/compatibility/AotdManager.java` only, inside its nested `Vok` class.
+- Imports from Nexerelin, RAT and Shadowyards must sit behind `isModEnabled` checks so the classes load lazily ([COMPATIBILITY](core/COMPATIBILITY.md)). Ashes of the Domain classes are imported by `indevo/industries/compatibility/AotdManager.java` (inside its nested `Vok` class) and `AotdSingularityProject.java` (loaded by VoK by name) only.
 - Every buildable IE industry checks `AotdManager.isResearched(this)` in `isAvailableToBuild()` and returns `AotdManager.getMissingResearchReason(this)` first in `getUnavailableReason()`; without Vaults of Knowledge both pass.
 - Industries that a VoK research node rewards must `apply`, `unapply` and draw tooltips on a market without a primary entity (VoK research previews, [COMPATIBILITY](core/COMPATIBILITY.md#ashes-of-the-domain)).
 - Check [UTILS](core/UTILS.md) before adding a helper; `MiscIE` already holds most market, cargo and memory helpers.

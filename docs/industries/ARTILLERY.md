@@ -196,6 +196,7 @@ Singularity collapse cloud (`SingularityField.startEther`, `renderEther`, look C
 - Encounter: `CampaignAttackScript.fireAtTarget` calls `ArtilleryStation.reportFiredAtPlayer(type)` on every shot at the player fleet.
 - Build gate: `ArtilleryStation.LOCKED_TYPES` (singularity) is buildable on a player market only after `ArtilleryStation.unlock(type)`; until then `isAvailableToBuild` and `showWhenUnavailable` are false, so the build menu hides it. NPC markets ignore the gate, like `AotdManager.isResearched`.
 - Unlock without VoK: Galatia project Singularity ([Research](../dialogue/RESEARCH.md)), shown once a singularity station fired at the player and the player met the dwellers. Inputs are dweller drops.
+- Unlock with VoK: the black site project `IndEvo_singularity_artillery` (`AotdSingularityProject`, [AOTD](../core/COMPATIBILITY.md#ashes-of-the-domain)) replaces the Galatia project; the orbital artillery node no longer rewards Singularity Artillery.
 
 ### Seen state and watchtowers
 
