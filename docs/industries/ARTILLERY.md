@@ -105,7 +105,7 @@ Combat side, linked only: `data/scripts/weapons/IndEvo_targetingBeamEffect.java`
 
 Derelict placement chain: `placeDerelictArtilleries -> addArtilleryToPlanet(planet, false) -> new ArtilleryStationScript(market)` added to the planet and stored under `$IndEvo_ArtilleryStationScript` `-> placeVision` (once per system, see [Vision types](#vision-types-and-lighthouses)) `-> addCondition(IndEvo_ArtilleryStationCondition)` (`ArtilleryStationPlacer.addArtilleryToPlanet`).
 
-Core worlds (`ArtilleryStationPlacer.java:38-63`, only if `culann` exists): `eochu_bres` railgun with alpha core, `chicomoztoc` mortar, `kazeron` missile with gamma core, `sindria` missile. Each gets `addArtilleryToPlanet(.., true)` (script starts destroyed) plus the industry.
+Core worlds (`ArtilleryStationPlacer.java:53-77`, only if `culann` exists): `eochu_bres` railgun with alpha core, `chicomoztoc` mortar, `kazeron` missile with gamma core, `sindria` napalm. Placement runs once per sector (`$IndEvo_placedArtilleries`), so a running save keeps the type it started with. Each gets `addArtilleryToPlanet(.., true)` (script starts destroyed) plus the industry.
 
 Industry chain: `ArtilleryStation.advance -> spawnStation` (first frame with no entity) `-> ArtilleryStationEntityPlugin.placeAtMarket(market, type, true) -> init -> entity.addScript(new CampaignAttackScript(entity, type))`.
 

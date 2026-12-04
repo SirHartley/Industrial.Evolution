@@ -80,6 +80,7 @@ public class Ids {
     public static final String ARTILLERY_MORTAR = "IndEvo_Artillery_mortar";
     public static final String ARTILLERY_MISSILE = "IndEvo_Artillery_missile";
     public static final String ARTILLERY_RAILGUN = "IndEvo_Artillery_railgun";
+    public static final String ARTILLERY_NAPALM = "IndEvo_Artillery_napalm";
     public static final String PET_STORE = "IndEvo_PetStore";
     public static final String MUSEUM = "IndEvo_Museum";
     public static final String WAREHOUSES = "IndEvo_Warehouse";
