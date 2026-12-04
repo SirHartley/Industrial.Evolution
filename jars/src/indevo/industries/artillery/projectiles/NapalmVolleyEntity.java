@@ -70,7 +70,6 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
             remote = ArtilleryRemoteAbilityPlugin.isRemoteTarget(p.target);
             field = new NapalmField((long) (Math.random() * Long.MAX_VALUE), 1f, SHELL_VELOCITY);
             field.onTarget = true;
-            field.pathLength = p.target.getVelocity().length() * getLeadSeconds(origin, p.target);
             field.setup(this, origin.getLocation(), MortarShotScript.predict(p.target, getLeadSeconds(origin, p.target)), course(p.target), WARNING_SECONDS, MIN_LAUNCH_DELAY);
         }
     }
@@ -128,7 +127,6 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         revealed = true;
         if (!launched && track != null && track.isAlive() && track.getContainingLocation() == entity.getContainingLocation()) {
             field.course = course(track);
-            field.pathLength = track.getVelocity().length() * (field.firstLand - field.elapsed);
             field.place(this, MortarShotScript.predict(track, field.firstLand - field.elapsed));
         }
     }
@@ -139,7 +137,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
         if (until <= 0f) return;
         for (int i = 0; i < 3; i++) {
             MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId() + "_" + i,
-                    field.cluster(i), 450f, until, field.firstLand - field.elapsed);
+                    field.cluster(i), 450f, until);
         }
     }
 

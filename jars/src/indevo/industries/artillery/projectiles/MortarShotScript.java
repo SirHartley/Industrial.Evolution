@@ -5,15 +5,19 @@ import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.util.Misc;
 import indevo.config.Setting;
 import indevo.items.consumables.itemAbilities.missiles.ArtilleryRemoteAbilityPlugin;
+import indevo.utils.ModPlugin;
+import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static java.lang.Math.*;
 
 public class MortarShotScript implements EveryFrameScript {
 
-    // shells cover the course from PATH_MIN of the lead to the lead point: holding course or braking straight is always hit
-    public static final float PATH_MIN = 0.25f;
-    public static final float JITTER_SHARE = 0.25f;
+    public static final float MIN_TARGET_RADIUS = 250f;
+    public static final float MAX_TARGET_RADIUS = 700f;
 
     public SectorEntityToken target;
     public SectorEntityToken origin;
@@ -43,18 +47,12 @@ public class MortarShotScript implements EveryFrameScript {
     public void advance(float amount) {
         if (isDone()) return;
 
+        Vector2f center = getAnticipatedTargetLoc(origin, target);
         SectorEntityToken track = target.isPlayerFleet() ? target : null;
-        float jitter = Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() * JITTER_SHARE;
 
-        for (int i = 0; i < amt; i++) {
+        for (Vector2f t : getTargetList(target, center, getLeadSeconds(origin, target))) {
             float warningSeconds = (float) (Setting.ARTILLERY_MORTAR_PROJECTILES_IMPACT_TIME.value() + MortarProjectileEntityPlugin.WARNING_SPREAD * random());
-            float fraction = amt > 1 ? 1f - (1f - PATH_MIN) * i / (amt - 1f) : 1f;
-            float lead = getLeadSeconds(origin, target, warningSeconds, fraction);
-
-            float r = (float) (jitter * Math.sqrt(random())), a = (float) (random() * 2 * Math.PI);
-            Vector2f offset = new Vector2f((float) cos(a) * r, (float) sin(a) * r);
-            Vector2f t = Vector2f.add(predict(target, lead * fraction), offset, null);
-            MortarProjectileEntityPlugin.spawn(origin.getContainingLocation(), origin, t, warningSeconds, track, offset, fraction, remote);
+            MortarProjectileEntityPlugin.spawn(origin.getContainingLocation(), origin, t, warningSeconds, track, Vector2f.sub(t, center, null), remote);
         }
 
         done = true;
@@ -64,23 +62,47 @@ public class MortarShotScript implements EveryFrameScript {
         return predict(entity, getLeadSeconds(origin, entity));
     }
 
+    // shells leave at once when the flight outlasts the warning, so the lead covers the flight
     public static float getLeadSeconds(SectorEntityToken origin, SectorEntityToken entity) {
-        return getLeadSeconds(origin, entity, Setting.ARTILLERY_MORTAR_PROJECTILES_IMPACT_TIME.value(), 1f);
-    }
-
-    // the shell's own impact time (MortarProjectileEntityPlugin.init), which depends on the flight to the point it aims at
-    public static float getLeadSeconds(SectorEntityToken origin, SectorEntityToken entity, float warningSeconds, float fraction) {
-        float launchDelay = MortarProjectileEntityPlugin.MIN_LAUNCH_DELAY + Math.max(0f, warningSeconds - Setting.ARTILLERY_MORTAR_PROJECTILES_IMPACT_TIME.value());
-        float lead = Math.max(warningSeconds, launchDelay + Misc.getDistance(origin, entity) / MortarProjectileEntityPlugin.PROJECTILE_VELOCITY);
-        for (int i = 0; i < 2; i++) {
-            float flight = Misc.getDistance(origin.getLocation(), predict(entity, lead * fraction)) / MortarProjectileEntityPlugin.PROJECTILE_VELOCITY;
-            lead = Math.max(warningSeconds, launchDelay + flight);
-        }
-        return lead;
+        float impact = Setting.ARTILLERY_MORTAR_PROJECTILES_IMPACT_TIME.value();
+        float lead = Math.max(impact, MortarProjectileEntityPlugin.AVERAGE_LAUNCH_DELAY + Misc.getDistance(origin, entity) / MortarProjectileEntityPlugin.PROJECTILE_VELOCITY);
+        float flight = Misc.getDistance(origin.getLocation(), predict(entity, lead)) / MortarProjectileEntityPlugin.PROJECTILE_VELOCITY;
+        return Math.max(impact, MortarProjectileEntityPlugin.AVERAGE_LAUNCH_DELAY + flight);
     }
 
     public static Vector2f predict(SectorEntityToken entity, float seconds) {
         Vector2f vel = entity.getVelocity();
-        return new Vector2f(entity.getLocation().x + vel.x * seconds, entity.getLocation().y + vel.y * seconds);
+        float dist = vel.length() * seconds * 1.1f;
+        Vector2f location = Misc.getUnitVectorAtDegreeAngle(Misc.getAngleInDegrees(vel));
+        location.scale(dist);
+        return Vector2f.add(location, entity.getLocation(), location);
+    }
+
+    public List<Vector2f> getTargetList(SectorEntityToken entity, Vector2f anticipatedEntityPos, float leadSeconds) {
+        //Je langsamer desto offener der Winkel?
+        //Nein, wechsel zu nicht-winkelbasiertem Kreissystem
+
+        List<Vector2f> targetList = new ArrayList<>();
+
+        float dist = entity.getVelocity().length() * leadSeconds * 1.1f;
+        float targetRadius = MathUtils.clamp(dist, MIN_TARGET_RADIUS, MAX_TARGET_RADIUS);
+
+        ModPlugin.log("target radius " + targetRadius + " impact length " + dist);
+
+        for (int i = 0; i < amt; i++) {
+            //spawn 5 reticules without overlap within the circle
+            //spawn each, check if they overlap, then just adjust the coodinates until they do not
+
+            float r = (float) (targetRadius * Math.sqrt(random()));
+            float theta = (float) (random() * 2 * Math.PI);
+
+            Vector2f ret = new Vector2f();
+            ret.x = (float) (anticipatedEntityPos.x + r * cos(theta));
+            ret.y = (float) (anticipatedEntityPos.y + r * sin(theta));
+
+            targetList.add(ret);
+        }
+
+        return targetList;
     }
 }

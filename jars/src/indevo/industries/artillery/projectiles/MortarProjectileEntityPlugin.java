@@ -73,7 +73,6 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     //player shells aim again when the reticule shows
     public SectorEntityToken track;
     public Vector2f trackOffset;
-    public float pathFraction = 1f;
 
     //the projectile is an entity, the target reticule a particle
     //leave when flight time matches impact eta, show the reticule warningSeconds before impact
@@ -82,14 +81,6 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
     public static class ArtilleryReactionScript implements EveryFrameScript {
         public static final float STEER_BAND = 400f;
-        // npc fleets react after a share of the time to impact (capped) and judge the size loosely, so they dodge some shots and eat others
-        public static final float REACT_MIN = 0.25f, REACT_MAX = 0.6f, REACT_CAP = 6f;
-        public static final float AVOID_MIN = 0.7f, AVOID_MAX = 1f;
-        // a fleet holding still or in orbit eats the shot
-        public static final float STILL_SPEED_SHARE = 0.2f;
-        // one roll per fleet for a volley, so many shells don't give it many chances to react early
-        public static final String ROLL_KEY = "$IndEvo_artilleryReactionRoll";
-        public static final float ROLL_SECONDS = 10f;
 
         float delay;
         boolean done;
@@ -101,40 +92,20 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
         float secondsUntilActivation;
 
         public ArtilleryReactionScript(Vector2f target, float avoidRange, CampaignFleetAPI other, float secondsUntilActivation) {
-            this(target, avoidRange, other, secondsUntilActivation, secondsUntilActivation);
-        }
-
-        // secondsUntilActivation is how long the danger lasts, impactSeconds when it starts
-        public ArtilleryReactionScript(Vector2f target, float avoidRange, CampaignFleetAPI other, float secondsUntilActivation, float impactSeconds) {
-            Vector2f roll = roll(other);
             this.target = target;
-            this.avoidRange = avoidRange * roll.y;
+            this.avoidRange = avoidRange;
             this.other = other;
             this.secondsUntilActivation = secondsUntilActivation;
-            delay = roll.x * Math.min(impactSeconds, REACT_CAP);
-            done = isStill(other);
-        }
-
-        // x is the reaction delay as a share of the time to impact, y the share of the danger radius the fleet steers clear of
-        public static Vector2f roll(CampaignFleetAPI fleet) {
-            if (fleet.getMemoryWithoutUpdate().get(ROLL_KEY) instanceof Vector2f v) return v;
-            Vector2f v = new Vector2f(REACT_MIN + (REACT_MAX - REACT_MIN) * (float) Math.random(), AVOID_MIN + (AVOID_MAX - AVOID_MIN) * (float) Math.random());
-            fleet.getMemoryWithoutUpdate().set(ROLL_KEY, v, toDays(ROLL_SECONDS));
-            return v;
-        }
-
-        public static boolean isStill(CampaignFleetAPI fleet) {
-            return fleet.getOrbit() != null || fleet.getVelocity().length() < STILL_SPEED_SHARE * fleet.getTravelSpeed();
+            delay = 0.3f + 0.3f * (float) Math.random();
         }
 
         public void advance(float amount) {
             if (done) return;
 
             delay -= amount;
-            secondsUntilActivation -= amount;
             if (delay > 0) return;
 
-            if (!(other.getAI() instanceof ModularFleetAIAPI) || secondsUntilActivation <= 0f) {
+            if (!(other.getAI() instanceof ModularFleetAIAPI)) {
                 done = true;
                 return;
             }
@@ -168,7 +139,6 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
         public float warningSeconds;
         public SectorEntityToken track;
         public Vector2f trackOffset;
-        public float pathFraction = 1f;
         public boolean remote;
 
         public ProjectileParams(SectorEntityToken origin, Vector2f target, float warningSeconds, SectorEntityToken track, Vector2f trackOffset) {
@@ -181,13 +151,8 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     }
 
     public static void spawn(LocationAPI loc, SectorEntityToken origin, Vector2f target, float warningSeconds, SectorEntityToken track, Vector2f trackOffset, boolean remote) {
-        spawn(loc, origin, target, warningSeconds, track, trackOffset, 1f, remote);
-    }
-
-    public static void spawn(LocationAPI loc, SectorEntityToken origin, Vector2f target, float warningSeconds, SectorEntityToken track, Vector2f trackOffset, float pathFraction, boolean remote) {
         ProjectileParams params = new ProjectileParams(origin, target, warningSeconds, track, trackOffset);
         params.remote = remote;
-        params.pathFraction = pathFraction;
         SectorEntityToken t = loc.addCustomEntity(null, null, "IndEvo_artillery_projectile", null, params);
         t.setLocation(origin.getLocation().x, origin.getLocation().y);
     }
@@ -206,7 +171,6 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
             this.track = ((ProjectileParams) pluginParams).track;
             this.trackOffset = ((ProjectileParams) pluginParams).trackOffset;
             this.remote = ((ProjectileParams) pluginParams).remote;
-            this.pathFraction = ((ProjectileParams) pluginParams).pathFraction;
 
             // a flight longer than the warning leaves after a short wind up and the reticule waits instead
             float projectileFlightTime = Misc.getDistance(origin.getLocation(), target) / PROJECTILE_VELOCITY;
@@ -290,7 +254,7 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
         if (track == null || trackOffset == null || finishing || !track.isAlive() || track.getContainingLocation() != entity.getContainingLocation()) return;
 
         float remaining = impactSeconds - timePassedSeconds;
-        Vector2f aim = MortarShotScript.predict(track, remaining * pathFraction);
+        Vector2f aim = MortarShotScript.predict(track, remaining);
         target.set(aim.x + trackOffset.x, aim.y + trackOffset.y);
 
         if (timePassedSeconds > projectileDelayTime) {
@@ -305,16 +269,12 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
     // npc fleets within radius + 500 steer clear of radius + 100 for the given seconds, once per key
     public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds) {
-        warnFleetsAround(loc, key, target, radius, seconds, seconds);
-    }
-
-    public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds, float impactSeconds) {
         if (seconds <= 0f) return;
         for (CampaignFleetAPI other : loc.getFleets()) {
             if (Misc.getDistance(target, other.getLocation()) > radius + 500f) continue;
             if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
-            other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds, Math.max(0f, impactSeconds)));
+            other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds));
             other.getMemoryWithoutUpdate().set(key, true, ArtilleryReactionScript.toDays(seconds));
         }
     }
