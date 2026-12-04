@@ -48,7 +48,8 @@ public class ArtilleryStation extends BaseIndustry implements FleetEventListener
 
         int size = 5;
 
-        market.getStarSystem().addTag(TAG_SYSTEM_HAS_ARTILLERY);
+        // aotd research previews apply industries on a market without a primary entity
+        if (market.getStarSystem() != null) market.getStarSystem().addTag(TAG_SYSTEM_HAS_ARTILLERY);
 
         applyIncomeAndUpkeep(size);
 
@@ -99,7 +100,7 @@ public class ArtilleryStation extends BaseIndustry implements FleetEventListener
     public void unapply() {
         super.unapply();
 
-        market.getStarSystem().removeTag(TAG_SYSTEM_HAS_ARTILLERY);
+        if (market.getStarSystem() != null) market.getStarSystem().removeTag(TAG_SYSTEM_HAS_ARTILLERY);
         matchCommanderToAICore(null);
         market.getStats().getDynamic().getMod(Stats.GROUND_DEFENSES_MOD).unmodifyMult(getModId());
     }

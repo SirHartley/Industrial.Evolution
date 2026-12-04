@@ -176,7 +176,7 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
                 cost + "",
                 OrbitalWorksSlotManager.DAYS_REQUIRED + " days"
         };
-        Color[] colors = {text, text, text, text, pos, RelicHelper.canAfford(market, cost) ? text : Misc.getNegativeHighlightColor(), text};
+        Color[] colors = {text, text, text, text, pos, RelicHelper.hasEnough(market, cost) ? text : Misc.getNegativeHighlightColor(), text};
 
         float x = 6f;
         for (int i = 0; i < values.length; i++) {
@@ -207,7 +207,8 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
         } else {
             int cost = getCost(selected);
             canAfford = RelicHelper.canAfford(market, cost);
-            RelicHelper.addCostLine(footer, market, cost, 0f).setAlignment(Alignment.RMID);
+            if (RelicHelper.isPresent(market)) RelicHelper.addCostLine(footer, market, cost, 0f).setAlignment(Alignment.RMID);
+            else footer.addPara(RelicHelper.REMOTE_REASON, Misc.getNegativeHighlightColor(), 0f).setAlignment(Alignment.RMID);
         }
 
         panel.addUIElement(footer).inTL(0f, h - FOOTER_H);

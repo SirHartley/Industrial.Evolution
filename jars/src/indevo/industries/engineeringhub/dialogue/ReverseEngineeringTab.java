@@ -141,13 +141,13 @@ class ReverseEngineeringTab {
             int days = (int) Math.ceil(cooldown);
             reason = "Unavailable for another " + days + " " + getDayOrDays(days) + ".";
         } else if (!target.canSpeedUp()) reason = "Too few days left.";
-        else if (!RelicHelper.canAfford(market, cost)) reason = "Not enough " + RelicHelper.getName() + ".";
+        else reason = RelicHelper.getBlockedReason(market, cost);
 
         if (reason != null) Ui.text(card, BAR_X, 37f, lw - 10f - BAR_X, reason, Ui.neg(), Ui.RIGHT);
         else Ui.runs(card, BAR_X, 37f, BAR_W, Ui.INS15, Ui.gray(), Ui.CENTER, left + " " + getDayOrDays(left) + " left", new String[]{left + ""}, new Color[]{Ui.hl()});
 
         boolean blocked = reason != null;
-        ButtonAPI button = UiButtons.relic(card, lw - 154f, 9f, 146f, 26f, "Accelerate", cost, RelicHelper.canAfford(market, cost), CutStyle.ALL, blocked ? null : () -> {
+        ButtonAPI button = UiButtons.relic(card, lw - 154f, 9f, 146f, 26f, "Accelerate", cost, RelicHelper.hasEnough(market, cost), CutStyle.ALL, blocked ? null : () -> {
             RelicSpeedUpDialog.apply(target);
             panel.refresh();
         });

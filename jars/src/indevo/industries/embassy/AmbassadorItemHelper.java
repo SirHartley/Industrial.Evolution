@@ -39,6 +39,15 @@ public class AmbassadorItemHelper {
         return new SpecialItemData(ItemIds.AMBASSADOR, person.getId());
     }
 
+    // null data is the base item of codex and installable previews, not an illegal state
+    public static boolean isPreview(SpecialItemData itemData) {
+        return itemData == null || itemData.getData() == null;
+    }
+
+    public static PersonAPI createPreviewPerson() {
+        return Global.getSettings().createPerson();
+    }
+
     public static boolean isPersonMissing(SpecialItemData itemData) {
         return findPerson(itemData) == null;
     }

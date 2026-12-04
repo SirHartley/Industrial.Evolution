@@ -118,15 +118,15 @@ A planet with artillery has one `ArtilleryStationScript` for its whole life. Whi
 - market has an artillery industry or one in the construction queue (`marketHasArtilleryIndustry`, id match `contains("artillery")` on the lower-cased queue id): clear destroyed flag, remove broken station. The `ArtilleryStation` industry owns a new entity and fleet.
 - otherwise: mark condition destroyed, spawn `IndEvo_DestroyedArtilleryStation` (matched to the orbital station orbit, opposite side), disable the plugin, drop the commander.
 
-`ArtilleryStation.isFunctional` also needs another functional industry tagged `station` (`ArtilleryStation.java:84-96`); `isAvailableToBuild` needs the condition, a functional spaceport, an orbital station and `IndEvo_Enable_Artillery` (`:584-597`). `getType()` is the industry id minus `IndEvo_Artillery_` (`:329`).
+`ArtilleryStation.isFunctional` also needs another functional industry tagged `station` (`ArtilleryStation.java:85-97`); `isAvailableToBuild` needs the condition, a functional spaceport, an orbital station and `IndEvo_Enable_Artillery` (`:551-564`). `getType()` is the industry id minus `IndEvo_Artillery_` (`:324`).
 
 The tooltip is vanilla `createTooltip`. `addRightAfterDescriptionSection` adds "Missing an orbital station to function!" in every mode but `QUEUED` while no functional station is on the market (`:148-155`); vanilla's own "Currently under construction" line also shows then, because `isFunctional` is false. The CR, ground defense and range lines come from `addPostDemandSection`.
 
 ### Station fleet
 
-Both owners build the same station: `FleetFactoryV3` empty patrol fleet, `setStationMode(true)`, hidden, AI null, transponder on, orbiting the entity, one member from the spec JSON `variant` (`ArtilleryStation.java:278-398`, `ArtilleryStationScript.java:421-571`). Not functional or destroyed means "skeleton mode": modules without `vastbulk` are perma-detached and the fleet sits in `STATION_BASE_FLEET` instead of `STATION_FLEET`. Industry CR is `0.5 + 0.5 * min(supply fraction, ship quality)` from metals and heavy machinery demand (`ArtilleryStation.java:131-155`); derelict CR is 1. Alpha core gives a remnant AI commander, otherwise a `tier1StationOfficerLevel` officer.
+Both owners build the same station: `FleetFactoryV3` empty patrol fleet, `setStationMode(true)`, hidden, AI null, transponder on, orbiting the entity, one member from the spec JSON `variant` (`ArtilleryStation.java:273-393`, `ArtilleryStationScript.java:421-571`). Not functional or destroyed means "skeleton mode": modules without `vastbulk` are perma-detached and the fleet sits in `STATION_BASE_FLEET` instead of `STATION_FLEET`. Industry CR is `0.5 + 0.5 * min(supply fraction, ship quality)` from metals and heavy machinery demand (`ArtilleryStation.java:132-148`); derelict CR is 1. Alpha core gives a remnant AI commander, otherwise a `tier1StationOfficerLevel` officer.
 
-Station destroyed in battle (`reportFleetDespawnedToListener`): the industry disrupts itself for half its build time and aborts the despawn (`ArtilleryStation.java:466-481`); the derelict script goes destroyed, spawns the broken station and moves the newest battle debris field onto it (`ArtilleryStationScript.java:619-644`).
+Station destroyed in battle (`reportFleetDespawnedToListener`): the industry disrupts itself for half its build time and aborts the despawn (`ArtilleryStation.java:461-476`); the derelict script goes destroyed, spawns the broken station and moves the newest battle debris field onto it (`ArtilleryStationScript.java:619-644`).
 
 ### Derelict faction tracking
 
@@ -302,6 +302,7 @@ Watchtowers carry the `objective` tag (`data/config/custom_entities.json`, entit
 - `ArtilleryStationScript.getScript(entity)` assumes a non-planet argument orbits the planet (`:79-89`).
 - `$IndEvo_ArtilleryStation` is also set as a tag on defender fleets (`IndEvo_ArtilleryDefenderGen.java:107`); `ConsumableItemDropListener` checks that tag (`indevo/items/consumables/listeners/ConsumableItemDropListener.java:48`).
 - `RuinsManager.setUpgradeSpec` excludes the rift generator on artillery planets ([Derelicts](DERELICTS.md)).
+- `ArtilleryStation.apply` and `unapply` also run on a market without a primary entity (Vaults of Knowledge research previews, [AOTD](../core/COMPATIBILITY.md#ashes-of-the-domain)); the system tag is only set and removed when the market has a star system.
 - `MagicInvisibator` sets alpha 0 and applies 1e6 damage every frame to the deco module so it never fights (`MagicInvisibator.java:20-38`).
 - Shot scripts pass a `remote` flag from `ArtilleryRemoteAbilityPlugin.isRemoteTarget` through the projectile params to `VariableExplosionParams` and `ECMExplosion`; mortar and railgun explosions set `artilleryType`. Achievements read both ([ACHIEVEMENTS](../core/ACHIEVEMENTS.md)).
 

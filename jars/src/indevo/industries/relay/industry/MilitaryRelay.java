@@ -228,6 +228,9 @@ public class MilitaryRelay extends MilitaryBase {
     }
 
     private void createCommRelayStation(String id) {
+        // aotd research previews apply industries on a market without a primary entity
+        if (market.getStarSystem() == null) return;
+
         boolean hasRelay = false;
 
         //check if we have a relay anywhere already
@@ -259,6 +262,8 @@ public class MilitaryRelay extends MilitaryBase {
     }
 
     private void removeCommRelayStation() {
+        if (market.getContainingLocation() == null) return;
+
         CustomCampaignEntityAPI relay = null;
 
         for (CustomCampaignEntityAPI entity : market.getContainingLocation().getCustomEntitiesWithTag(Ids.INTARRAY_ENTITY_TAG)) {

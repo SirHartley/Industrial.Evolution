@@ -795,7 +795,7 @@ public class PetCard {
     }
 
     // amount left, the foods right in meal order split by a slash; tips gives each icon its name, a tooltip cannot hover its own content
-    static void eats(CustomPanelAPI p, float y, float w, PetData data, float perMonth, boolean tips) {
+    public static void eats(CustomPanelAPI p, float y, float w, PetData data, float perMonth, boolean tips) {
         float h = UiData.GRID_ROW_H;
         float sw = Ui.width(FOOD_SEP, Ui.INS15) + 2f;
         float x = w;

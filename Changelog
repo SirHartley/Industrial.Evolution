@@ -1,8 +1,15 @@
 --------------------------- Changelog -----------------------------
 5.1.b - UNRELEASED
 General
+Fixed - Relic Component options and buttons are now only available while docked at the colony, like AI cores and items
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
+
+Academy
+Added - Marker on the portrait of mentored officers in the officer list
+
+Embassy
+Fixed - Ambassador item preview showing an invalid item error
 
 Artillery
 Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
@@ -17,6 +24,7 @@ Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
 Adjusted - IE research nodes: one Research Databank less each
+Fixed - Crash when hovering or researching some IE techs in the research screen
 
 Fog
 Added - Napalm burns fog off round its pools and stains it with soot that drifts downwind
@@ -26,6 +34,7 @@ Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations, a rock drizzle over a colony kept exploding on its station
 
 Pets
+Added - Codex: Pets category with an entry for each species, unlocked together with the Bestiary
 Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
 Fixed - Animal Market tooltip showing two near identical lines
 

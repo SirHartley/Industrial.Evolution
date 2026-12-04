@@ -154,6 +154,7 @@ public final class AcademyUiChecks {
             int count = i == 2 ? 14 : i == 3 ? 6 : 1 + random.nextInt(5);
             for (int s = 0; s < count && s < combat.size(); s++) p.getStats().setSkillLevel(combat.get((s * 5 + i) % combat.size()), s % 3 == 0 ? 2f : 1f);
             p.getStats().setLevel(Math.max(level, count));
+            if (i % 3 == 1 || i == 5 || i == 11) Misc.setMentored(p, true);
 
             fleet.getFleetData().addOfficer(p);
             if (i < 10) {
