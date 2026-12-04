@@ -1,6 +1,7 @@
 --------------------------- Changelog -----------------------------
 5.1.b - UNRELEASED
 General
+Fixed - Relic Components in fleet cargo can no longer be spent on a colony from afar, only while docked there
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
 
