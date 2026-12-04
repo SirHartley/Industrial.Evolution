@@ -64,6 +64,10 @@ public class WorldWonder extends BaseIndustry implements MarketImmigrationModifi
 
         if (isFunctional() && currTooltipMode != IndustryTooltipMode.ADD_INDUSTRY) {
             Global.getSector().getListenerManager().addListener(this, true);
+
+            // aotd research previews apply industries on a market without a primary entity
+            if (market.getStarSystem() == null) return;
+
             market.getStarSystem().addTag(TAG_SYSTEM_HAS_WONDER);
 
             for (MarketAPI market : Misc.getMarketsInLocation(this.market.getStarSystem(), this.market.getFactionId())) {
