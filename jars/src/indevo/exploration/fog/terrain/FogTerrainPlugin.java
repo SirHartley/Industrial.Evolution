@@ -777,7 +777,7 @@ public class FogTerrainPlugin extends BaseTerrain {
         else if (plugin instanceof MissileSubmunitionEntity) chargeTrail(shot, MISSILE_RADIUS, 1f, SUBMUNITION_CHARGE, amount, dt);
         else if (plugin instanceof BaseMissileEntityPlugin) missileShot(shot, (BaseMissileEntityPlugin) plugin, amount, dt);
         else if (plugin instanceof ECMExplosion) fieldStorm(shot, (ECMExplosion) plugin, dt);
-        else if (plugin instanceof NapalmVolleyEntity volley) napalm(shot, volley.field, dt);
+        else if (plugin instanceof NapalmVolleyEntity volley) napalm(shot, volley.field, dt * NapalmVolleyEntity.ANIM_SPEED);
         else if (plugin instanceof SingularityEntity hole) singularity(shot, hole);
     }
 
