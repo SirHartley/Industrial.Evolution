@@ -29,7 +29,7 @@ public class NapalmVolleyEntity extends BaseCustomEntityPlugin implements Napalm
     public static final float ANIM_SPEED = 0.5f;
     public static final float SHELL_VELOCITY = 1150f;
     public static final float MIN_LAUNCH_DELAY = 0.5f;
-    public static final float WARNING_SECONDS = 3.5f;
+    public static final float WARNING_SECONDS = 3f;
     // star coronas run 0.25 to 6.25 (StarCoronaTerrainPlugin, crLossMult x CR_LOSS_MULT_GLOBAL), a neutron star 3.75
     public static final float CR_LOSS_MULT = 2f;
     public static final float HULL_LOSS_PER_SECOND = 0.04f;
