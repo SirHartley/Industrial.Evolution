@@ -17,7 +17,14 @@ public class RelicHelper {
     }
 
     public static int getAvailable(MarketAPI market) {
-        return (int) (getInStorage(market) + MiscIE.getPlayerCargo().getCommodityQuantity(ItemIds.RARE_PARTS));
+        return (int) (getInStorage(market) + getInFleet(market));
+    }
+
+    // vanilla rule (OutpostListPanel): local only while docked there, the remote colony screen has no dialog
+    public static boolean isLocal(MarketAPI market) {
+        if (market == null) return true;
+        MarketAPI docked = MiscIE.getCurrentInteractionTargetMarket();
+        return docked != null && docked.getId().equals(market.getId());
     }
 
     public static boolean canAfford(MarketAPI market, int amount) {
@@ -43,6 +50,10 @@ public class RelicHelper {
         int available = getAvailable(market);
         Color color = available >= cost ? Misc.getPositiveHighlightColor() : Misc.getNegativeHighlightColor();
         return info.addPara("Cost: %s (Available: " + available + ")", pad, color, cost + " " + getName());
+    }
+
+    private static float getInFleet(MarketAPI market) {
+        return isLocal(market) ? MiscIE.getPlayerCargo().getCommodityQuantity(ItemIds.RARE_PARTS) : 0f;
     }
 
     private static float getInStorage(MarketAPI market) {
