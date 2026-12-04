@@ -64,7 +64,6 @@ public final class ArtilleryStrike {
         }
     }
 
-    // continuous loss, crPerSecond as a fraction (0.01 is 1% per second)
     // hull fraction per second on random spots of every ship, stops at 1% hull like damage; adds the repair rate since repairs keep running, as burnCR adds recovery
     public static void burnHull(CampaignFleetAPI fleet, float fractionPerSecond, float amount) {
         float days = Global.getSector().getClock().convertToDays(amount);
@@ -76,13 +75,12 @@ public final class ArtilleryStrike {
         }
     }
 
-    // the star corona's drain (StarCoronaTerrainPlugin.applyEffect): recovery stops and each ship loses lossMult times its base recovery per day
-    public static void burnCR(CampaignFleetAPI fleet, float lossMult, float amount, String id, String desc) {
+    // cr fraction per second of every ship; adds the recovery rate so recovery stops, as in a star corona
+    public static void burnCR(CampaignFleetAPI fleet, float fractionPerSecond, float amount, String id, String desc) {
         float days = Global.getSector().getClock().convertToDays(amount);
         for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
             float recovery = member.getStats().getBaseCRRecoveryRatePercentPerDay().getModifiedValue();
-            float base = member.getStats().getBaseCRRecoveryRatePercentPerDay().getBaseValue();
-            float loss = Math.min(member.getRepairTracker().getBaseCR(), (recovery + base * lossMult) * days * 0.01f);
+            float loss = Math.min(member.getRepairTracker().getBaseCR(), fractionPerSecond * amount + recovery * days * 0.01f);
             if (loss > 0f) member.getRepairTracker().applyCREvent(-loss, id, desc);
         }
     }
