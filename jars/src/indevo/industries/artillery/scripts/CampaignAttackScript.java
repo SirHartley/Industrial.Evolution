@@ -11,6 +11,7 @@ import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
 import indevo.config.Setting;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
+import indevo.industries.artillery.industry.ArtilleryStation;
 import indevo.industries.artillery.projectiles.ConcussiveShotEntity;
 import indevo.industries.artillery.projectiles.MissileShotScript;
 import indevo.industries.artillery.projectiles.MortarShotScript;
@@ -223,6 +224,8 @@ public class CampaignAttackScript implements EveryFrameScript {
                     SingularityEntity.spawn(entity, target);
                     break;
             }
+
+            if (target.isPlayerFleet()) ArtilleryStation.reportFiredAtPlayer(type);
 
             interval.advance(0.01f); //reset the cooldown
 

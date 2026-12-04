@@ -26,9 +26,12 @@ import indevo.dialogue.research.listeners.AutopulseUseChecker;
 import indevo.dialogue.research.listeners.CorruptedNanoforgeChecker;
 import indevo.dialogue.research.listeners.DoritoGunFoundChecker;
 import indevo.dialogue.research.listeners.HasUniqueShipChecker;
+import indevo.dialogue.research.listeners.SingularityProjectChecker;
 import indevo.dialogue.research.listeners.SlowShipInFleetChecker;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
+import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
+import indevo.industries.artillery.industry.ArtilleryStation;
 import indevo.industries.compatibility.AotdManager;
 import indevo.industries.petshop.memory.PetDataRepo;
 import indevo.utils.ModPlugin;
@@ -663,6 +666,49 @@ public class ResearchProjectTemplateRepo {
             @Override
             public String getShortDesc() {
                 return "Restore a Corrupted Nanoforge to pristine condition.";
+            }
+        });
+
+        put(Ids.PROJ_SINGULARITY, new ResearchProject(Ids.PROJ_SINGULARITY, "Project Singularity [placeholder]", 10, false) {
+
+            @Override
+            public boolean display() {
+                return SingularityProjectChecker.isVisible();
+            }
+
+            @Override
+            public CargoAPI getRewards() {
+                return Global.getFactory().createCargo(true);
+            }
+
+            @Override
+            public List<RequiredItem> getRequiredItems() {
+                List<RequiredItem> list = new ArrayList<>();
+                list.add(new RequiredItem(Items.SHROUDED_SUBSTRATE, CargoAPI.CargoItemType.SPECIAL, 1f));
+                list.add(new RequiredItem(Items.SHROUDED_LENS, CargoAPI.CargoItemType.SPECIAL, 5f));
+                list.add(new RequiredItem(Items.SHROUDED_THUNDERHEAD, CargoAPI.CargoItemType.SPECIAL, 5f));
+                list.add(new RequiredItem(Items.SHROUDED_MANTLE, CargoAPI.CargoItemType.SPECIAL, 8f));
+                return list;
+            }
+
+            @Override
+            public void onRedeem() {
+                ArtilleryStation.unlock(ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+            }
+
+            @Override
+            public void addTooltipOutputOnCompletion(TooltipMakerAPI tooltip) {
+                tooltip.addPara("[placeholder] Singularity Artillery can now be built.", 10f);
+            }
+
+            @Override
+            public String getLongDesc() {
+                return "[placeholder]";
+            }
+
+            @Override
+            public String getShortDesc() {
+                return "[placeholder]";
             }
         });
 
