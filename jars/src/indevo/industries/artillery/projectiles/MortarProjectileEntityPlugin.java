@@ -16,6 +16,7 @@ import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.utils.trails.MagicCampaignTrailPlugin;
 import org.lazywizard.lazylib.MathUtils;
 import org.lazywizard.lazylib.VectorUtils;
@@ -79,6 +80,8 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     //add the avoidance script
 
     public static class ArtilleryReactionScript implements EveryFrameScript {
+        public static final float STEER_BAND = 400f;
+
         float delay;
         boolean done;
         CampaignFleetAPI other;
@@ -108,8 +111,10 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
             }
 
             ModularFleetAIAPI ai = (ModularFleetAIAPI) other.getAI();
-            ai.getNavModule().avoidLocation(other.getContainingLocation(),
-                    target, avoidRange, avoidRange + 10, secondsUntilActivation + 0.01f);
+            float days = toDays(secondsUntilActivation) + 0.01f;
+            // nav weight runs 1 at max range to 2 at min range and drops to 1 inside, a band of 1 keeps 2 inside
+            ai.getNavModule().avoidLocation(other.getContainingLocation(), target, avoidRange, avoidRange + STEER_BAND, days);
+            ai.getNavModule().avoidLocation(other.getContainingLocation(), target, avoidRange, avoidRange + 1f, days);
 
             done = true;
         }
@@ -120,6 +125,11 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
         public boolean runWhilePaused() {
             return false;
+        }
+
+        // nav avoids and memory expiry count days
+        public static float toDays(float seconds) {
+            return Global.getSector().getClock().convertToDays(seconds);
         }
     }
 
@@ -184,7 +194,7 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     private boolean finishing = false;
     private boolean sound = true;
 
-    protected static final String ARTILLERY_REACTION_SCRIPT_KEY = "$ArtyReaction_";
+    public static final String ARTILLERY_REACTION_SCRIPT_KEY = "$ArtyReaction_";
 
     public void advance(float amount) {
         timePassedSeconds += amount;
@@ -254,19 +264,18 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
     }
 
     private void warnFleets() {
-        for (CampaignFleetAPI other : entity.getContainingLocation().getFleets()) {
-            if (other == entity) continue;
+        warnFleetsAround(entity.getContainingLocation(), ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value(), impactSeconds - timePassedSeconds);
+    }
 
-            float dist = Misc.getDistance(target, other.getLocation());
-            if (dist > Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() + 500f) continue;
+    // npc fleets within radius + 500 steer clear of radius + 100 for the given seconds, once per key
+    public static void warnFleetsAround(LocationAPI loc, String key, Vector2f target, float radius, float seconds) {
+        if (seconds <= 0f) return;
+        for (CampaignFleetAPI other : loc.getFleets()) {
+            if (Misc.getDistance(target, other.getLocation()) > radius + 500f) continue;
+            if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
-            float timing = impactSeconds - timePassedSeconds;
-            String key = ARTILLERY_REACTION_SCRIPT_KEY + entity.getId();
-
-            if (!other.getMemoryWithoutUpdate().contains(key)) {
-                other.addScript(new ArtilleryReactionScript(target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value() + 100f, other, timing));
-                other.getMemoryWithoutUpdate().set(key, true, timing);
-            }
+            other.addScript(new ArtilleryReactionScript(target, radius + 100f, other, seconds));
+            other.getMemoryWithoutUpdate().set(key, true, ArtilleryReactionScript.toDays(seconds));
         }
     }
 
@@ -323,6 +332,7 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
                 "IndEvo_VariableExplosion", Factions.NEUTRAL, params);
         explosion.setLocation(target.x, target.y);
         DroneNetScript.reportBlast(cl, target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value());
+        ArtilleryMeteors.breakRocks(cl, target, Setting.ARTILLERY_MORTAR_EXPLOSION_SIZE.value());
     }
 
     public void render(CampaignEngineLayers layer, ViewportAPI viewport) {

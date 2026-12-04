@@ -169,6 +169,10 @@ public final class Groups {
                 return ArtilleryChecks.steps();
             case "artillerynest":
                 return ArtilleryChecks.nest();
+            case "artynew":
+                return ArtyNewChecks.steps();
+            case "artycombat":
+                return ArtyCombatChecks.steps();
             case "artilleryplace":
                 return ArtilleryChecks.placement();
             case "shuttle":

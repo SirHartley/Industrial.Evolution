@@ -10,9 +10,13 @@ import com.fs.starfarer.api.impl.campaign.terrain.BaseRingTerrain;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
 import indevo.config.Setting;
+import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
+import indevo.industries.artillery.projectiles.ConcussiveShotEntity;
 import indevo.industries.artillery.projectiles.MissileShotScript;
 import indevo.industries.artillery.projectiles.MortarShotScript;
+import indevo.industries.artillery.projectiles.NapalmVolleyEntity;
 import indevo.industries.artillery.projectiles.RailgunShotEntity;
+import indevo.industries.artillery.projectiles.SingularityEntity;
 import indevo.industries.artillery.terrain.ArtilleryTerrain;
 import indevo.utils.ModPlugin;
 import org.lwjgl.util.vector.Vector2f;
@@ -35,6 +39,12 @@ public class CampaignAttackScript implements EveryFrameScript {
     public static final String TYPE_RAILGUN = "railgun";
     public static final String TYPE_MORTAR = "mortar";
     public static final String TYPE_MISSILE = "missile";
+    public static final String TYPE_CONCUSSIVE = ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE;
+    public static final String TYPE_NAPALM = ArtilleryStationEntityPlugin.TYPE_NAPALM;
+    public static final String TYPE_SINGULARITY = ArtilleryStationEntityPlugin.TYPE_SINGULARITY;
+
+    // a singularity runs about 18 s, its reload stays well past that
+    public static final float SINGULARITY_COOLDOWN_MULT = 2f;
 
     public static final String FORCED_TARGET = "$IndEvo_ForcedTarget";
     public static final String FORCE_INVALID = "$IndEvo_FORCE";
@@ -203,6 +213,15 @@ public class CampaignAttackScript implements EveryFrameScript {
                     Global.getSector().addScript(new MortarShotScript(entity, target, Setting.ARTILLERY_MORTAR_PROJECTILES_PER_SHOT.intValue()));
                     blockArea(MortarShotScript.getAnticipatedTargetLoc(entity, target), MortarShotScript.getLeadSeconds(entity, target));
                     break;
+                case TYPE_CONCUSSIVE:
+                    ConcussiveShotEntity.spawn(entity, target);
+                    break;
+                case TYPE_NAPALM:
+                    NapalmVolleyEntity.spawn(entity, target);
+                    break;
+                case TYPE_SINGULARITY:
+                    SingularityEntity.spawn(entity, target);
+                    break;
             }
 
             interval.advance(0.01f); //reset the cooldown
@@ -279,6 +298,7 @@ public class CampaignAttackScript implements EveryFrameScript {
 
             if (isHostileTo(f) && isValid(f)) {
                 float reloadTimeFactor = f.isPlayerFleet() ? 1f : Setting.ARTILLERY_COOLDOWN_NPC_MULT.value();
+                if (TYPE_SINGULARITY.equals(type)) reloadTimeFactor *= SINGULARITY_COOLDOWN_MULT;
 
                 IntervalUtil interval = new IntervalUtil(Setting.ARTILLERY_MIN_COOLDOWN.value() * reloadTimeFactor, Setting.ARTILLERY_MAX_COOLDOWN.value() * reloadTimeFactor);
                 interval.forceIntervalElapsed();
@@ -342,6 +362,15 @@ public class CampaignAttackScript implements EveryFrameScript {
                     break;
                 case TYPE_MORTAR:
                     anticipatedLoc = MortarShotScript.getAnticipatedTargetLoc(entity, target);
+                    break;
+                case TYPE_CONCUSSIVE:
+                    anticipatedLoc = ConcussiveShotEntity.getAnticipatedTargetLoc(entity, target);
+                    break;
+                case TYPE_NAPALM:
+                    anticipatedLoc = NapalmVolleyEntity.getAnticipatedTargetLoc(entity, target);
+                    break;
+                case TYPE_SINGULARITY:
+                    anticipatedLoc = SingularityEntity.getAnticipatedTargetLoc(target);
                     break;
             }
 

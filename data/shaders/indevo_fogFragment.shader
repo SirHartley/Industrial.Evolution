@@ -1,4 +1,4 @@
-varying vec2 w;
+varying vec2 vw;
 
 uniform vec2 uGO;
 uniform float uGS;
@@ -22,6 +22,11 @@ uniform float uFxOn;
 uniform vec4 uLane[8];
 uniform vec4 uLaneP[8];
 uniform float uLN;
+uniform sampler2D uSoot;
+uniform float uSootOn;
+uniform vec4 uWarp[4];
+uniform float uWarpP[4];
+uniform float uWN;
 
 float h(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -97,7 +102,29 @@ float keep(vec2 q, float wob) {
 	return k;
 }
 
+// singularity whirlpool: the fog picture is wound round the hole and drawn in, the grid does not move. turns with SingularityField flows
+vec2 warp(vec2 q) {
+	for (int i = 0; i < 4; i++) {
+		if (float(i) >= uWN) break;
+		vec4 wp = uWarp[i];
+		vec2 dv = q - wp.xy;
+		float r = length(dv);
+		if (r >= wp.z) continue;
+		float f = 1.0 - smoothstep(0.62 * wp.z, wp.z, r);
+		float rr = max(r, 110.0);
+		float om = min(120.0 * pow(500.0 / rr, 1.6) / rr, 5.0);
+		float th = 5.5 * (1.0 - exp(-om * abs(wp.w) / 5.5)) * sign(wp.w) * f;
+		float cs = cos(th);
+		float sn = sin(th);
+		dv = mat2(cs, -sn, sn, cs) * dv;
+		q = wp.xy + dv * (1.0 + uWarpP[i] * pow(1.0 - r / wp.z, 2.0));
+	}
+	return q;
+}
+
 void main() {
+	vec2 w = vw;
+	if (uWN > 0.0) w = warp(vw);
 	vec4 s = g(w);
 	vec2 D = (s.gb - 0.502) * 1405.0;
 	float spd = s.a * 400.0;
@@ -151,6 +178,17 @@ void main() {
 	c = mix(c, s2, ws * 0.6);
 	a = min(1.0, a * (1.0 + ws * 0.6));
 
+	// napalm soot soaks into the fog and stains it brown, fog only
+	float so = 0.0;
+	if (uSootOn > 0.5) {
+		float tw = bs(uSoot, w, vec4(0.0)).r;
+		float sn = n3 * 0.5 + n1 * 0.6 + (n2 - 0.5) * 0.3;
+		so = pow(clamp(tw * 1.5, 0.0, 1.0), 0.75) * (0.4 + 0.6 * smoothstep(0.15, 0.9, sn + tw * 0.3));
+		vec3 sc = mix(vec3(0.06, 0.045, 0.036), vec3(0.34, 0.245, 0.16), smoothstep(0.25, 0.8, n2 * 0.6 + n1 * 0.5)) * (0.85 + 0.3 * lit + 0.4 * rim);
+		c = mix(c, sc, clamp(so * 1.2, 0.0, 0.95));
+		a = max(a, min(0.97, a + so * 0.75 * smoothstep(0.0, 0.16, a)));
+	}
+
 	// shot effects: blast heat, charge, flashes and railgun wake from the second grid texture, railgun trails per pixel. they only tint fog, nothing glows in clear space
 	if (uFxOn > 0.5 || uLN > 0.0) {
 		vec4 fx = vec4(0.0);
@@ -180,7 +218,7 @@ void main() {
 			tl = max(tl, (age < 0.12 ? 1.25 : 1.1) * exp(-age / 2.25) * exp(-dist * dist / 1156.0) * (0.78 + 0.5 * n3));
 		}
 		// blast heat in reds only, bright to dark
-		float hb = clamp(tg * (0.8 + 0.4 * n3), 0.0, 1.0);
+		float hb = clamp(tg * (0.8 + 0.4 * n3), 0.0, 1.0) * (1.0 - 0.8 * so);
 		vec3 rc = mix(vec3(0.22, 0.01, 0.01), vec3(1.0, 0.17, 0.08), smoothstep(0.0, 0.75, hb * mix(0.6, 1.0, a)));
 		c = mix(c, rc, smoothstep(0.04, 0.6, hb) * 0.8);
 		c += rc * hb * hb * 0.4;
@@ -205,7 +243,7 @@ void main() {
 	for (int i = 0; i < 48; i++) {
 		if (float(i) >= uHN) break;
 		vec3 hl = uHoles[i];
-		hk *= smoothstep(hl.z * 0.45, hl.z * 1.5, distance(w, hl.xy));
+		hk *= smoothstep(hl.z * 0.45, hl.z * 1.5, distance(vw, hl.xy));
 	}
 
 	a *= hk * uAlpha;

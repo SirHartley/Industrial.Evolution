@@ -562,11 +562,12 @@ public class ArtilleryStation extends BaseIndustry implements FleetEventListener
             if (!hasOrbital) if (ind.getSpec().hasTag(Tags.STATION)) hasOrbital = true;
         }
 
-        return market.hasCondition(ArtilleryStationCondition.ID) && canBuild && hasOrbital && Setting.ENABLE_ARTILLERY.enabled() && AotdManager.isResearched(this);
+        return market.hasCondition(ArtilleryStationCondition.ID) && canBuild && hasOrbital && Setting.ENABLE_ARTILLERY.enabled() && AotdManager.isResearched(this)
+                && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType());
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return super.showWhenUnavailable() && market.hasCondition(ArtilleryStationCondition.ID);
+        return super.showWhenUnavailable() && market.hasCondition(ArtilleryStationCondition.ID) && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType());
     }
 }

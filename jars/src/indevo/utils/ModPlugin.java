@@ -22,6 +22,9 @@ import com.fs.starfarer.api.impl.campaign.terrain.AsteroidSource;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import com.fs.starfarer.api.util.Misc;
 import data.scripts.weapons.ai.IndEvo_missileProjectileAI;
+import data.scripts.weapons.ai.IndEvo_concussiveProjectileAI;
+import data.scripts.weapons.ai.IndEvo_dangerMineAI;
+import data.scripts.weapons.combatEntities.IndEvo_DangerMines;
 import data.scripts.weapons.ai.IndEvo_mortarProjectileAI;
 import indevo.abilities.skills.scripts.AdminGovernTimeTracker;
 import indevo.abilities.splitfleet.OrbitFocus;
@@ -397,6 +400,10 @@ public class ModPlugin extends BaseModPlugin {
             return new PluginPick<>(new IndEvo_mortarProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
         if (missile.getProjectileSpecId().equals("IndEvo_missile_projectile"))
             return new PluginPick<>(new IndEvo_missileProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+        if (missile.getProjectileSpecId().equals("IndEvo_concussive_projectile"))
+            return new PluginPick<>(new IndEvo_concussiveProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+        if (missile.getProjectileSpecId().equals(IndEvo_DangerMines.PROJECTILE_ID))
+            return new PluginPick<>(new IndEvo_dangerMineAI(), CampaignPlugin.PickPriority.MOD_SPECIFIC);
 
         return super.pickMissileAI(missile, launchingShip);
     }

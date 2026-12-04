@@ -6,5 +6,6 @@
 	"plugins":{
 		"iecheck_petsBattle":"iecheck.PetsBattlePlugin",
 		"iecheck_petsStatus":"iecheck.PetsStatusPlugin",
+		"iecheck_artyBattle":"iecheck.ArtyBattlePlugin",
 	},
 }
