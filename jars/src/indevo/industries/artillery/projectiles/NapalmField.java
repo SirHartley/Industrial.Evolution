@@ -32,7 +32,7 @@ public class NapalmField {
 
     // along the course, across the course; TRIANGLE sits COURSE_LEAD ahead with the target in the gap, ON_TARGET burns on it and closes the way ahead
     private static final float[][] TRIANGLE = {{-350, -620}, {-350, 620}, {650, 0}};
-    private static final float[][] ON_TARGET = {{0, 0}, {960, -700}, {960, 700}};
+    private static final float[][] ON_TARGET = {{0, 0}, {720, -525}, {720, 525}};
     // x, y, radius of the three pools of one cluster
     private static final float[][][] SUBS = {
             {{-43, -127, 230}, {177, 43, 200}, {-133, 83, 170}},
