@@ -7,6 +7,9 @@ Fixed - "You decide to..." prompt missing after closing IE colony screens
 Academy
 Added - Marker on the portrait of mentored officers in the officer list
 
+Embassy
+Fixed - Ambassador item preview showing an invalid item error
+
 Ashes of the Domain
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
