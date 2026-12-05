@@ -22,6 +22,8 @@ public class NewGameIndustryPlacer {
 
     private static final String NO_SLOT_KEY_PREFIX = "$IndEvo_noSlot_";
 
+    private static boolean countingAll = false;
+
     public static void run() {
         placeDryDocks();
         placeAcademy();
@@ -175,10 +177,23 @@ public class NewGameIndustryPlacer {
         }
     }
 
-    // read by the isIndustry overrides so placed industries never count against the slot limit
+    // read by the isIndustry overrides: a placed industry is free only on an npc market that would be over the limit
     public static boolean takesNoSlot(Industry industry) {
+        if (countingAll) return false;
+
         MarketAPI market = industry.getMarket();
-        return market != null && market.getMemoryWithoutUpdate().getBoolean(NO_SLOT_KEY_PREFIX + industry.getId());
+        if (market == null
+                || market.isPlayerOwned()
+                || market.getFaction() == Global.getSector().getPlayerFaction()
+                || !market.getMemoryWithoutUpdate().getBoolean(NO_SLOT_KEY_PREFIX + industry.getId())) return false;
+
+        // getNumIndustries calls isIndustry on this industry again
+        countingAll = true;
+        try {
+            return Misc.getNumIndustries(market) > Misc.getMaxIndustries(market);
+        } finally {
+            countingAll = false;
+        }
     }
 
     protected static boolean isAICoreId(String str) {
