@@ -36,6 +36,8 @@ public class MiscIE {
 
     public static final Logger log = Global.getLogger(MiscIE.class);
 
+    private static boolean countingIndustries = false;
+
     public static CargoAPI getPlayerCargo(){
         return Global.getSector().getPlayerFleet().getCargo();
     }
@@ -642,6 +644,18 @@ public class MiscIE {
         }
 
         return onlyOne;
+    }
+
+    public static boolean isOverIndustryLimitOnNpcMarket(MarketAPI market) {
+        if (countingIndustries || market == null || market.isPlayerOwned() || market.getFaction() == Global.getSector().getPlayerFaction()) return false;
+
+        // getNumIndustries calls isIndustry, which calls this again
+        countingIndustries = true;
+        try {
+            return Misc.getNumIndustries(market) > Misc.getMaxIndustries(market);
+        } finally {
+            countingIndustries = false;
+        }
     }
 
     public static boolean hasIndustrySlotFor(MarketAPI market, String industryId) {

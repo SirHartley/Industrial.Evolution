@@ -32,7 +32,6 @@ import indevo.industries.compatibility.AotdManager;
 import indevo.industries.salvageyards.memory.WreckRegistry;
 import indevo.utils.helper.MiscIE;
 import indevo.utils.helper.StringHelper;
-import indevo.utils.update.NewGameIndustryPlacer;
 import indevo.utils.timers.NewDayListener;
 import org.apache.log4j.Logger;
 
@@ -485,7 +484,7 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 
     @Override
     public boolean isIndustry() {
-        return super.isIndustry() && !NewGameIndustryPlacer.takesNoSlot(this);
+        return super.isIndustry() && !MiscIE.isOverIndustryLimitOnNpcMarket(market);
     }
 
     @Override
