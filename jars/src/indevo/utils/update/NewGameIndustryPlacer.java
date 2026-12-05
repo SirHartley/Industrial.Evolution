@@ -14,6 +14,7 @@ import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.items.VPCItemPlugin;
+import indevo.utils.helper.MiscIE;
 
 import java.util.*;
 
@@ -158,7 +159,8 @@ public class NewGameIndustryPlacer {
 
                 if (!m.hasIndustry(industryId)
                         && !m.isPlayerOwned()
-                        && !m.getFaction().getId().equals(Global.getSector().getPlayerFaction().getId())) {
+                        && !m.getFaction().getId().equals(Global.getSector().getPlayerFaction().getId())
+                        && MiscIE.hasIndustrySlotFor(m, industryId)) {
 
                     m.addIndustry(industryId);
 

@@ -644,6 +644,14 @@ public class MiscIE {
         return onlyOne;
     }
 
+    public static boolean hasIndustrySlotFor(MarketAPI market, String industryId) {
+        if (!market.instantiateIndustry(industryId).isIndustry()) return true;
+
+        // privateer base takes two slots, see PrivateerIndustrySlotPatch
+        int needed = Ids.PIRATEHAVEN.equals(industryId) ? 2 : 1;
+        return Misc.getNumIndustries(market) + needed <= Misc.getMaxIndustries(market);
+    }
+
     public static boolean systemHasIndustry(String id, StarSystemAPI system, FactionAPI faction) {
         boolean present = false;
 
