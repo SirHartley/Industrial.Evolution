@@ -34,7 +34,7 @@ All three hold one VPC in the vanilla special item slot. The VPC sets market sup
 
 - Industry plugins from `industries.csv`. Each `apply()` adds the industry itself as a transient listener (`EconomyTickListener`, Forge also `NewDayListener`) and `unapply()` removes it (`VariableAssembler.java:49,79`, `CommodityForge.java:55,90`).
 - `DepositMessage.register()` in `ModPlugin.setListenersIfNeeded()` (`indevo/utils/ModPlugin.java:431`), transient, re-added each load.
-- `NewGameIndustryPlacer.placeManufactories()` puts a Manufactory with an uncommon ship parts VPC on `eochu_bres` at new game if it has a free industry slot (`indevo/utils/update/NewGameIndustryPlacer.java:45-62`).
+- `NewGameIndustryPlacer.placeManufactories()` puts a Manufactory with an uncommon ship parts VPC on `eochu_bres` at new game (`indevo/utils/update/NewGameIndustryPlacer.java:45-62`). That Manufactory takes no industry slot: `isIndustry()` returns false while `NewGameIndustryPlacer.takesNoSlot` is true ([Utils](../core/UTILS.md)).
 - `initWithParams`: vanilla preinstalls `IndEvo_vpc` when an econ file lists it; a VPC without data then gets a random NPC roll, which can swap in the rare or ultra rare id (`VariableAssembler.java:325-330`).
 
 Apply chain: `VariableAssembler.apply -> AImode (NPC) -> applyVPCEffects -> VPCItemPlugin.getSupply / getDemand -> setSupply / setDemand -> applyOutputReduction (Assembler only) -> applyDeficits -> BaseIndustry.apply(true)`. `BaseIndustry.apply` then calls `VPCEffect.apply`, which does nothing: the effect runs after supply and demand are read, so the industries read `special` themselves.

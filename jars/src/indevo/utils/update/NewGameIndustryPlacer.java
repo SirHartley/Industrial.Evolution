@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.SpecialItemData;
 import com.fs.starfarer.api.campaign.StarSystemAPI;
+import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
@@ -14,11 +15,12 @@ import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.items.VPCItemPlugin;
-import indevo.utils.helper.MiscIE;
 
 import java.util.*;
 
 public class NewGameIndustryPlacer {
+
+    private static final String NO_SLOT_KEY_PREFIX = "$IndEvo_noSlot_";
 
     public static void run() {
         placeDryDocks();
@@ -159,9 +161,9 @@ public class NewGameIndustryPlacer {
 
                 if (!m.hasIndustry(industryId)
                         && !m.isPlayerOwned()
-                        && !m.getFaction().getId().equals(Global.getSector().getPlayerFaction().getId())
-                        && MiscIE.hasIndustrySlotFor(m, industryId)) {
+                        && !m.getFaction().getId().equals(Global.getSector().getPlayerFaction().getId())) {
 
+                    m.getMemoryWithoutUpdate().set(NO_SLOT_KEY_PREFIX + industryId, true);
                     m.addIndustry(industryId);
 
                     if (entry.getValue() == null) continue;
@@ -171,6 +173,12 @@ public class NewGameIndustryPlacer {
                 }
             }
         }
+    }
+
+    // read by the isIndustry overrides so placed industries never count against the slot limit
+    public static boolean takesNoSlot(Industry industry) {
+        MarketAPI market = industry.getMarket();
+        return market != null && market.getMemoryWithoutUpdate().getBoolean(NO_SLOT_KEY_PREFIX + industry.getId());
     }
 
     protected static boolean isAICoreId(String str) {
