@@ -4,6 +4,7 @@ General
 Fixed - Relic Component options and buttons are now only available while docked at the colony, like AI cores and items
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
+Fixed - IE no longer puts industries on NPC colonies that have no free industry slot (other mods)
 
 Academy
 Added - Marker on the portrait of mentored officers in the officer list
