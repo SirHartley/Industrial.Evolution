@@ -4,7 +4,6 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.SpecialItemData;
 import com.fs.starfarer.api.campaign.StarSystemAPI;
-import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
@@ -19,10 +18,6 @@ import indevo.items.VPCItemPlugin;
 import java.util.*;
 
 public class NewGameIndustryPlacer {
-
-    private static final String NO_SLOT_KEY_PREFIX = "$IndEvo_noSlot_";
-
-    private static boolean countingAll = false;
 
     public static void run() {
         placeDryDocks();
@@ -165,7 +160,6 @@ public class NewGameIndustryPlacer {
                         && !m.isPlayerOwned()
                         && !m.getFaction().getId().equals(Global.getSector().getPlayerFaction().getId())) {
 
-                    m.getMemoryWithoutUpdate().set(NO_SLOT_KEY_PREFIX + industryId, true);
                     m.addIndustry(industryId);
 
                     if (entry.getValue() == null) continue;
@@ -174,25 +168,6 @@ public class NewGameIndustryPlacer {
                     else m.getIndustry(industryId).setSpecialItem(new SpecialItemData(entry.getValue(), null));
                 }
             }
-        }
-    }
-
-    // read by the isIndustry overrides: a placed industry is free only on an npc market that would be over the limit
-    public static boolean takesNoSlot(Industry industry) {
-        if (countingAll) return false;
-
-        MarketAPI market = industry.getMarket();
-        if (market == null
-                || market.isPlayerOwned()
-                || market.getFaction() == Global.getSector().getPlayerFaction()
-                || !market.getMemoryWithoutUpdate().getBoolean(NO_SLOT_KEY_PREFIX + industry.getId())) return false;
-
-        // getNumIndustries calls isIndustry on this industry again
-        countingAll = true;
-        try {
-            return Misc.getNumIndustries(market) > Misc.getMaxIndustries(market);
-        } finally {
-            countingAll = false;
         }
     }
 
