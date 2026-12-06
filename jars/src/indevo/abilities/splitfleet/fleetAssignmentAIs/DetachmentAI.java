@@ -6,13 +6,18 @@ import com.fs.starfarer.api.Script;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.CampaignUIAPI;
 import com.fs.starfarer.api.campaign.FleetAssignment;
+import com.fs.starfarer.api.campaign.JumpPointAPI;
+import com.fs.starfarer.api.campaign.JumpPointAPI.JumpDestination;
+import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.characters.AbilityPlugin;
+import com.fs.starfarer.api.impl.campaign.JumpPointInteractionDialogPluginImpl;
 import com.fs.starfarer.api.impl.campaign.ids.Abilities;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
+import com.fs.starfarer.api.impl.campaign.shared.WormholeManager;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
 import indevo.abilities.splitfleet.FleetUtils;
@@ -40,6 +45,7 @@ public class DetachmentAI implements EveryFrameScript {
     public static final float HOLD_ARRIVAL_RANGE = 300f;
     public static final float ATTACK_DAYS = 10f;
     public static final float AUTO_RECALL_DAYS = 15f;
+    public static final float ROUTE_CHECK_DAYS = 1f;
 
     protected CampaignFleetAPI fleet;
     protected FleetBehaviour applied = null;
@@ -54,6 +60,8 @@ public class DetachmentAI implements EveryFrameScript {
     protected CampaignFleetAPI attackTarget = null;
     protected float attackDays = 0f;
     protected boolean autoRecalled = false;
+    protected JumpPointAPI routePoint = null;
+    protected float routeCheckDays = 0f;
 
     public static class MergeScript implements Script {
         protected CampaignFleetAPI fleet;
@@ -112,6 +120,24 @@ public class DetachmentAI implements EveryFrameScript {
             if (ui.isShowingDialog() || ui.isShowingMenu() || Global.getSector().getPlayerFleet().getBattle() != null) return;
 
             done = ui.showInteractionDialog(new DetachmentDialogPlugin(), fleet);
+        }
+    }
+
+    public static class JumpArrivalScript implements Script {
+        protected CampaignFleetAPI fleet;
+        protected JumpPointAPI point;
+
+        public JumpArrivalScript(CampaignFleetAPI fleet, JumpPointAPI point) {
+            this.fleet = fleet;
+            this.point = point;
+        }
+
+        @Override
+        public void run() {
+            if (FleetUtils.isEnded(fleet)) return;
+
+            DetachmentAI ai = FleetUtils.getAssignmentAI(fleet);
+            if (ai != null) ai.jump(point);
         }
     }
 
@@ -244,6 +270,7 @@ public class DetachmentAI implements EveryFrameScript {
         updateAutoRecall(days);
         updateHeadToPlayer();
         updateStranded();
+        updateRoute(days);
         updateAttack(days);
 
         FleetBehaviour current = Behaviour.getFleetBehaviour(fleet, false);
@@ -371,6 +398,108 @@ public class DetachmentAI implements EveryFrameScript {
         }
     }
 
+    // vanilla StrategicModule.findNearestSafeJumpPoint skips star anchors, $unstable and wormholes; without a hit the fleet sits on its assignment forever
+    // no callback reports a failed jump plan, so the route is checked once a day while the target is in another location
+    private void updateRoute(float days) {
+        if (fleet.isInHyperspaceTransition()) return;
+
+        SectorEntityToken target = getTravelTarget();
+        LocationAPI here = fleet.getContainingLocation();
+        LocationAPI there = target != null ? target.getContainingLocation() : null;
+        boolean away = there != null && there != here && fleet.getCargo().getFuel() > 0f;
+
+        if (!away) {
+            routeCheckDays = 0f;
+            clearRoute();
+            return;
+        }
+
+        if (routePoint != null && routePoint.getContainingLocation() != here) clearRoute();
+
+        routeCheckDays -= days;
+        if (routeCheckDays > 0f) return;
+        routeCheckDays = ROUTE_CHECK_DAYS;
+
+        if (getJumpPoint(here, there, false) != null) {
+            clearRoute();
+            return;
+        }
+
+        JumpPointAPI point = getJumpPoint(here, there, true);
+        if (point != null) {
+            Behaviour.removeOverride(fleet, FleetBehaviour.NO_ROUTE);
+            if (point != routePoint) {
+                log.info(fleet.getName() + " found no jump point the fleet ai uses, heading to " + point.getName());
+                routePoint = point;
+                Behaviour.addOverride(fleet, FleetBehaviour.JUMP_ROUTE);
+                refresh();
+            }
+
+            return;
+        }
+
+        if (!Behaviour.hasNoRoute(fleet)) {
+            clearRoute();
+            Behaviour.addOverride(fleet, FleetBehaviour.NO_ROUTE);
+            Global.getSector().getCampaignUI().addMessage(fleet.getName() + " has no route to " + there.getName() + " and has stopped.", Misc.getNegativeHighlightColor());
+        }
+    }
+
+    private void clearRoute() {
+        routePoint = null;
+        Behaviour.removeOverride(fleet, FleetBehaviour.JUMP_ROUTE);
+        Behaviour.removeOverride(fleet, FleetBehaviour.NO_ROUTE);
+    }
+
+    public void jump(JumpPointAPI point) {
+        clearRoute();
+        routeCheckDays = 0f;
+
+        SectorEntityToken target = getTravelTarget();
+        JumpDestination exit = target != null ? getExit(point, target.getContainingLocation()) : null;
+        if (exit == null || point.getContainingLocation() != fleet.getContainingLocation()) return;
+
+        Global.getSector().doHyperspaceTransition(fleet, point, exit);
+    }
+
+    // star anchors are one way from hyperspace into the system, in a system only a misconfigured jump point is one
+    private JumpPointAPI getJumpPoint(LocationAPI here, LocationAPI there, boolean withStarAnchors) {
+        JumpPointAPI best = null;
+        float bestDist = Float.MAX_VALUE;
+
+        for (SectorEntityToken token : here.getJumpPoints()) {
+            if (!(token instanceof JumpPointAPI point) || (!withStarAnchors && point.isStarAnchor())) continue;
+
+            MemoryAPI mem = point.getMemoryWithoutUpdate();
+            if (mem.getBoolean(JumpPointInteractionDialogPluginImpl.UNSTABLE_KEY) || mem.getBoolean(WormholeManager.WORMHOLE)) continue;
+            if (getExit(point, there) == null) continue;
+
+            float dist = Misc.getDistance(fleet, point);
+            if (dist < bestDist) {
+                best = point;
+                bestDist = dist;
+            }
+        }
+
+        return best;
+    }
+
+    // same exits as vanilla: the target location, or hyperspace when neither end is hyperspace
+    private static JumpDestination getExit(JumpPointAPI point, LocationAPI there) {
+        LocationAPI hyper = Global.getSector().getHyperspace();
+        boolean viaHyperspace = point.getContainingLocation() != hyper && there != hyper;
+
+        for (JumpDestination exit : point.getDestinations()) {
+            SectorEntityToken dest = exit.getDestination();
+            if (dest == null) continue;
+
+            LocationAPI loc = dest.getContainingLocation();
+            if (loc == there || (viaHyperspace && loc == hyper)) return exit;
+        }
+
+        return null;
+    }
+
     public SectorEntityToken getTravelTarget() {
         CampaignFleetAPI player = Global.getSector().getPlayerFleet();
         if (Behaviour.isReturning(fleet) || Behaviour.isOnTradeRun(fleet)) return player;
@@ -411,6 +540,23 @@ public class DetachmentAI implements EveryFrameScript {
                 //without an ai the fleet keeps flying to its last move destination
                 fleet.setMoveDestination(fleet.getLocation().x, fleet.getLocation().y);
                 fleet.setVelocity(0, 0);
+                break;
+            case NO_ROUTE:
+                reset();
+                setFlags(false, true, true);
+                lobotomize(fleet, "No route");
+                fleet.setMoveDestination(fleet.getLocation().x, fleet.getLocation().y);
+                fleet.setVelocity(0, 0);
+                break;
+            case JUMP_ROUTE:
+                reset();
+                if (routePoint == null) {
+                    Behaviour.removeOverride(fleet, FleetBehaviour.JUMP_ROUTE);
+                    break;
+                }
+
+                setFlags(true, true, false);
+                fleet.addAssignment(FleetAssignment.GO_TO_LOCATION, routePoint, FOREVER, "Heading to " + routePoint.getName(), new JumpArrivalScript(fleet, routePoint));
                 break;
             case HEAD_TO_PLAYER_ON_TARGET:
                 reset();

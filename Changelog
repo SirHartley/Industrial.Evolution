@@ -30,6 +30,8 @@ Fixed - Crash when hovering or researching some IE techs in the research screen
 
 Detachments
 Added - Console command indevo_detachment (list, recall or merge detachments)
+Fixed - Detachments no longer get stuck in systems with jump points the fleet AI skips (modded systems)
+Note - With no usable jump point at all they stop and say so, meet them to merge
 
 Fog
 Added - Napalm burns fog off round its pools and stains it with soot that drifts downwind
