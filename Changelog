@@ -12,6 +12,10 @@ Added - Marker on the portrait of mentored officers in the officer list
 Embassy
 Fixed - Ambassador item preview showing an invalid item error
 
+Orbital Works
+Fixed - Relic Lattice Work no longer deletes AI core captains (also Secrets of the Frontier warminds)
+Fixed - Relic Lattice Work no longer accepts Nexerelin mercenary ships
+
 Artillery
 Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
 Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in like a black hole, then collapses and flings them out. Rare, guards every Coronal Hypershunt system and is common around black holes (new game). Building it needs a Galatian Academy project (with AOTD a black site project).

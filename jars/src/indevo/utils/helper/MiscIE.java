@@ -821,6 +821,11 @@ public class MiscIE {
 
         return shipIdSet;
     }
+
+    // nexerelin MercFleetGenPlugin.MERC_BUFF_ID, the company takes these ships back when the contract ends
+    public static boolean isNexMercShip(FleetMemberAPI member) {
+        return member.getBuffManager().getBuff("nex_mercBuff") != null;
+    }
 }
 	
 

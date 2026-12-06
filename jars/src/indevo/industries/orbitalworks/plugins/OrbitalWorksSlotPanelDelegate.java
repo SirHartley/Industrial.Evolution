@@ -79,9 +79,12 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
     }
 
     private static boolean isPickable(FleetMemberAPI member) {
+        PersonAPI captain = member.getCaptain();
         return !member.isFighterWing()
                 && !member.isStation()
-                && !member.getVariant().hasHullMod(RelicLattice.ID);
+                && !member.getVariant().hasHullMod(RelicLattice.ID)
+                && !MiscIE.isNexMercShip(member)
+                && !(captain != null && Misc.isUnremovable(captain) && !captain.isAICore());
     }
 
     @Override
@@ -238,7 +241,8 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
         CampaignFleetAPI fleet = Global.getSector().getPlayerFleet();
         if (fleet.getFleetData().getMembersListCopy().contains(member)) {
             PersonAPI captain = member.getCaptain();
-            if (captain != null && !captain.isDefault() && !captain.isPlayer()) member.setCaptain(null);
+            // ai captains are not in the officer list, they stay on the ship
+            if (captain != null && !captain.isDefault() && !captain.isPlayer() && !captain.isAICore()) member.setCaptain(null);
             fleet.getFleetData().removeFleetMember(member);
         } else {
             MiscIE.getStorageCargo(market).getMothballedShips().removeFleetMember(member);
