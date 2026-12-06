@@ -15,7 +15,7 @@ import indevo.industries.artillery.industry.ArtilleryStation;
 import indevo.industries.artillery.projectiles.ConcussiveShotEntity;
 import indevo.industries.artillery.projectiles.MissileShotScript;
 import indevo.industries.artillery.projectiles.MortarShotScript;
-import indevo.industries.artillery.projectiles.NapalmVolleyEntity;
+import indevo.industries.artillery.projectiles.PlasmaVolleyEntity;
 import indevo.industries.artillery.projectiles.RailgunShotEntity;
 import indevo.industries.artillery.projectiles.SingularityEntity;
 import indevo.industries.artillery.terrain.ArtilleryTerrain;
@@ -41,7 +41,7 @@ public class CampaignAttackScript implements EveryFrameScript {
     public static final String TYPE_MORTAR = "mortar";
     public static final String TYPE_MISSILE = "missile";
     public static final String TYPE_CONCUSSIVE = ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE;
-    public static final String TYPE_NAPALM = ArtilleryStationEntityPlugin.TYPE_NAPALM;
+    public static final String TYPE_PLASMA = ArtilleryStationEntityPlugin.TYPE_PLASMA;
     public static final String TYPE_SINGULARITY = ArtilleryStationEntityPlugin.TYPE_SINGULARITY;
 
     // a singularity runs about 18 s, its reload stays well past that
@@ -217,8 +217,8 @@ public class CampaignAttackScript implements EveryFrameScript {
                 case TYPE_CONCUSSIVE:
                     ConcussiveShotEntity.spawn(entity, target);
                     break;
-                case TYPE_NAPALM:
-                    NapalmVolleyEntity.spawn(entity, target);
+                case TYPE_PLASMA:
+                    PlasmaVolleyEntity.spawn(entity, target);
                     break;
                 case TYPE_SINGULARITY:
                     SingularityEntity.spawn(entity, target);
@@ -369,8 +369,8 @@ public class CampaignAttackScript implements EveryFrameScript {
                 case TYPE_CONCUSSIVE:
                     anticipatedLoc = ConcussiveShotEntity.getAnticipatedTargetLoc(entity, target);
                     break;
-                case TYPE_NAPALM:
-                    anticipatedLoc = NapalmVolleyEntity.getAnticipatedTargetLoc(entity, target);
+                case TYPE_PLASMA:
+                    anticipatedLoc = PlasmaVolleyEntity.getAnticipatedTargetLoc(entity, target);
                     break;
                 case TYPE_SINGULARITY:
                     anticipatedLoc = SingularityEntity.getAnticipatedTargetLoc(target);

@@ -13,8 +13,8 @@ import java.util.Random;
 
 import static indevo.industries.artillery.vfx.ArtyDraw.*;
 
-// the napalm volley without its host: shells, pools, flung gobs, the burning cloud and its drawing; campaign entity and combat plugin wrap it
-public class NapalmField {
+// the plasma volley without its host: shells, pools, flung gobs, the burning cloud and its drawing; campaign entity and combat plugin wrap it
+public class PlasmaField {
 
     public static final float MIN_FLIGHT = 2.5f;
     public static final float SPLIT_FRACTION = 0.6f;
@@ -95,7 +95,7 @@ public class NapalmField {
     // the host scales the smoke plume down in fog, where soot stands in for it
     transient public float plumeMult;
 
-    public NapalmField(long seed, float scale, float velocity) {
+    public PlasmaField(long seed, float scale, float velocity) {
         this.seed = seed;
         this.scale = scale;
         this.velocity = velocity;
@@ -218,7 +218,7 @@ public class NapalmField {
 
         for (int i = 0; i < 3; i++) {
             float launch = launchSeconds + i * SHELL_INTERVAL;
-            if (at(t0, launch)) host.sound("IndEvo_napalm_fire", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.5f, origin);
+            if (at(t0, launch)) host.sound("IndEvo_plasma_fire", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.5f, origin);
             if (vis && at(t0, launch + flight * SPLIT_FRACTION)) split(host, i);
         }
 
@@ -256,7 +256,7 @@ public class NapalmField {
         float[] s = shellState(q, elapsed);
         fx.glowPop(s[0], s[1] + s[2], 260f, SPLIT, 0.35f, 0.8f);
         fx.sparks(s[0], s[1] + s[2], 14, SPARK, 120f, 420f, 0.5f, 3f, null, 2.6f);
-        host.sound("IndEvo_napalm_split", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.6f, new Vector2f(s[0], s[1]));
+        host.sound("IndEvo_plasma_split", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.6f, new Vector2f(s[0], s[1]));
     }
 
     private void ignite(Host host, Pool q) {
@@ -272,7 +272,7 @@ public class NapalmField {
         }
 
         if (!vis) return;
-        if (q.sub == 0) host.sound("IndEvo_napalm_hit", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.8f, new Vector2f(q.x, q.y));
+        if (q.sub == 0) host.sound("IndEvo_plasma_hit", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.8f, new Vector2f(q.x, q.y));
         ArtyFx f = fx;
         f.blast(q.x, q.y, r * 1.05f, 1.5f, ArtyFx.FIRE, 0f, 0.35f, 1.25f, 1f, 1.35f, 3.2f);
         f.blast(q.x, q.y, r * 0.55f, 0.9f, ArtyFx.AMBER, 0f, 0f, 1.25f, 0f, 1.5f, 3.2f);

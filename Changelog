@@ -19,11 +19,11 @@ Fixed - Relic Lattice Work no longer deletes AI core captains (also Secrets of t
 Fixed - Relic Lattice Work no longer accepts Nexerelin mercenary ships
 
 Artillery
-Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
+Added - Plasma Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
 Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in like a black hole, then collapses and flings them out. Rare, guards every Coronal Hypershunt system and is common around black holes (new game). Building it needs a Galatian Academy project (with AOTD a black site project).
 Added - Combat versions of both for fights against artillery stations
 Note - Derelict artillery now picks among all five types (new game)
-Adjusted - Sindria now has Napalm Artillery instead of Missile (new game)
+Adjusted - Sindria now has Plasma Artillery instead of Missile (new game)
 Added - Artillery explosions destroy meteors on screen caught in the blast
 Added - Console command indevo_spawnArtillery (adds an artillery station of any type)
 Fixed - NPC fleets now properly steer around artillery impact zones and stop avoiding them once the danger is over
@@ -48,7 +48,7 @@ Fixed - Detachments no longer get stuck in systems with jump points the fleet AI
 Note - With no usable jump point at all they stop and say so, meet them to merge
 
 Fog
-Added - Napalm burns fog off round its pools and stains it with soot that drifts downwind
+Added - Plasma burns fog off round its pools and stains it with soot that drifts downwind
 Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse
 
 Meteor Showers

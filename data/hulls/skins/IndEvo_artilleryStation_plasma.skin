@@ -1,7 +1,7 @@
 {
     "baseHullId":"IndEvo_artilleryStation_base",
-    "skinHullId":"IndEvo_artilleryStation_napalm",
-    "hullName":"Napalm Artillery",
+    "skinHullId":"IndEvo_artilleryStation_plasma",
+    "hullName":"Plasma Artillery",
     "descriptionId":"IndEvo_artilleryStation_base",
     "descriptionPrefix":"[placeholder]",
     "tags":["IndEvo_Artillery"],
@@ -14,6 +14,6 @@
     "removeBuiltInWeapons":["WS0005"],      # weapon slot ids
     "builtInMods":["solar_shielding"],
     "builtInWeapons":{
-        "WS0005": "IndEvo_artillery_napalm"
+        "WS0005": "IndEvo_artillery_plasma"
     },
 }

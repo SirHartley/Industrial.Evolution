@@ -87,9 +87,9 @@ radius:40,
 variant:IndEvo_artilleryStation_concussive_variant,
 fleetName:Orbital Artillery,
 }",graphics/industry/artilleryStation_active.png,indevo.industries.artillery.industry.ArtilleryStation,[placeholder],500,
-IndEvo_Artillery_napalm,Orbital Artillery - Napalm,150,120,,10,,,"artillery, sub_item, structure, important, unraidable, codex_unlockable, military","{
+IndEvo_Artillery_plasma,Orbital Artillery - Plasma,150,120,,10,,,"artillery, sub_item, structure, important, unraidable, codex_unlockable, military","{
 radius:40,
-variant:IndEvo_artilleryStation_napalm_variant,
+variant:IndEvo_artilleryStation_plasma_variant,
 fleetName:Orbital Artillery,
 }",graphics/industry/artilleryStation_active.png,indevo.industries.artillery.industry.ArtilleryStation,[placeholder],500,
 IndEvo_Artillery_singularity,Orbital Artillery - Singularity,150,120,,10,,,"artillery, sub_item, structure, important, unraidable, codex_unlockable, military","{

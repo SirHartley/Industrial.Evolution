@@ -1,7 +1,7 @@
 {
-  "variantId": "IndEvo_artilleryStation_napalm_variant",
-  "hullId": "IndEvo_artilleryStation_napalm",
-  "displayName": "Napalm Artillery",
+  "variantId": "IndEvo_artilleryStation_plasma_variant",
+  "hullId": "IndEvo_artilleryStation_plasma",
+  "displayName": "Plasma Artillery",
   "goalVariant": false,
   "fluxCapacitors": 50,
   "fluxVents": 50,
@@ -23,7 +23,7 @@
       "WS0003": "IndEvo_artilleryStation_gunModule_variant"
     },
     {
-      "WS0006": "IndEvo_NapalmDecoModule_variant"
+      "WS0006": "IndEvo_PlasmaDecoModule_variant"
     },
 
   ],

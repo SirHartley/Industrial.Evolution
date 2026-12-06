@@ -126,7 +126,7 @@
           "IndEvo_Artillery_missile_sub":"graphics/icons/aotd/rewards/IndEvo_Artillery_missile.png",
           "IndEvo_Artillery_railgun_sub":"graphics/icons/aotd/rewards/IndEvo_Artillery_railgun.png",
           "IndEvo_Artillery_concussive_sub":"graphics/icons/aotd/rewards/IndEvo_Artillery_concussive.png",
-          "IndEvo_Artillery_napalm_sub":"graphics/icons/aotd/rewards/IndEvo_Artillery_napalm.png",
+          "IndEvo_Artillery_plasma_sub":"graphics/icons/aotd/rewards/IndEvo_Artillery_plasma.png",
           "IndEvo_Artillery_singularity_sub":"graphics/icons/aotd/rewards/IndEvo_Artillery_singularity.png",
           "IndEvo_ReqCenter_sub":"graphics/icons/aotd/rewards/IndEvo_ReqCenter.png",
           "IndEvo_dryDock_sub":"graphics/icons/aotd/rewards/IndEvo_dryDock.png",
@@ -189,7 +189,7 @@
           "IndEvo_arty_streak":"graphics/fx/IndEvo_arty_streak.png",
           "IndEvo_whirl_glow_2":"graphics/fx/IndEvo_whirl_glow_2.png",
           "IndEvo_arty_missile":"graphics/missiles/IndEvo_artillery_missile.png",
-          "IndEvo_napalm_canister":"graphics/missiles/IndEvo_napalm_canister.png",
+          "IndEvo_plasma_canister":"graphics/missiles/IndEvo_plasma_canister.png",
       },
       "IndEvo": {
           "IndEvo_consumable_missile_explosive":"graphics/mines/IndEvo_consumable_missile_explosive.png",

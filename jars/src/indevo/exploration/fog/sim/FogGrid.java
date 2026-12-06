@@ -30,7 +30,7 @@ public class FogGrid {
     public static final float HEAT_TAU = 3.4f, ION_TAU = 2.6f, FLASH_TAU = 0.11f, WAKE_TAU = 2.25f;
     // below this the effect fields count as empty: not advected, not uploaded, not drawn
     public static final float EFFECT_FLOOR = 0.5f / 255f;
-    // napalm soot: fade, meandering wind speed along SOOT_WIND and across it, noise scales of the two static wind fields
+    // plasma soot: fade, meandering wind speed along SOOT_WIND and across it, noise scales of the two static wind fields
     public static final float SOOT_TAU = 11f;
     public static final float SOOT_WIND = 125f, SOOT_ALONG = 0.35f, SOOT_ALONG_VAR = 1.3f, SOOT_ACROSS = 1.5f;
     public static final float SOOT_WIND_A = 820f, SOOT_WIND_B = 640f;
@@ -57,7 +57,7 @@ public class FogGrid {
     public final float[] m, d, u, v, gx, gy;
     // blast heat, charge after missiles, lightning flashes, heat round railgun trails; 0..1, ride the flow and fade
     public final float[] heat, ion, flash, wake;
-    // napalm soot, 0..1, blown by the flow plus a meandering wind; own texture since the effect texture is full
+    // plasma soot, 0..1, blown by the flow plus a meandering wind; own texture since the effect texture is full
     public final float[] soot;
     private final float[] t1, t2, t3, t4, t5, t6, t7, t8, p, div, src, w, psi;
     // static noise per cell that bends the soot wind, made on the first soot

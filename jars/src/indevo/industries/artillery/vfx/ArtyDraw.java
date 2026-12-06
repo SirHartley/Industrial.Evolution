@@ -36,7 +36,7 @@ public final class ArtyDraw {
         danger = Global.getSettings().getSprite("fx", "IndEvo_danger_notif");
         missileTarget = Global.getSettings().getSprite("fx", "IndEvo_missile_target");
         missile = Global.getSettings().getSprite("fx", "IndEvo_arty_missile");
-        canister = Global.getSettings().getSprite("fx", "IndEvo_napalm_canister");
+        canister = Global.getSettings().getSprite("fx", "IndEvo_plasma_canister");
     }
 
     public static Color color(float[] c, float alpha) {

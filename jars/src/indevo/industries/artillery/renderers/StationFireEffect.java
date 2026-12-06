@@ -21,9 +21,9 @@ public class StationFireEffect {
         MORTAR(new Color(255, 150, 70), new Color(122, 110, 100), 1f, 0.5f, Setting.ARTILLERY_MORTAR_PROJECTILES_PER_SHOT, null, 0f),
         RAILGUN(new Color(150, 215, 255), new Color(170, 200, 222), 1f, 0.8f, Setting.ARTILLERY_RAILGUN_PROJECTILES_PER_SHOT, null, 0f),
         MISSILE(new Color(255, 200, 95), new Color(158, 158, 164), 0.6f, 0.3f, Setting.ARTILLERY_MISSILE_PROJECTILES_PER_SHOT, null, 0f),
-        // concussive and napalm borrow a look, one report per volley
+        // concussive and plasma borrow a look, one report per volley
         CONCUSSIVE(new Color(190, 215, 255), new Color(158, 158, 164), 0.6f, 0.3f, null, MISSILE, 0f),
-        NAPALM(new Color(255, 140, 50), new Color(110, 96, 88), 1f, 0.5f, null, MORTAR, 0f),
+        PLASMA(new Color(255, 140, 50), new Color(110, 96, 88), 1f, 0.5f, null, MORTAR, 0f),
         // wind-up from the first lock, the shot is the projector beam, the vent waits for the hole to open
         SINGULARITY(new Color(200, 120, 255), new Color(170, 150, 210), 1f, SingularityField.BEAM - SingularityField.LOCK_1, null, null, SingularityField.OPEN - SingularityField.BEAM);
 
@@ -57,7 +57,7 @@ public class StationFireEffect {
             if (ArtilleryStationEntityPlugin.TYPE_RAILGUN.equals(type)) return RAILGUN;
             if (ArtilleryStationEntityPlugin.TYPE_MISSILE.equals(type)) return MISSILE;
             if (ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE.equals(type)) return CONCUSSIVE;
-            if (ArtilleryStationEntityPlugin.TYPE_NAPALM.equals(type)) return NAPALM;
+            if (ArtilleryStationEntityPlugin.TYPE_PLASMA.equals(type)) return PLASMA;
             if (ArtilleryStationEntityPlugin.TYPE_SINGULARITY.equals(type)) return SINGULARITY;
             return MORTAR;
         }

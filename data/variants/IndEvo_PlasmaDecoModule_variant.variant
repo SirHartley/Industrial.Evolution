@@ -1,7 +1,7 @@
 {
-  "variantId": "IndEvo_NapalmDecoModule_variant",
-  "hullId": "IndEvo_NapalmDecoModule",
-  "displayName": "Napalm Artillery",
+  "variantId": "IndEvo_PlasmaDecoModule_variant",
+  "hullId": "IndEvo_PlasmaDecoModule",
+  "displayName": "Plasma Artillery",
   "goalVariant": false,
   "fluxCapacitors": 0,
   "fluxVents": 0,

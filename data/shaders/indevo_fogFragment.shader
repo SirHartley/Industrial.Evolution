@@ -178,7 +178,7 @@ void main() {
 	c = mix(c, s2, ws * 0.6);
 	a = min(1.0, a * (1.0 + ws * 0.6));
 
-	// napalm soot soaks into the fog and stains it brown, fog only
+	// plasma soot soaks into the fog and stains it brown, fog only
 	float so = 0.0;
 	if (uSootOn > 0.5) {
 		float tw = bs(uSoot, w, vec4(0.0)).r;
