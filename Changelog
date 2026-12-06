@@ -37,6 +37,11 @@ Fixed - Anchorage no longer gets industry slots from a Hypershunt Receiver
 Courier Port
 Fixed - Contracts no longer take cargo from storages that only hold ships, or ships from storages that only hold cargo
 
+Detachments
+Added - Console command indevo_detachment (list, recall or merge detachments)
+Fixed - Detachments no longer get stuck in systems with jump points the fleet AI skips (modded systems)
+Note - With no usable jump point at all they stop and say so, meet them to merge
+
 Fog
 Added - Napalm burns fog off round its pools and stains it with soot that drifts downwind
 Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse

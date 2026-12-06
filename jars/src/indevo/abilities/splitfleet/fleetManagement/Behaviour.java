@@ -31,6 +31,8 @@ public class Behaviour {
         RETURN_TO_PLAYER_AND_MERGE,
         HEAD_TO_PLAYER_ON_TARGET,
         STRANDED,
+        NO_ROUTE,
+        JUMP_ROUTE,
         DORMANT,
         COMBAT,
         ATTACK_TARGET,
@@ -43,6 +45,8 @@ public class Behaviour {
             FleetBehaviour.DORMANT,
             FleetBehaviour.HEAD_TO_PLAYER_ON_TARGET,
             FleetBehaviour.STRANDED,
+            FleetBehaviour.NO_ROUTE,
+            FleetBehaviour.JUMP_ROUTE,
             FleetBehaviour.RETURN_TO_PLAYER_AND_MERGE,
             FleetBehaviour.ATTACK_TARGET,
             FleetBehaviour.TRADE_RUN);
@@ -149,6 +153,10 @@ public class Behaviour {
 
     public static boolean isStranded(CampaignFleetAPI fleet) {
         return hasOverride(fleet, FleetBehaviour.STRANDED);
+    }
+
+    public static boolean hasNoRoute(CampaignFleetAPI fleet) {
+        return hasOverride(fleet, FleetBehaviour.NO_ROUTE);
     }
 
     public static boolean isReturning(CampaignFleetAPI fleet) {
