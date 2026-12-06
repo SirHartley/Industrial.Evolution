@@ -41,7 +41,7 @@ The Courier Port is a structure with no supply or demand. While the player owns 
 | Faction | `IndEvo_couriers` (courier fleets) | `data/world/factions/IndEvo_couriers.faction` |
 | Setting | `IndEvo_PrivatePort` (build toggle and new game placement) | `data/config/LunaSettings.csv:107` |
 | Setting | `IndEvo_courier_costPerSpace` (5), `IndEvo_courier_costPerShip` (170), `IndEvo_courier_baseFee` (1000), `IndEvo_courier_costPerLyMult` (1.0) | `data/config/LunaSettings.csv:193-196`, read at use time in `ShippingCostCalculator` |
-| Config CSV | `IndEvo_shipingList`: submarket whitelist | `data/config/settings.json:14`, `data/config/indEvo/shipping_submarkets_whitelist.csv` |
+| Config CSV | `IndEvo_shipingList`: submarket whitelist, incl. the AOTD ids `researchfacil` and `aotd_exomatter_processing` ([Compatibility](../core/COMPATIBILITY.md)) | `data/config/settings.json:25`, `data/config/indEvo/shipping_submarkets_whitelist.csv` |
 | Memory key | `$IndEvo_ShippingContainerStorage` (sector, contract list) | `ShippingContractMemory.java:11` |
 | Memory key | `$IndEvo_CurrentShippingCore` (sector, last applied core id or `none`) | `ShippingCostCalculator.java:21` |
 | Rules | `IndEvo_OpenShippingPortFromIndustryOption`, `IndEvo_ShippingMenuPoint`, `IndEvo_ShippingMenuPoint2`, `IndEvo_IntitiateShippingMenu`, `IndEvo_CommrelayShippingPoint`, `IndEvo_COB_shipping` | `data/campaign/rules.csv:816-830` |
@@ -63,7 +63,7 @@ Run chain: `TimeTracker -> ShippingManager.onNewDay -> performShippingActions ->
 
 ### Goods selection
 
-`ShippingCargoManager.getTargetCargoFromOrigin` (`:15-117`): scope decides cargo and/or ships. Specific cargo takes up to the saved quantity per stack; specific ships match by variant id, then by hull or base hull. Items illegal in the destination submarket are skipped. When removing, it reports a `PlayerMarketTransaction` to the origin submarket so local resources stockpile cost applies (`:75-78`).
+`ShippingCargoManager.getTargetCargoFromOrigin` (`:15-117`): scope decides cargo and/or ships. Cargo moves only when both submarkets show in the cargo screen, ships only when both show in the fleet screen (`:26-27`), as in the editor's `canCargo` / `canShips`. Specific cargo takes up to the saved quantity per stack; specific ships match by variant id, then by hull or base hull. Items illegal in the destination submarket are skipped. When removing, it reports a `PlayerMarketTransaction` to the origin submarket so local resources stockpile cost applies (`:75-78`).
 
 ### Cost
 
