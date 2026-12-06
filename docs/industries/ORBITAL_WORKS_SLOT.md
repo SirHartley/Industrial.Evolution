@@ -37,7 +37,7 @@ The option shows on vanilla Orbital Works (`Industries.ORBITALWORKS`) on player 
 
 Option `isSuitable`: Orbital Works, player owned, not under construction. Enabled when functional or a job runs.
 
-No job: `onClick` -> `OrbitalWorksSlotPanelDelegate` -> row select -> Confirm (left of the dialog's Return, placed below the panel in the button row; enabled when the relics cover the cost; the cost line sits right aligned in the lower right of the panel) -> relics from local storage first, then fleet cargo (`RelicHelper.take`) -> fleet ship: officer unassigned, removed from the fleet; storage ship: removed from storage -> `OrbitalWorksSlotManager.start`.
+No job: `onClick` -> `OrbitalWorksSlotPanelDelegate` -> row select -> Confirm (left of the dialog's Return, placed below the panel in the button row; enabled when the relics cover the cost; the cost line sits right aligned in the lower right of the panel) -> relics from local storage first, then fleet cargo (`RelicHelper.take`) -> fleet ship: human officer unassigned (stays in the officer list), AI core captain (vanilla cores, Secrets of the Frontier warminds) stays on the ship and comes back with it, removed from the fleet; storage ship: removed from storage -> `OrbitalWorksSlotManager.start`.
 
 Job: `onClick` -> abort dialog -> `OrbitalWorksSlotManager.abort` -> ship to local storage.
 

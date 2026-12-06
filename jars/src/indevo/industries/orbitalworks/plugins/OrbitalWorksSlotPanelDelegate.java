@@ -238,7 +238,8 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
         CampaignFleetAPI fleet = Global.getSector().getPlayerFleet();
         if (fleet.getFleetData().getMembersListCopy().contains(member)) {
             PersonAPI captain = member.getCaptain();
-            if (captain != null && !captain.isDefault() && !captain.isPlayer()) member.setCaptain(null);
+            // ai captains are not in the officer list, they stay on the ship
+            if (captain != null && !captain.isDefault() && !captain.isPlayer() && !captain.isAICore()) member.setCaptain(null);
             fleet.getFleetData().removeFleetMember(member);
         } else {
             MiscIE.getStorageCargo(market).getMothballedShips().removeFleetMember(member);
