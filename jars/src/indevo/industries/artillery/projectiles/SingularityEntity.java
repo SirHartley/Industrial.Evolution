@@ -45,9 +45,9 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
     public static final float THROW_CORE = 2400f, THROW_CORE_DECAY = 2.6f, THROW_RANGE = 1500f, THROW_NEAR = 900f;
     public static final float COLLAPSE_DAMAGE = 0.6f, COLLAPSE_DAMAGE_RANGE = 600f;
     public static final String DAMAGE_ID = "IndEvo_singularity";
-    public static final String DAMAGE_DESC = "[placeholder]";
+    public static final String DAMAGE_DESC = "Singularity collapse";
     public static final String PULL_ID = "IndEvo_singularity_pull";
-    public static final String PULL_DESC = "[placeholder]";
+    public static final String PULL_DESC = "Singularity horizon";
 
     public SectorEntityToken origin;
     public Vector2f center;

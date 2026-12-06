@@ -215,9 +215,15 @@ public class ArtilleryStationEntityPlugin extends BaseCustomEntityPlugin {
                 tooltip.addPara("The defence platform is armed with a %s.\n" +
                         "It will bombard targets with a high volume of explosive ordinance at extreme range.", opad, highlight, "mortar");
                 break;
-            case TYPE_CONCUSSIVE:
             case TYPE_PLASMA:
+                tooltip.addPara("The defence platform is armed with a %s.\n" +
+                        "It will bathe large swathes of space in burning plasma at extreme range.", opad, highlight, "plasma launcher");
+                break;
             case TYPE_SINGULARITY:
+                tooltip.addPara("The defence platform is armed with a %s.\n" +
+                        "It will open short-lived black holes on targets anywhere in the star system.", opad, highlight, "singularity projector");
+                break;
+            case TYPE_CONCUSSIVE:
                 tooltip.addPara("[placeholder]", opad);
                 break;
         }

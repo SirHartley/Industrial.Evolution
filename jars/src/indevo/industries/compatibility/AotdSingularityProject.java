@@ -27,7 +27,7 @@ public class AotdSingularityProject extends ShroudBasedProject {
 
     @Override
     public void createRewardSection(TooltipMakerAPI tooltip, float width) {
-        tooltip.addPara("[placeholder] Unlocks Singularity Artillery", Misc.getPositiveHighlightColor(), 5f);
+        tooltip.addPara("Unlock Orbital Artillery - Singularity on colonies with a Domain Artillery Station.", Misc.getPositiveHighlightColor(), 5f);
     }
 
     @Override

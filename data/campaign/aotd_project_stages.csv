@@ -1,3 +1,3 @@
 id,name,stageDays,stageCostGP,stageCostCredits,stageCostOther,lineRenderMode,lineOriginMode,uiCordOfStageComponent,uiCordsOfPointsOnHologram
-IndEvo_singularity_stage_1,[placeholder] stage 1,40,"domain_heavy_machinery:200,advanced_components:1000",0,aotd_tenebrium:ITEM:10,STEPPED,HORIZONTAL,"130,550","702,705"
-IndEvo_singularity_stage_2,[placeholder] stage 2,30,"domain_heavy_machinery:150,advanced_components:500",0,IndEvo_rare_parts:COMMODITY:100,STEPPED,HORIZONTAL,"850,560","640,615;750,770"
+IndEvo_singularity_stage_1,Tenebrium Power Coupling,40,"domain_heavy_machinery:200,advanced_components:1000",0,aotd_tenebrium:ITEM:10,STEPPED,HORIZONTAL,"130,550","702,705"
+IndEvo_singularity_stage_2,Projector Array Reconstruction,30,"domain_heavy_machinery:150,advanced_components:500",0,IndEvo_rare_parts:COMMODITY:100,STEPPED,HORIZONTAL,"850,560","640,615;750,770"
