@@ -79,9 +79,12 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
     }
 
     private static boolean isPickable(FleetMemberAPI member) {
+        PersonAPI captain = member.getCaptain();
         return !member.isFighterWing()
                 && !member.isStation()
-                && !member.getVariant().hasHullMod(RelicLattice.ID);
+                && !member.getVariant().hasHullMod(RelicLattice.ID)
+                && !MiscIE.isNexMercShip(member)
+                && !(captain != null && Misc.isUnremovable(captain) && !captain.isAICore());
     }
 
     @Override

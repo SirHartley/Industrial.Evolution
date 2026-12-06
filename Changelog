@@ -14,6 +14,7 @@ Fixed - Ambassador item preview showing an invalid item error
 
 Orbital Works
 Fixed - Relic Lattice Work no longer deletes AI core captains (also Secrets of the Frontier warminds)
+Fixed - Relic Lattice Work no longer accepts Nexerelin mercenary ships
 
 Artillery
 Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
