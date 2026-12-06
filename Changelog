@@ -56,6 +56,8 @@ Fixed - Meteors and rogue asteroids now pass over stations, a rock drizzle over 
 
 Pets
 Added - Codex: Pets category with an entry for each species, unlocked together with the Bestiary
+Added - Wake rider: signature talent of every Astral Squid, a favourite squid swims beside its fleet in star systems
+Note - Astral Squids from older saves do not have it
 Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
 Fixed - Animal Market tooltip showing two near identical lines
 Fixed - Scavenger pet finds no longer include colony items such as Nanoforges

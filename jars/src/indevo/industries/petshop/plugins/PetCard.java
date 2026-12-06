@@ -363,7 +363,7 @@ public class PetCard {
             if (offReason(pet, trait) != null) ty += hoverRow(effects, ty, gw, trait.name(), Ui.gray(), "off", Ui.gray(), null);
             else {
                 String v = trait.format(pet.getTalentValue(id));
-                ty += hoverRow(effects, ty, gw, trait.name(), Ui.text(), trait.effect() + " " + v, Ui.text(), v);
+                ty += hoverRow(effects, ty, gw, trait.name(), Ui.text(), effectText(trait, v), Ui.text(), v.isEmpty() ? null : v);
             }
         }
         t.addCustom(effects, 10f);
@@ -1117,16 +1117,16 @@ public class PetCard {
                 continue;
             }
 
-            String grade = String.valueOf(pet.sheet.getGrade(id));
+            String grade = trait.hasLevels() ? String.valueOf(pet.sheet.getGrade(id)) : null;
             String off = i < active && !gone ? offReason(pet, trait) : null;
-            if (gone) talentRow(row, ew, grade, trait.name(), trait.effect() + " " + trait.format(trait.value(pet.sheet.getGrade(id), 1f)), null, false);
+            if (gone) talentRow(row, ew, grade, trait.name(), effectText(trait, trait.format(trait.value(pet.sheet.getGrade(id), 1f))), null, false);
             else if (i >= active) {
                 int at = Math.min(PetConstants.MAX_HEARTS, i + 1);
                 talentRow(row, ew, grade, trait.name(), "at " + at + (at == 1 ? " heart" : " hearts"), null, false);
             } else if (off != null) talentRow(row, ew, grade, trait.name(), "off", null, false);
             else {
                 String v = trait.format(pet.getTalentValue(id));
-                talentRow(row, ew, grade, trait.name(), trait.effect() + " " + v, v, true);
+                talentRow(row, ew, grade, trait.name(), effectText(trait, v), v.isEmpty() ? null : v, true);
             }
 
             Ui.tooltip(row, row, Ui.TOOLTIP_W, TooltipMakerAPI.TooltipLocation.BELOW, t -> talentTip(t, pet, trait, off));
@@ -1206,6 +1206,10 @@ public class PetCard {
         if (!trait.flavour().isEmpty()) t.addPara(trait.flavour().replace("%s", pet.name), 10f);
     }
 
+    private static String effectText(PetDataRepo.Trait trait, String v) {
+        return v.isEmpty() ? trait.effect() : trait.effect() + " " + v;
+    }
+
     private static void talentRow(CustomPanelAPI b, float ew, String grade, String name, String effect, String hl, boolean on) {
         talentRow(b, ew, grade, name, effect, hl, on, Ui.hl());
     }
@@ -1220,7 +1224,8 @@ public class PetCard {
 
     private static void talentTip(TooltipMakerAPI t, Pet pet, PetDataRepo.Trait trait, String off) {
         t.addPara(trait.name(), Ui.hl(), 0f);
-        t.addPara(trait.desc(), 10f, Ui.hl(), trait.format(trait.value(trait.per(), 1f)));
+        if (trait.hasLevels()) t.addPara(trait.desc(), 10f, Ui.hl(), trait.format(trait.value(trait.per(), 1f)));
+        else t.addPara(trait.desc(), 10f);
         if (trait.cap() > 0f) t.addPara("At most %s.", 0f, Ui.hl(), trait.format(trait.cap()));
         if (trait.isFleet()) t.addPara("Counts once per fleet, from the best pet.", 0f);
         if (trait.isSignature()) t.addPara("A signature talent.", 0f);
@@ -1232,6 +1237,7 @@ public class PetCard {
     private static String offReason(Pet pet, PetDataRepo.Trait trait) {
         if (pet.isUnsettled()) return "Effects are off while it is Unsettled.";
         if (!pet.isAboard()) return NO_SHIP;
+        if (trait.id().equals(PetHullmod.WAKE_RIDER) && !pet.favourite) return "Swims only while it is a favourite.";
         if (trait.id().equals(PetHullmod.CAPTAIN) && pet.captain != null && pet.assignedFleetMember.getCaptain() != pet.captain) {
             return "Another captain commands the " + pet.assignedFleetMember.getShipName() + ".";
         }

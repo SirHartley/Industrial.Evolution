@@ -47,7 +47,7 @@ Package `indevo/ambience/shuttletraffic/`:
 | `ShuttleDepartures.java` | Departure cap: at most 3 craft leave one pad within 10 s, across all routes and trade bursts; fighter followers do not count |
 | `ShuttleBudget.java` | Cap split into lanes, local and rare groups: local reserve, scaled lane counts, room per group; fleet tied craft have their own cap of `setting / 4` on top |
 | `SpeedClass.java` | Speed classes (`CIVIL`, `SERVICE`, `MILITARY`), the mean speed per class for launch intervals, `canReach` |
-| `ShuttleTrail.java` | Trail (by time) and formation history (by distance) ring buffers relative to the virtual frame, trail rendering |
+| `ShuttleTrail.java` | Trail (by time) and formation history (by distance) ring buffers relative to the virtual frame, trail rendering; also the trail of the pets' Wake rider squids ([PETS](../industries/PETS.md#wake-rider)) |
 | `ShuttleFleetScan.java` | Pooled entries for fleets near the player, threat fleets and `ORBIT_PASSIVE` fleets in the location, with assignment, target and fleet type, and the distinct battles of the location, rebuilt every 0.25 s |
 | `ShuttleHull.java` | Hull look (sprite, engine colours, cached per hull id), size, speed, flags, wing size |
 | `ShuttleProfile.java`, `ShuttleFactionRepo.java` | One faction's flying style; the profiles from `shuttle_factions.csv`, read once per session into `SessionTransientMemory` (`$IndEvo_shuttleFactions`), the `pirate` flag |
