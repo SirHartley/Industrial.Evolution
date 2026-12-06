@@ -53,6 +53,7 @@ Pets
 Added - Codex: Pets category with an entry for each species, unlocked together with the Bestiary
 Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
 Fixed - Animal Market tooltip showing two near identical lines
+Fixed - Scavenger pet finds no longer include colony items such as Nanoforges
 
 5.1.a - CURRENT PUBLIC VERSION
 NOT SAVE COMPATIBLE WITH 4.1
