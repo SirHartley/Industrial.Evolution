@@ -5,8 +5,6 @@ import com.fs.starfarer.api.util.Misc;
 import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
 
-import static com.fs.starfarer.api.impl.campaign.econ.impl.PopulationAndInfrastructure.getMaxIndustries;
-
 public class OutpostSubIndustry extends SubIndustry {
 
     public static final int MAX_MARKET_SIZE = 3;
@@ -25,7 +23,8 @@ public class OutpostSubIndustry extends SubIndustry {
             market.getStats().getDynamic().getMod(Stats.MAX_MARKET_SIZE).modifyFlat(getId(), mod, getName());
         }
 
-        market.getStats().getDynamic().getMod(Stats.MAX_INDUSTRIES).modifyFlat(getId(), -getMaxIndustries(market.getSize()), getName());
+        // mult 0 also zeroes flat slots other mods add later, e.g. the aotd hypershunt receiver
+        market.getStats().getDynamic().getMod(Stats.MAX_INDUSTRIES).modifyMult(getId(), 0f, getName());
         market.getUpkeepMult().modifyMult(getId(), UPKEEP_RED_MULT, getName());
     }
 
