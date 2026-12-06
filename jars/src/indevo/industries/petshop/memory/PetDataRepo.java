@@ -93,8 +93,9 @@ public class PetDataRepo {
 
     // value of grades: perLevel for every full step of per grades, times the pet's talent mult, then the cap
     // with: the flaw ids a mutation arrives with; from: inbreeding when a malformed young can get the flaw
+    // species: pet ids that can have it, every such pet is born with it; empty for any species
     public record Trait(String id, String name, String kind, String stat, String mode, float perLevel, int per, float cap, float weight,
-                        String effect, String desc, String flavour, List<String> with, String from) {
+                        String effect, String desc, String flavour, List<String> with, String from, Set<String> species) {
 
         public float value(int grade, float mult) {
             float v = perLevel * (grade / per) * mult;
@@ -123,6 +124,14 @@ public class PetDataRepo {
 
         public boolean hasLevels() {
             return !mode.equals(MODE_NONE);
+        }
+
+        public boolean isInnate() {
+            return !species.isEmpty();
+        }
+
+        public boolean fits(String petId) {
+            return species.isEmpty() || species.contains(petId);
         }
 
         // +10%, -10% for a reduction, +1 for a flat value, a count in whole steps
@@ -330,7 +339,8 @@ public class PetDataRepo {
                     row.getString("desc").trim(),
                     row.optString("flavour", "").trim(),
                     with,
-                    row.optString("from", "").trim()));
+                    row.optString("from", "").trim(),
+                    tokens(row.optString("species", ""))));
         }
 
         return traits;

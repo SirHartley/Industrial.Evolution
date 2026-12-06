@@ -91,6 +91,7 @@ import indevo.industries.petshop.memory.PetData;
 import indevo.industries.petshop.memory.PetDataRepo;
 import indevo.industries.petshop.plugins.PetCampaignPlugin;
 import indevo.industries.petshop.plugins.PetCenterOptionProvider;
+import indevo.industries.petshop.renderers.WakeRiderRenderer;
 import indevo.industries.relay.industry.MilitaryRelay;
 import indevo.industries.ruinfra.listener.RuinfraOnDecivListener;
 import indevo.industries.ruinfra.utils.DerelictInfrastructurePlacer;
@@ -520,6 +521,7 @@ public class ModPlugin extends BaseModPlugin {
         RogueRockDustRenderer.register();
         FogWeatherManager.register();
         ShuttleTrafficRenderer.register();
+        WakeRiderRenderer.register();
         DetectionRenderer.register();
         AchievementCampaignListener.register();
         RemoveIndustryOptionWarningProvider.register();

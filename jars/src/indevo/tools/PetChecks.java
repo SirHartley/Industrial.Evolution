@@ -169,7 +169,9 @@ public final class PetChecks {
             }
             check(!trait.effect().isBlank(), id + " has an effect label");
             if (trait.hasLevels()) check(oneName(trait.desc()), id + " desc has one %s for the value and no other %");
-            else check(trait.isFlaw() && trait.desc().indexOf('%') < 0, id + " without levels is a flaw with no % in desc");
+            else check((trait.isFlaw() || trait.isInnate()) && trait.desc().indexOf('%') < 0, id + " without levels is a flaw or a species talent with no % in desc");
+            check(!trait.isInnate() || trait.isTalent(), id + " bound to a species is a talent");
+            for (String species : trait.species()) check(pets.containsKey(species), id + " species " + species + " is a pet in pets.csv");
             check(trait.isMutation() != trait.with().isEmpty(), id + (trait.isMutation() ? " mutation arrives with flaws" : " has no with column"));
             for (String flaw : trait.with()) check(traits.containsKey(flaw) && traits.get(flaw).isFlaw(), id + " arrives with " + flaw + ", a flaw in pet_traits.csv");
             check(trait.from().isEmpty() || trait.isFlaw() && trait.from().equals(FROM_INBREEDING), id + " from is blank or inbreeding on a flaw");
@@ -249,7 +251,8 @@ public final class PetChecks {
             if (signatures > 0) signed++;
             rareSizes &= signatures <= 1 && others == 2;
             rareGrades &= sheet.traits.values().stream().allMatch(g -> g == PetConstants.RARE_START_GRADE);
-            epicGrades &= PetGenetics.rollSheet(epic, traits, random).traits.values().stream().allMatch(g -> g == PetConstants.EPIC_START_GRADE);
+            epicGrades &= PetGenetics.rollSheet(epic, traits, random).traits.entrySet().stream()
+                    .allMatch(e -> !traits.get(e.getKey()).hasLevels() || e.getValue() == PetConstants.EPIC_START_GRADE);
             worthless |= sheet.traits.keySet().stream().anyMatch(t -> traits.get(t).value(1, 1f) <= 0f);
         }
 
@@ -511,6 +514,7 @@ public final class PetChecks {
         share("young with a new talent", talents, PetConstants.NEW_TALENT_CHANCE);
         check(Math.abs(signatures / (float) talents - PetConstants.NEW_SIGNATURE_CHANCE) < 0.02f, "new talents are signatures " + signatures / (float) talents + " of the time");
         checkLookInheritance(pets, traits, care, random);
+        checkWakeRider(pets, traits, care, random);
         checkSaleValue(pets.get("lizzer"), traits, talent, flaw);
         check(withFlaws, "a new mutation arrives with its flaws at level 1");
 
@@ -555,6 +559,33 @@ public final class PetChecks {
         checkBody(medium, hamster, plain, traits);
         checkBroods(fast, medium, slow, hamster, plain, traits);
         checkPlan(medium, traits.get(talent), traits.get(flaw), care, better, drop, sum);
+    }
+
+    // the Astral Squid is born with Wake rider, no other species gets it, a squid young can roll it back
+    private void checkWakeRider(Map<String, PetData> pets, Map<String, Trait> traits, float care, Random random) {
+        String wake = PetHullmod.WAKE_RIDER;
+        PetData squid = pets.get("voidsquid");
+        PetData other = pets.get("doge");
+        Trait trait = traits.get(wake);
+        check(trait != null && trait.isSignature() && !trait.hasLevels() && trait.fits(squid.id) && !trait.fits(other.id), "Wake rider is a signature talent without grades, only for the Astral Squid");
+
+        boolean always = true;
+        boolean never = true;
+        for (int i = 0; i < SHEETS; i++) {
+            always &= PetGenetics.rollSheet(squid, traits, random).getGrade(wake) == 1;
+            never &= !PetGenetics.rollSheet(other, traits, random).traits.containsKey(wake);
+        }
+
+        PetSheet ridden = sheet(wake, 1);
+        PetSheet bare = sheet(TRAIT_PREFIX + "vent", 1);
+        int back = 0;
+        for (int i = 0; i < YOUNG / 10; i++) {
+            never &= !PetGenetics.rollYoung(other, ridden, ridden, care, 0, 0f, 1f, 0f, traits, random).traits.containsKey(wake);
+            if (PetGenetics.rollYoung(squid, bare, bare, care, 0, 0f, 1f, 0f, traits, random).traits.containsKey(wake)) back++;
+        }
+        check(always, "every Astral Squid is born with Wake rider at grade 1");
+        check(never, "no other species gets Wake rider, not even from a parent that has it");
+        check(back > 0, "a new talent roll can bring Wake rider back to an Astral Squid young, " + back + " of " + YOUNG / 10);
     }
 
     private void checkSaleValue(PetData lizard, Map<String, Trait> traits, String talent, String flaw) {
