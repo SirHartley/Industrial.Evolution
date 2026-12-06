@@ -46,6 +46,8 @@ public class ExplosiveMissileEntityPlugin extends BaseMissileEntityPlugin {
                         0.65f);
 
         params.damage = ExplosionEntityPlugin.ExplosionFleetDamage.LOW;
+        params.instantDamage = true;
+        params.exemptFleet = source;
 
         SectorEntityToken explosion = cl.addCustomEntity(Misc.genUID(), "Explosion",
                 "IndEvo_VariableExplosion", Factions.NEUTRAL, params);
