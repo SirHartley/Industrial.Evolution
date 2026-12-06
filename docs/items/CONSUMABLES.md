@@ -101,7 +101,7 @@ Missile entities (`BaseMissileEntityPlugin`): fly straight for 4 s, explode on `
 
 | Type | Speed | Effect |
 |---|---|---|
-| Explosive | 1000 | Hits a fleet within 10 + fleet radius; spawns `IndEvo_VariableExplosion` size 250, damage LOW, sound `IndEvo_mortar_hit` |
+| Explosive | 1000 | Hits a fleet within 10 + fleet radius; spawns `IndEvo_VariableExplosion` size 250, damage LOW with `instantDamage` (every fleet with its edge within 250 at impact, firing fleet exempt), sound `IndEvo_mortar_hit` |
 | Concussive | 2000, AOE | Explodes within 25 of target; vanilla `ShoveFleetScript` on fleets within 500, strength 2 times falloff, halved for the player; no damage |
 | Smoke | 750, AOE | Spawns `IndEvo_SmokeCloud` entity (360 to 400 radius, 4 days), which adds the terrain: detected range x0.5, burn x`1 - 0.3*fleetRadiusMult` (min 0.1). Blocks artillery spotter cones, nest lights, lighthouse beams and searchlights ([Artillery](../industries/ARTILLERY.md#drone-net)) |
 | Intercept | 2000 | Every fleet within 300 except the firing fleet: `GoSlowScript` 2 s, sensor profile +1000 for 20 s with glow, interdict 6 s (turns off burn abilities and interdiction pulse, sets burn cooldown) |
