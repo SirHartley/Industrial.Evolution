@@ -36,6 +36,9 @@ Adjusted - IE research nodes: one Research Databank less each
 Fixed - Crash when hovering or researching some IE techs in the research screen
 Fixed - Anchorage no longer gets industry slots from a Hypershunt Receiver
 
+Consumables
+Fixed - CM-8 Hellstorm Missile now reliably damages big fleets (the blast only reached small ones)
+
 Courier Port
 Fixed - Contracts no longer take cargo from storages that only hold ships, or ships from storages that only hold cargo
 
@@ -55,6 +58,7 @@ Pets
 Added - Codex: Pets category with an entry for each species, unlocked together with the Bestiary
 Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
 Fixed - Animal Market tooltip showing two near identical lines
+Fixed - Scavenger pet finds no longer include colony items such as Nanoforges
 
 5.1.a - CURRENT PUBLIC VERSION
 NOT SAVE COMPATIBLE WITH 4.1

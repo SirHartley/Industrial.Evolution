@@ -44,10 +44,9 @@ public final class PetConstants {
     public static final int GLOBETROTTER_MARKETS = 25;
     public static final int STARGAZER_DAYS = 120;
 
-    // lead Scavenger in a salvaged wreck: a find worth SCAVENGER_FIND_VALUE credits x its value, one colony item roll
+    // lead Scavenger in a salvaged wreck: a find worth SCAVENGER_FIND_VALUE credits x its value
     public static final float SCAVENGER_FIND_CHANCE = 0.25f;
     public static final int SCAVENGER_FIND_VALUE = 1000;
-    public static final String SCAVENGER_RARE_GROUP = "rare_tech_low";
 
     // one talent switches on per heart, best first, all at MAX_HEARTS; at READ_HEARTS every talent is read
     public static final int READ_HEARTS = 3;
