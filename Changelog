@@ -12,6 +12,10 @@ Added - Marker on the portrait of mentored officers in the officer list
 Embassy
 Fixed - Ambassador item preview showing an invalid item error
 
+Orbital Works
+Fixed - Relic Lattice Work no longer deletes AI core captains (also Secrets of the Frontier warminds)
+Fixed - Relic Lattice Work no longer accepts Nexerelin mercenary ships
+
 Artillery
 Added - Napalm Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
 Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in like a black hole, then collapses and flings them out. Rare, guards every Coronal Hypershunt system and is common around black holes (new game). Building it needs a Galatian Academy project (with AOTD a black site project).
@@ -23,10 +27,15 @@ Added - Console command indevo_spawnArtillery (adds an artillery station of any 
 Fixed - NPC fleets now properly steer around artillery impact zones and stop avoiding them once the danger is over
 
 Ashes of the Domain
+Added - Courier Port: can now ship to and from Research Facility and Exomatter Processing storage
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
 Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
 Adjusted - IE research nodes: one Research Databank less each
 Fixed - Crash when hovering or researching some IE techs in the research screen
+Fixed - Anchorage no longer gets industry slots from a Hypershunt Receiver
+
+Courier Port
+Fixed - Contracts no longer take cargo from storages that only hold ships, or ships from storages that only hold cargo
 
 Detachments
 Added - Console command indevo_detachment (list, recall or merge detachments)
