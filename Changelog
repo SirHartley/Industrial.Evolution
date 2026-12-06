@@ -1,10 +1,12 @@
 --------------------------- Changelog -----------------------------
 5.1.b - UNRELEASED
 General
+Adjusted - Express Delivery: now offered after the custom production order is confirmed, also pays from storage
 Fixed - Relic Component options and buttons are now only available while docked at the colony, like AI cores and items
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
 Fixed - Salvage Yards and Variable Manufactory no longer push NPC colonies over the industry limit (other mods)
+Fixed - Express Delivery now works for bar event custom production orders
 
 Academy
 Added - Marker on the portrait of mentored officers in the officer list
