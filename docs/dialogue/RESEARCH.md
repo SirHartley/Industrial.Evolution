@@ -76,7 +76,7 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 | Mjolnir | 120 | yes | `IndEvo_consumables_researchProject` on | rare parts 1 | 5 rolls of `indEvo_missiles_always` |
 | Transistor | 80 | yes | always | rare parts 1 | 5 rolls of `indEvo_consumables_always` |
 | Reforge | 500 | no | `CorruptedNanoforgeChecker.isDone()` | rare parts 1; Redeem consumes 1 `corrupted_nanoforge` from fleet cargo | `pristine_nanoforge` |
-| Singularity (`indevo_proj_singularity`) | 10 | no | `SingularityProjectChecker.isVisible()` (never with VoK, the black site project replaces it) | `shrouded_substrate` 1, `shrouded_lens` 5, `shrouded_thunderhead` 5, `shrouded_mantle` 8 | no cargo; `ArtilleryStation.unlock(singularity)` lets the player build Singularity Artillery ([Artillery](../industries/ARTILLERY.md#singularity-unlock)). Texts are placeholders |
+| Charybdis (`indevo_proj_singularity`) | 10 | no | `SingularityProjectChecker.isVisible()` (never with VoK, the black site project replaces it) | `shrouded_substrate` 1, `shrouded_lens` 5, `shrouded_thunderhead` 5, `shrouded_mantle` 8 | no cargo; `ArtilleryStation.unlock(singularity)` lets the player build Singularity Artillery ([Artillery](../industries/ARTILLERY.md#singularity-unlock)) |
 | Knockoff: <item> (6, `indevo_proj_pattern_<itemId>`) | 50 | no | VoK on, Domain Blueprint Standardization researched, item found (`ItemPatternChecker`), item not yet unlocked | rare parts 1; Redeem consumes 1 of the item from fleet cargo | no cargo; the item unlocks in AOTD colony item production ([Compatibility](../core/COMPATIBILITY.md)) |
 
 ## Registration and lifecycle

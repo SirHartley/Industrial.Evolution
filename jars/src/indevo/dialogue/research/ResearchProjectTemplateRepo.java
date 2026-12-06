@@ -669,7 +669,7 @@ public class ResearchProjectTemplateRepo {
             }
         });
 
-        put(Ids.PROJ_SINGULARITY, new ResearchProject(Ids.PROJ_SINGULARITY, "Project Singularity [placeholder]", 10, false) {
+        put(Ids.PROJ_SINGULARITY, new ResearchProject(Ids.PROJ_SINGULARITY, "Project Charybdis", 10, false) {
 
             @Override
             public boolean display() {
@@ -698,17 +698,19 @@ public class ResearchProjectTemplateRepo {
 
             @Override
             public void addTooltipOutputOnCompletion(TooltipMakerAPI tooltip) {
-                tooltip.addPara("[placeholder] Singularity Artillery can now be built.", 10f);
+                tooltip.addPara("The %s can now be built on colonies with a Domain Artillery Station.", 10f, Misc.getHighlightColor(), "Singularity Artillery");
+                tooltip.addPara("It is perfectly safe, provided nobody stands in front of it. Or near it.", 10f);
+                tooltip.addPara("  - Lead Physicist, Gravitational Hazards Lab", Misc.getGrayColor(), 3f);
             }
 
             @Override
             public String getLongDesc() {
-                return "[placeholder]";
+                return "A project to rebuild the projector of the Domain's singularity artillery, powered by dweller technology. The academy has vacated a remote annex station for this work - none of the departments neighbouring the weapon labs would have agreed to host the project otherwise.";
             }
 
             @Override
             public String getShortDesc() {
-                return "[placeholder]";
+                return "The Domain kept black holes on a leash as guard dogs. Would you like a guard dog?";
             }
         });
 

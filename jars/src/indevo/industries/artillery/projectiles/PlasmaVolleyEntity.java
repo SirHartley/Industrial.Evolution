@@ -34,7 +34,7 @@ public class PlasmaVolleyEntity extends BaseCustomEntityPlugin implements Plasma
     public static final float HULL_LOSS_PER_SECOND = 0.15f;
     public static final float BURN_SPEED_MULT = 0.5f;
     public static final String BURN_ID = "IndEvo_plasma";
-    public static final String BURN_DESC = "[placeholder]";
+    public static final String BURN_DESC = "Superheated plasma";
 
     public SectorEntityToken origin;
     public SectorEntityToken track;
