@@ -28,6 +28,9 @@ Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at 
 Adjusted - IE research nodes: one Research Databank less each
 Fixed - Crash when hovering or researching some IE techs in the research screen
 
+Detachments
+Added - Console command indevo_detachment (list, recall or merge detachments)
+
 Fog
 Added - Napalm burns fog off round its pools and stains it with soot that drifts downwind
 Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse
