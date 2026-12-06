@@ -82,6 +82,37 @@ Plan:
 - Warning: the star brightens and the corona flares for about a day before the ejection while the player is in the system, plus a short campaign message.
 - The front removes itself once it passes the system edge.
 
+#### Concept: full front with planet shadows (from the Sunshot mockup)
+
+**Status: concept (Philipp, 2026-12-02). Mockup only, nothing built, not seen in game.**
+
+Philipp, on artillery concept A (Sunshot): "A is cool but not suitable for arty - move concept to the terrain thread for potential impl as coronal ejection / Supernova".
+
+Source: the artillery VFX mockup, section Sunshot (https://claude.ai/artifact/M3wVQxpbWfKyXM4HLdvgvR). Notes in project files `ie/artillery_vfx/SUNSHOT_HANDOFF.md`, scene `sun` and shaders `STAR` and `FLARE` in `ie/artillery_vfx/src/scenes3.js`. All numbers below are the mockup's first guesses, not decisions.
+
+What the mockup shows:
+
+- Warning: the star's surface cracks and darkens and the corona pulls in, for 4.4 s. In the artillery version a station shell set it off; as terrain the star does it on its own.
+- The star flashes and a front leaves it in every direction at 1500 units per second: a thin bright edge with a filament wake behind it, fading as it goes. It crosses the system in about 5 s.
+- Planets cast shadows away from the star. A fleet inside a shadow is untouched. During the warning, dashed lines behind each planet mark the cover, and the shadow edges glow as the front passes.
+- A fleet in the open flashes, is thrown outward, has its burn cut for 6 s and gets the text "sensors out, CR hit". NPC fleets are hit the same way.
+
+How it differs from the plan above: the plan is a slow cloud in an arc of 30 to 60 degrees that takes a day or two to cross, so the answer is to fly round it. The mockup is a fast front in every direction, so the only answer is to reach a shadow in time. The two can also be two events of one terrain (Q32).
+
+Two readings:
+
+- Coronal ejection: the same unstable stars (Q16), every few weeks, with the mockup's warning, front and shadow rule. Needs a longer warning than 4.4 s: enough for a fleet to reach the nearest planet's shadow from most of the system (Q33).
+- Supernova: one event per star, much longer warning (days), the same front and shadow rule at full strength. What is left of the star, its planets and any markets afterwards is undecided (Q34).
+
+Build notes (inferred unless marked):
+
+- Shadows: vanilla `RangeBlockerUtil.updateLimits` already holds a max range per angle from the star, cut at every planet in the location, any number of them (`impl/campaign/terrain/RangeBlockerUtil.java:94-137`, confirmed). Its shadow is a wedge that widens with distance; the mockup's is a parallel band 0.9 planet radii to each side of the star to planet line. The hit test and the drawing must use the same rule (Q35).
+- The mockup's `FLARE` shader takes two planets as uniforms. A build passes the blocker's limits as a one row texture, or a planet list, so every planet casts a shadow.
+- Shaders: `STAR` (surface, cracks growing with the charge, corona) and `FLARE` (one quad on the star: front, wake, shadows per pixel) are WebGL sketches. Port them the way the fog shader was ported from its mockup, through GraphicsLib (`indevo/exploration/fog/renderers/FogRenderer.java`, [FOG](exploration/FOG.md)).
+- The star is drawn by the engine. Whether a terrain can darken and crack the vanilla star sprite, or only draw over it, is not checked.
+- Hit effect: storm strike (section 0) plus the outward push; the burn and sensor cut are short temporary stat mods.
+- Only run in the player's location (section 0). NPC fleets there are hit like the player.
+
 ### 1.6 Currents (in-system debris rivers)
 
 **Status: proposed (Philipp, 2026-11-09). Not implemented.**
@@ -177,12 +208,17 @@ Each has a recommended answer.
 29. Ion storms: harmless apart from the blocks and flicker (recommended), or a small CR loss per strike?
 30. Nanite drift and ion storms: reuse the fog code for cloud shape and drift (`FogNoise` and `FogGrid.Shape` in `indevo/exploration/fog/sim/`, the seeded mask and curl), each with its own lighter renderer and no fluid solver (recommended), reuse the whole fog grid and shader with another colour, or write own code? Not answered in the fog thread.
 31. Currents on the map: hidden (recommended, they are found by flying), a faint line once the player has ridden one, or always shown like vanilla streams?
+32. Flares: front shape. The fast front in every direction with planet shadows as the only cover, from the Sunshot mockup (recommended, one clear thing to do and it reads at a glance), the slow arc cloud of the first plan, or both as a small and a large event of one terrain?
+33. Flares, fast front: warning time. Recommended 2 to 3 days (20 to 30 s) of the star darkening, with the cover lines behind planets shown from the start, so a fleet at normal burn can reach a shadow from most of the system. The mockup's 4.4 s only fits a fleet already near a planet.
+34. Supernova: park it and build the ejection first (recommended; it needs calls on what is left of the star, planets and markets), or plan it now as a rare one time event in uninhabited systems?
+35. Flares: shadow shape. Vanilla wedge from `RangeBlockerUtil`, widening with distance (recommended, all planets for free and the same rule as pulsar beams), or the mockup's parallel band behind each planet?
+36. Flares, fast front: hit effect. Storm strike plus outward push, burn cut and sensors out for 6 s (recommended), or the mockup's lighter hit without hull damage?
 
 ## 3. Suggested order
 
 1. Ion storms (1.8): ability blocks are a few vanilla calls; cloud shape and drift per Q30.
 2. Nanite drift (1.7): reuses the cloud from step 1 and the Nanites repair code.
-3. Solar flares (1.5): vanilla wavefront and storm strike models to copy.
+3. Solar flares (1.5): vanilla wavefront and storm strike models to copy; the fast front concept needs Q32 first and a shader port.
 4. Currents (1.6): starts with the probe that puts a vanilla stream in a system.
 5. Black hole maelstroms (1.2): reuses IE meteors; comes after the rogue asteroids work (NEW_FEATURES.md 1.4), whose warning path fix makes the renderer take reports only from rocks on its own arc, so whirlpool rocks never light up a swarm's path. The orbit movement inside a whirlpool is still a new module here.
 6. Unstable fabric (1.4): own heightmap, shader and jump handling.
