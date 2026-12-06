@@ -266,7 +266,7 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
     private int wantMines() {
         return switch (type) {
             case "concussive" -> 3 * (int) (IndEvo_CombatBladeCharge.LENGTH / IndEvo_CombatBladeCharge.MINE_STEP);
-            case "napalm" -> 9;
+            case "plasma" -> 9;
             default -> 1 + IndEvo_CombatSingularity.RING_MINES;
         };
     }
@@ -278,7 +278,7 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
             e.axis = (float) Math.atan2(b.y - a.y, b.x - a.x);
             Vector2f apex = new Vector2f(a.x - (float) Math.cos(e.axis) * IndEvo_CombatBladeCharge.MINE_STEP, a.y - (float) Math.sin(e.axis) * IndEvo_CombatBladeCharge.MINE_STEP);
             e.focus = apex;
-        } else if (type.equals("napalm")) {
+        } else if (type.equals("plasma")) {
             Vector2f sum = new Vector2f();
             for (Vector2f p : e.pos) Vector2f.add(sum, p, sum);
             sum.scale(1f / e.pos.size());
@@ -370,7 +370,7 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
         float since = t - e.start;
         switch (type) {
             case "concussive" -> concussive(e, since);
-            case "napalm" -> napalm(e, since);
+            case "plasma" -> plasma(e, since);
             default -> singularity(e, since);
         }
     }
@@ -428,7 +428,7 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
         if (since >= W + 2f && once("shotAfter")) shot("bc-after");
     }
 
-    private void napalm(Effect e, float since) {
+    private void plasma(Effect e, float since) {
         if (once("dummies")) {
             float course = Misc.getAngleInDegrees(e.focus, e.pos.get(0));
             dummy("bare", "wolf_Assault", e.pos.get(0), 0f);
@@ -463,13 +463,13 @@ public class ArtyBattlePlugin extends BaseEveryFrameCombatPlugin {
             ShipAPI bare = dummies.get("bare"), shield = dummies.get("shield"), safe = dummies.get("safe");
             float bareFlux = bare.getFluxTracker().getCurrFlux() - num.get("bareFlux");
             float shieldHealth = health(shield) - num.get("shieldHealth"), bareHealth = health(bare) - num.get("bareHealth");
-            c.note("B napalm 5 s in the fire: bare flux " + bareFlux + " (dissipation " + bare.getMutableStats().getFluxDissipation().getModifiedValue() + "/s), bare hull+armor " + bareHealth + ", shielded hull+armor " + shieldHealth);
-            c.expect(num.getOrDefault("bareVent", 0f) == 0f && num.getOrDefault("shieldVent", 0f) == 0f, "B napalm burning ships cannot vent (" + num.getOrDefault("bareVent", 0f) + ", " + num.getOrDefault("shieldVent", 0f) + " frames venting)");
-            c.expect(num.getOrDefault("safeVent", 0f) > 0f, "B napalm a ship outside the fire vents on the same command");
-            c.expect(bareFlux > 100f, "B napalm burning builds flux on a frigate net of dissipation (" + bareFlux + ")");
-            c.expect(bareHealth < -50f, "B napalm unshielded ship takes damage (" + bareHealth + ")");
-            c.expect(shieldHealth > -1f, "B napalm shielded ship takes no hull or armor damage (" + shieldHealth + ")");
-            c.expect(health(safe) >= num.get("safeHealth") - 1f, "B napalm ship outside the fire untouched");
+            c.note("B plasma 5 s in the fire: bare flux " + bareFlux + " (dissipation " + bare.getMutableStats().getFluxDissipation().getModifiedValue() + "/s), bare hull+armor " + bareHealth + ", shielded hull+armor " + shieldHealth);
+            c.expect(num.getOrDefault("bareVent", 0f) == 0f && num.getOrDefault("shieldVent", 0f) == 0f, "B plasma burning ships cannot vent (" + num.getOrDefault("bareVent", 0f) + ", " + num.getOrDefault("shieldVent", 0f) + " frames venting)");
+            c.expect(num.getOrDefault("safeVent", 0f) > 0f, "B plasma a ship outside the fire vents on the same command");
+            c.expect(bareFlux > 100f, "B plasma burning builds flux on a frigate net of dissipation (" + bareFlux + ")");
+            c.expect(bareHealth < -50f, "B plasma unshielded ship takes damage (" + bareHealth + ")");
+            c.expect(shieldHealth > -1f, "B plasma shielded ship takes no hull or armor damage (" + shieldHealth + ")");
+            c.expect(health(safe) >= num.get("safeHealth") - 1f, "B plasma ship outside the fire untouched");
             shot("bn-after");
         }
     }

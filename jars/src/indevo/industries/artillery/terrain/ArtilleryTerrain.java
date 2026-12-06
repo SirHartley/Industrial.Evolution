@@ -107,7 +107,7 @@ public class ArtilleryTerrain extends BaseRingTerrain {
                         "It will bombard targets with a high volume of explosive ordinance at extreme range.", pad, highlight, "mortar");
                 break;
             case TYPE_CONCUSSIVE:
-            case TYPE_NAPALM:
+            case TYPE_PLASMA:
             case TYPE_SINGULARITY:
                 tooltip.addPara("[placeholder]", pad);
                 break;

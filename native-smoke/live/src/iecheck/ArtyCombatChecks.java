@@ -17,7 +17,7 @@ import java.util.List;
 
 import static iecheck.ArtilleryChecks.*;
 
-// real battles against the concussive, napalm and singularity station skins, checked by ArtyBattlePlugin
+// real battles against the concussive, plasma and singularity station skins, checked by ArtyBattlePlugin
 public final class ArtyCombatChecks {
     private ArtyCombatChecks() {
     }
@@ -32,7 +32,7 @@ public final class ArtyCombatChecks {
     public static List<Step> steps() {
         List<Step> steps = new ArrayList<>();
         battle(steps, "bc", ArtyNewChecks.CONCUSSIVE);
-        battle(steps, "bn", ArtyNewChecks.NAPALM);
+        battle(steps, "bn", ArtyNewChecks.PLASMA);
         battle(steps, "bs", ArtyNewChecks.SINGULARITY);
         steps.add(c -> {
             ArtyBattlePlugin.type = null;

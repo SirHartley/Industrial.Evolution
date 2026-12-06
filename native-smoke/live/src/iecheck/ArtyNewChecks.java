@@ -17,8 +17,8 @@ import indevo.ids.Ids;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.projectiles.ConcussiveShotEntity;
 import indevo.industries.artillery.projectiles.MortarProjectileEntityPlugin;
-import indevo.industries.artillery.projectiles.NapalmField;
-import indevo.industries.artillery.projectiles.NapalmVolleyEntity;
+import indevo.industries.artillery.projectiles.PlasmaField;
+import indevo.industries.artillery.projectiles.PlasmaVolleyEntity;
 import indevo.industries.artillery.projectiles.SingularityEntity;
 import indevo.industries.artillery.projectiles.SingularityField;
 import indevo.industries.artillery.scripts.ArtilleryStationScript;
@@ -36,13 +36,13 @@ import java.util.Set;
 
 import static iecheck.ArtilleryChecks.*;
 
-// campaign side of the concussive, napalm and singularity artillery: fire, warnings, throws, burn, pull, collapse, npc avoidance, reload, low fidelity
+// campaign side of the concussive, plasma and singularity artillery: fire, warnings, throws, burn, pull, collapse, npc avoidance, reload, low fidelity
 public final class ArtyNewChecks {
     private ArtyNewChecks() {
     }
 
     static final String CONCUSSIVE = ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE;
-    static final String NAPALM = ArtilleryStationEntityPlugin.TYPE_NAPALM;
+    static final String PLASMA = ArtilleryStationEntityPlugin.TYPE_PLASMA;
     static final String SINGULARITY = ArtilleryStationEntityPlugin.TYPE_SINGULARITY;
 
     // positions and values kept across steps and over a quickLoad
@@ -53,7 +53,7 @@ public final class ArtyNewChecks {
     public static List<Step> steps() {
         List<Step> steps = new ArrayList<>();
         concussive(steps);
-        napalm(steps);
+        plasma(steps);
         singularity(steps);
         mortarAvoid(steps);
         steps.add(c -> {
@@ -170,8 +170,8 @@ public final class ArtyNewChecks {
     }
 
     static boolean burnMod(CampaignFleetAPI f) {
-        MutableStat.StatMod mod = f.getStats().getFleetwideMaxBurnMod().getMultBonus(NapalmVolleyEntity.BURN_ID);
-        return mod != null && Math.abs(mod.getValue() - NapalmVolleyEntity.BURN_SPEED_MULT) < 0.001f;
+        MutableStat.StatMod mod = f.getStats().getFleetwideMaxBurnMod().getMultBonus(PlasmaVolleyEntity.BURN_ID);
+        return mod != null && Math.abs(mod.getValue() - PlasmaVolleyEntity.BURN_SPEED_MULT) < 0.001f;
     }
 
     static <T> T plugin(StarSystemAPI s, String entityId) {
@@ -353,15 +353,15 @@ public final class ArtyNewChecks {
         lowFiVolley(steps, key, CONCUSSIVE, ConcussiveShotEntity.ENTITY_ID, e -> ((ConcussiveShotEntity) e).burst && ((ConcussiveShotEntity) e).elapsed > ((ConcussiveShotEntity) e).impactSeconds + 0.3f);
     }
 
-    // ---------------------------------------------------------------- napalm
+    // ---------------------------------------------------------------- plasma
 
-    private static void napalm(List<Step> steps) {
+    private static void plasma(List<Step> steps) {
         String key = "nn";
-        steps.add(c -> setup(c, key, NAPALM));
+        steps.add(c -> setup(c, key, PLASMA));
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
             SectorEntityToken st = station(s);
-            c.expect(st != null && NAPALM.equals(((ArtilleryStationEntityPlugin) st.getCustomPlugin()).getType()), "N1 napalm station spawned");
+            c.expect(st != null && PLASMA.equals(((ArtilleryStationEntityPlugin) st.getCustomPlugin()).getType()), "N1 plasma station spawned");
             st.setDiscoverable(false);
             Vector2f tl = at(st, 0f, 3500f);
             SectorEntityToken target = token(s, "ieart_" + key + "_t1", tl);
@@ -374,15 +374,15 @@ public final class ArtyNewChecks {
             realTime();
             fx = new Fx(st, planet(s, 1));
             attack(st).forceTarget(target, 30f);
-            c.until(() -> count(s, NapalmVolleyEntity.ENTITY_ID) > 0, 1f, "N1 napalm volley entity spawned", fx::sample);
+            c.until(() -> count(s, PlasmaVolleyEntity.ENTITY_ID) > 0, 1f, "N1 plasma volley entity spawned", fx::sample);
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
-            NapalmField f = e.field;
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
+            PlasmaField f = e.field;
             c.expect(f.pools.size() == 9, "N1 nine pools (" + f.pools.size() + ")");
-            c.note("N1 napalm timing: launch " + f.launchSeconds + " s, reveal " + f.revealSeconds + " s, first land " + f.firstLand + " s, flight " + f.flight + " s");
-            NapalmField.Pool q = f.pools.get(0);
+            c.note("N1 plasma timing: launch " + f.launchSeconds + " s, reveal " + f.revealSeconds + " s, first land " + f.firstLand + " s, flight " + f.flight + " s");
+            PlasmaField.Pool q = f.pools.get(0);
             dummy(c, s, "burn", "onslaught_Elite", new Vector2f(q.x, q.y));
             Vector2f far = new Vector2f(where.get("target").x, where.get("target").y + 2200f);
             dummy(c, s, "safe", "onslaught_Elite", far);
@@ -394,20 +394,20 @@ public final class ArtyNewChecks {
             for (FleetMemberAPI m : rec.getFleetData().getMembersListCopy()) m.getRepairTracker().setCR(0.6f);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("burnLevel", (float) burn.getFleetData().getBurnLevel());
-            c.until(() -> e.launched, 1.5f, "N2 napalm shells launched", fx::sample);
+            c.until(() -> e.launched, 1.5f, "N2 plasma shells launched", fx::sample);
         });
         steps.add(c -> {
-            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "N2 napalm wind-up then one reported shot (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
+            c.expect(fx.maxCharge >= 0.5f && fx.shotTimes.size() == 1, "N2 plasma wind-up then one reported shot (charge " + fx.maxCharge + ", shots " + fx.shotTimes.size() + ")");
             c.shot(key + "-launch");
         });
         steps.add(c -> {
-            NapalmVolleyEntity e = plugin(sys(c, key), NapalmVolleyEntity.ENTITY_ID);
-            c.until(() -> e.revealed && e.field.elapsed >= e.field.revealSeconds + 0.5f, 1f, "N3 napalm warning revealed", fx::sample);
+            PlasmaVolleyEntity e = plugin(sys(c, key), PlasmaVolleyEntity.ENTITY_ID);
+            c.until(() -> e.revealed && e.field.elapsed >= e.field.revealSeconds + 0.5f, 1f, "N3 plasma warning revealed", fx::sample);
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
-            String mem = MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + ent(s, NapalmVolleyEntity.ENTITY_ID).getId() + "_1";
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
+            String mem = MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + ent(s, PlasmaVolleyEntity.ENTITY_ID).getId() + "_1";
             c.expect(fleet(c, s, "ai").getMemoryWithoutUpdate().contains(mem), "N3 npc fleet near cluster 1 gets the avoid script (" + mem + ")");
             val.put("aiStart", Misc.getDistance(e.field.cluster(1), fleet(c, s, "ai").getLocation()));
             c.note("N6 crossing npc fleet travel speed " + fleet(c, s, "ai").getTravelSpeed() + " su/s");
@@ -415,10 +415,10 @@ public final class ArtyNewChecks {
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("burnSecs", 0f);
-            keep.put("nnEntity", ent(s, NapalmVolleyEntity.ENTITY_ID).getId());
+            keep.put("nnEntity", ent(s, PlasmaVolleyEntity.ENTITY_ID).getId());
             CampaignFleetAPI rec = fleet(c, s, "rec");
             c.until(() -> e.field.tLand() >= 0f, 1f, "N4 first pool lands", () -> {
                 fx.sample();
@@ -429,7 +429,7 @@ public final class ArtyNewChecks {
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             val.put("lastT", e.field.elapsed);
             CampaignFleetAPI ai = fleet(c, s, "ai");
@@ -441,7 +441,7 @@ public final class ArtyNewChecks {
         steps.add(c -> {
             c.shot(key + "-ignite");
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn");
             CampaignFleetAPI ai = fleet(c, s, "ai");
             c.until(() -> e.field.tLand() >= 5f, 1f, "N5 burn runs", () -> {
@@ -451,14 +451,14 @@ public final class ArtyNewChecks {
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
             CampaignFleetAPI burn = fleet(c, s, "burn"), safe = fleet(c, s, "safe");
             float loss = val.get("cr0") - cr(burn), secs = val.get("burnSecs"), rec = cr(fleet(c, s, "rec")) - val.get("rec0");
             float window = e.field.tLand();
             c.note("N5 burning fleet lost " + loss + " cr over " + secs + " s in the fire (tLand " + window + "); a fleet below max cr recovered " + rec + " in the same time");
             c.expect(secs > 3f, "N5 a fleet on a pool centre is burning (" + secs + " s)");
             float rate = (loss + rec * secs / Math.max(window, 0.01f)) / Math.max(secs, 0.01f);
-            c.expect(Math.abs(rate - NapalmVolleyEntity.CR_LOSS_PER_SECOND) < 0.0015f, "N5 burning drains 1% cr per second before normal recovery (" + rate + ", net " + loss / Math.max(secs, 0.01f) + ")");
+            c.expect(Math.abs(rate - PlasmaVolleyEntity.CR_LOSS_PER_SECOND) < 0.0015f, "N5 burning drains 1% cr per second before normal recovery (" + rate + ", net " + loss / Math.max(secs, 0.01f) + ")");
             c.expect(burnMod(burn), "N5 burning fleet has the x0.5 max burn mod");
             float level = burn.getFleetData().getBurnLevel(), before = val.get("burnLevel");
             c.note("N5 burning fleet burn level " + before + " -> " + level);
@@ -472,8 +472,8 @@ public final class ArtyNewChecks {
         // R: save and load in the middle of the burn
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            NapalmVolleyEntity e = plugin(s, NapalmVolleyEntity.ENTITY_ID);
-            keep.put("nnEntity", ent(s, NapalmVolleyEntity.ENTITY_ID).getId());
+            PlasmaVolleyEntity e = plugin(s, PlasmaVolleyEntity.ENTITY_ID);
+            keep.put("nnEntity", ent(s, PlasmaVolleyEntity.ENTITY_ID).getId());
             val.put("saveElapsed", e.field.elapsed);
             val.put("saveCr", cr(fleet(c, s, "burn")));
             afterLoad = null;
@@ -482,8 +482,8 @@ public final class ArtyNewChecks {
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
             SectorEntityToken t = s.getEntityById((String) keep.get("nnEntity"));
-            c.expect(t != null && t.getCustomPlugin() instanceof NapalmVolleyEntity, "N7 napalm volley survives a save and load");
-            NapalmVolleyEntity e = (NapalmVolleyEntity) t.getCustomPlugin();
+            c.expect(t != null && t.getCustomPlugin() instanceof PlasmaVolleyEntity, "N7 plasma volley survives a save and load");
+            PlasmaVolleyEntity e = (PlasmaVolleyEntity) t.getCustomPlugin();
             c.expect(e.field != null && e.field.pools.size() == 9, "N7 loaded volley keeps its nine pools");
             c.near(e.field.elapsed, val.get("saveElapsed"), 0.5f, "N7 loaded volley keeps its time");
             realTime();
@@ -500,13 +500,13 @@ public final class ArtyNewChecks {
             float loss = val.get("cr0") - cr(burn);
             c.expect(loss > 0.005f, "N7 burning fleet still loses cr after the load (" + loss + " over " + val.get("burnSecs") + " s)");
             c.shot(key + "-reload");
-            NapalmVolleyEntity e = (NapalmVolleyEntity) s.getEntityById((String) keep.get("nnEntity")).getCustomPlugin();
-            c.until(() -> e.field.tLand() >= NapalmField.HEAT_END + 1.5f, 1.5f, "N8 heat ends");
+            PlasmaVolleyEntity e = (PlasmaVolleyEntity) s.getEntityById((String) keep.get("nnEntity")).getCustomPlugin();
+            c.until(() -> e.field.tLand() >= PlasmaField.HEAT_END + 1.5f, 1.5f, "N8 heat ends");
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
             CampaignFleetAPI burn = fleet(c, s, "burn");
-            NapalmVolleyEntity e = (NapalmVolleyEntity) s.getEntityById((String) keep.get("nnEntity")).getCustomPlugin();
+            PlasmaVolleyEntity e = (PlasmaVolleyEntity) s.getEntityById((String) keep.get("nnEntity")).getCustomPlugin();
             c.expect(!e.field.isBurning(burn.getLocation(), 0f), "N8 pool no longer burns after HEAT_END");
             c.expect(!burnMod(burn), "N8 max burn mod gone after the heat");
             val.put("cr1", cr(burn));
@@ -516,7 +516,7 @@ public final class ArtyNewChecks {
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
-            c.until(() -> count(s, NapalmVolleyEntity.ENTITY_ID) == 0, 1.5f, "N8 napalm entity expires after the smoke");
+            c.until(() -> count(s, PlasmaVolleyEntity.ENTITY_ID) == 0, 1.5f, "N8 plasma entity expires after the smoke");
         });
         steps.add(c -> {
             StarSystemAPI s = sys(c, key);
@@ -524,7 +524,7 @@ public final class ArtyNewChecks {
             c.expect(now >= val.get("cr1") - 0.001f, "N8 no cr loss after the heat (" + val.get("cr1") + " -> " + now + ")");
             dropToken(s, key + "_t1");
         });
-        lowFiVolley(steps, key, NAPALM, NapalmVolleyEntity.ENTITY_ID, e -> ((NapalmVolleyEntity) e).field.tLand() >= 2f);
+        lowFiVolley(steps, key, PLASMA, PlasmaVolleyEntity.ENTITY_ID, e -> ((PlasmaVolleyEntity) e).field.tLand() >= 2f);
     }
 
     static int reactionKeys(CampaignFleetAPI f) {
@@ -584,7 +584,7 @@ public final class ArtyNewChecks {
         });
     }
 
-    static void cross(NapalmVolleyEntity e, CampaignFleetAPI ai) {
+    static void cross(PlasmaVolleyEntity e, CampaignFleetAPI ai) {
         if (ai == null || e.field.tLand() < 0f && e.field.elapsed < e.field.revealSeconds) return;
         int warned = 0;
         for (int i = 0; i < 3; i++) {
@@ -594,7 +594,7 @@ public final class ArtyNewChecks {
         val.put("aiWarned", Math.max(val.getOrDefault("aiWarned", 0f), warned));
     }
 
-    static void burnSample(NapalmVolleyEntity e, CampaignFleetAPI f) {
+    static void burnSample(PlasmaVolleyEntity e, CampaignFleetAPI f) {
         float t = e.field.elapsed, dt = t - val.getOrDefault("lastT", t);
         val.put("lastT", t);
         if (e.field.tLand() > 0f && e.field.isBurning(f.getLocation(), 0f)) val.put("burnSecs", val.get("burnSecs") + dt);

@@ -1,8 +1,8 @@
 {
-  "hullName": "Napalm",
-  "hullId": "IndEvo_NapalmDecoModule",
+  "hullName": "Plasma",
+  "hullId": "IndEvo_PlasmaDecoModule",
   "hullSize": "FRIGATE",
-  "spriteName": "graphics/weapons/IndEvo_artillery_napalm_turret.png",
+  "spriteName": "graphics/weapons/IndEvo_artillery_plasma_turret.png",
   "style": "LOW_TECH",
   "height": 204,
   "width": 98,

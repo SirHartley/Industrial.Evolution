@@ -4,13 +4,13 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.combat.*;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
-import indevo.industries.artillery.projectiles.NapalmField;
+import indevo.industries.artillery.projectiles.PlasmaField;
 import indevo.industries.artillery.vfx.ArtyDraw;
 import org.lwjgl.util.vector.Vector2f;
 import org.magiclib.plugins.MagicTrailPlugin;
 
-// combat side of the napalm artillery: the campaign volley at ship scale, rings from the moment of firing, burning pools build soft flux and block venting
-public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect implements NapalmField.Host {
+// combat side of the plasma artillery: the campaign volley at ship scale, rings from the moment of firing, burning pools build soft flux and block venting
+public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect implements PlasmaField.Host {
 
     public static final float SCALE = 2f;
     public static final float SHELL_VELOCITY = 1400f;
@@ -22,14 +22,14 @@ public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect imp
     // net soft flux per second on top of the ship's own dissipation: fighter, frigate, destroyer, cruiser, capital
     public static final float[] FLUX_PER_SECOND = {0f, 150f, 250f, 400f, 600f};
 
-    private final NapalmField field;
+    private final PlasmaField field;
     private final WeaponAPI weapon;
     private final IntervalUtil damageTick = new IntervalUtil(DAMAGE_TICK, DAMAGE_TICK);
 
-    public IndEvo_CombatNapalmBarrage(ShipAPI source, WeaponAPI weapon, Vector2f target, Vector2f targetVel) {
+    public IndEvo_CombatPlasmaBarrage(ShipAPI source, WeaponAPI weapon, Vector2f target, Vector2f targetVel) {
         super(source);
         this.weapon = weapon;
-        field = new NapalmField((long) (Math.random() * Long.MAX_VALUE), SCALE, SHELL_VELOCITY);
+        field = new PlasmaField((long) (Math.random() * Long.MAX_VALUE), SCALE, SHELL_VELOCITY);
 
         Vector2f from = weapon != null ? weapon.getLocation() : source.getLocation();
         float lead = Math.max(MIN_WARNING, MIN_LAUNCH_DELAY + field.flightSeconds(Misc.getDistance(from, target)));
@@ -38,11 +38,11 @@ public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect imp
         field.setup(this, from, predicted, course, MIN_WARNING, MIN_LAUNCH_DELAY);
         field.revealSeconds = 0f;
 
-        for (NapalmField.Pool q : field.pools) mines.add(source, new Vector2f(q.x, q.y), IndEvo_DangerMines.aiRange(q.r + 60f));
+        for (PlasmaField.Pool q : field.pools) mines.add(source, new Vector2f(q.x, q.y), IndEvo_DangerMines.aiRange(q.r + 60f));
     }
 
     public static void spawn(ShipAPI source, WeaponAPI weapon, Vector2f target, Vector2f targetVel) {
-        Global.getCombatEngine().addLayeredRenderingPlugin(new IndEvo_CombatNapalmBarrage(source, weapon, target, targetVel));
+        Global.getCombatEngine().addLayeredRenderingPlugin(new IndEvo_CombatPlasmaBarrage(source, weapon, target, targetVel));
     }
 
     @Override
@@ -72,10 +72,10 @@ public class IndEvo_CombatNapalmBarrage extends IndEvo_ArtilleryCombatEffect imp
         field.advance(amount, this, true, null);
 
         for (int i = 0; i < mines.size(); i++) {
-            NapalmField.Pool q = field.pools.get(i);
+            PlasmaField.Pool q = field.pools.get(i);
             mines.update(i, field.elapsed < q.land ? q.land - field.elapsed : 0.01f);
         }
-        if (field.tLand() > NapalmField.HEAT_END) mines.clear();
+        if (field.tLand() > PlasmaField.HEAT_END) mines.clear();
 
         if (field.tLand() > 0f) burn(amount);
     }

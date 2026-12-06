@@ -37,8 +37,8 @@ import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
 import indevo.industries.artillery.projectiles.ECMExplosion;
 import indevo.industries.artillery.projectiles.MissileCarrierEntityPlugin;
 import indevo.industries.artillery.projectiles.MissileSubmunitionEntity;
-import indevo.industries.artillery.projectiles.NapalmField;
-import indevo.industries.artillery.projectiles.NapalmVolleyEntity;
+import indevo.industries.artillery.projectiles.PlasmaField;
+import indevo.industries.artillery.projectiles.PlasmaVolleyEntity;
 import indevo.industries.artillery.projectiles.RailgunProjectileEntityPlugin;
 import indevo.industries.artillery.projectiles.SingularityEntity;
 import indevo.industries.artillery.projectiles.SingularityField;
@@ -137,18 +137,18 @@ public class FogTerrainPlugin extends BaseTerrain {
     public static final float FIELD_STORM = 1.25f;
     public static final float STORM_CHARGE = 0.95f;
     public static final float CONCUSSIVE_PUSH = 420f;
-    // napalm pools, in pool radii: blast on landing, fire burns the fog off out to EVAPORATE, heats it out to HEAT, a steady outflow keeps the rim moving
-    public static final float NAPALM_BLAST = 0.75f, NAPALM_SPIN = 200f;
-    public static final float NAPALM_EVAPORATE = 1.7f, NAPALM_EVAPORATE_RATE = 3.2f;
-    public static final float NAPALM_HEAT = 1.75f, NAPALM_HEAT_VALUE = 0.95f, NAPALM_FEED = 0.5f;
+    // plasma pools, in pool radii: blast on landing, fire burns the fog off out to EVAPORATE, heats it out to HEAT, a steady outflow keeps the rim moving
+    public static final float PLASMA_BLAST = 0.75f, PLASMA_SPIN = 200f;
+    public static final float PLASMA_EVAPORATE = 1.7f, PLASMA_EVAPORATE_RATE = 3.2f;
+    public static final float PLASMA_HEAT = 1.75f, PLASMA_HEAT_VALUE = 0.95f, PLASMA_FEED = 0.5f;
     // heat fades in over these seconds after landing, at once it reads as a neon disc
-    public static final float NAPALM_HEAT_IN_START = 0.2f, NAPALM_HEAT_IN_END = 1.6f;
+    public static final float PLASMA_HEAT_IN_START = 0.2f, PLASMA_HEAT_IN_END = 1.6f;
     // fuel splashes, in splash radii
     public static final float SPLASH_EVAPORATE = 2.6f, SPLASH_EVAPORATE_RATE = 3f, SPLASH_HEAT = 3.6f, SPLASH_HEAT_VALUE = 0.8f;
     // soot per pool per second at full smoke, puffs of SOOT_PUFF_MIN + SOOT_PUFF_VAR x noise, SOOT_RADIUS..+SOOT_RADIUS_VAR pool radii
     public static final float SOOT_RATE = 2.2f, SOOT_PUFF_MIN = 0.25f, SOOT_PUFF_VAR = 1.5f, SOOT_RADIUS = 1.1f, SOOT_RADIUS_VAR = 0.5f;
-    // the napalm's own smoke plume loses this share in thick fog, the soot takes its place
-    public static final float NAPALM_PLUME_CUT = 0.65f;
+    // the plasma's own smoke plume loses this share in thick fog, the soot takes its place
+    public static final float PLASMA_PLUME_CUT = 0.65f;
     // singularity: whirlpool warp of the drawn fog while open, grid untouched; unwinds over UNWIND_SECONDS after the collapse
     public static final int MAX_WARPS = FogRenderer.MAX_WARPS;
     public static final float WARP_PULL = 0.32f, UNWIND_SECONDS = 1.2f, UNWIND_DAMP = 6f, UNWIND_FREQ = 13f;
@@ -222,7 +222,7 @@ public class FogTerrainPlugin extends BaseTerrain {
         float seen;
         float nextFlash;
         int frame;
-        // napalm pools whose landing blast is done, one bit per pool
+        // plasma pools whose landing blast is done, one bit per pool
         int landed;
     }
 
@@ -777,43 +777,43 @@ public class FogTerrainPlugin extends BaseTerrain {
         else if (plugin instanceof MissileSubmunitionEntity) chargeTrail(shot, MISSILE_RADIUS, 1f, SUBMUNITION_CHARGE, amount, dt);
         else if (plugin instanceof BaseMissileEntityPlugin) missileShot(shot, (BaseMissileEntityPlugin) plugin, amount, dt);
         else if (plugin instanceof ECMExplosion) fieldStorm(shot, (ECMExplosion) plugin, dt);
-        else if (plugin instanceof NapalmVolleyEntity volley) napalm(shot, volley.field, dt * NapalmVolleyEntity.ANIM_SPEED);
+        else if (plugin instanceof PlasmaVolleyEntity volley) plasma(shot, volley.field, dt * PlasmaVolleyEntity.ANIM_SPEED);
         else if (plugin instanceof SingularityEntity hole) singularity(shot, hole);
     }
 
     // the volley entity stays at the station, its pools land anywhere, so the window is checked per pool
-    private void napalm(SectorEntityToken volley, NapalmField field, float dt) {
+    private void plasma(SectorEntityToken volley, PlasmaField field, float dt) {
         if (field == null || field.tLand() < 0f) return;
         Tracked t = track(volley, 0f, 0f);
         Vector2f anchor = entity.getLocation();
         float heat = field.heat(), smoke = field.plume();
-        grid.sootWindX = NapalmField.WIND_X;
-        grid.sootWindY = NapalmField.WIND_Y;
+        grid.sootWindX = PlasmaField.WIND_X;
+        grid.sootWindY = PlasmaField.WIND_Y;
 
         for (int i = 0; i < field.pools.size(); i++) {
-            NapalmField.Pool q = field.pools.get(i);
+            PlasmaField.Pool q = field.pools.get(i);
             if (q.t < 0f) continue;
-            float x = q.x - anchor.x, y = q.y - anchor.y, r = q.r * NapalmField.poolWidth(q);
+            float x = q.x - anchor.x, y = q.y - anchor.y, r = q.r * PlasmaField.poolWidth(q);
             boolean blasted = (t.landed & 1 << i) != 0;
             t.landed |= 1 << i;
             if (!grid.inWindow(x, y)) continue;
             // a volley found after its landing gets no late blast
-            if (!blasted && q.t < 0.5f) grid.blast(x, y, q.r * NAPALM_BLAST, q.sub % 2 == 1 ? NAPALM_SPIN : -NAPALM_SPIN);
+            if (!blasted && q.t < 0.5f) grid.blast(x, y, q.r * PLASMA_BLAST, q.sub % 2 == 1 ? PLASMA_SPIN : -PLASMA_SPIN);
 
             if (heat > 0.01f) {
-                grid.evaporate(x, y, r * NAPALM_EVAPORATE, NAPALM_EVAPORATE_RATE * heat, dt);
-                grid.disc(grid.heat, x, y, r * NAPALM_HEAT, NAPALM_HEAT_VALUE * heat * (float) FogNoise.smooth(NAPALM_HEAT_IN_START, NAPALM_HEAT_IN_END, q.t));
-                grid.feed(x, y, r, NAPALM_FEED * heat);
+                grid.evaporate(x, y, r * PLASMA_EVAPORATE, PLASMA_EVAPORATE_RATE * heat, dt);
+                grid.disc(grid.heat, x, y, r * PLASMA_HEAT, PLASMA_HEAT_VALUE * heat * (float) FogNoise.smooth(PLASMA_HEAT_IN_START, PLASMA_HEAT_IN_END, q.t));
+                grid.feed(x, y, r, PLASMA_FEED * heat);
             }
             if (smoke > 0.01f) {
                 float puff = SOOT_PUFF_MIN + SOOT_PUFF_VAR * (float) FogNoise.fbm(field.elapsed * 0.8f + i * 3.1f, q.sub * 3.7f, (int) field.seed + i, 2);
                 float a = Misc.random.nextFloat() * (float) Math.PI * 2f, d = Misc.random.nextFloat() * r * 0.5f;
-                grid.smoke(x + NapalmField.WIND_X * r * 0.5f + (float) Math.cos(a) * d, y + NapalmField.WIND_Y * r * 0.5f + (float) Math.sin(a) * d,
+                grid.smoke(x + PlasmaField.WIND_X * r * 0.5f + (float) Math.cos(a) * d, y + PlasmaField.WIND_Y * r * 0.5f + (float) Math.sin(a) * d,
                         r * (SOOT_RADIUS + SOOT_RADIUS_VAR * Misc.random.nextFloat()), dt * SOOT_RATE * smoke * puff);
             }
         }
 
-        for (NapalmField.Splat p : field.splats) {
+        for (PlasmaField.Splat p : field.splats) {
             float x = p.x - anchor.x, y = p.y - anchor.y, e = p.env();
             if (e <= 0f || !grid.inWindow(x, y)) continue;
             grid.evaporate(x, y, p.r * SPLASH_EVAPORATE, SPLASH_EVAPORATE_RATE * e, dt);

@@ -1,10 +1,10 @@
 {
-  "id": "IndEvo_artillery_napalm",
+  "id": "IndEvo_artillery_plasma",
   "specClass": "projectile",
-  "projectileSpecId": "IndEvo_napalm_projectile",
+  "projectileSpecId": "IndEvo_plasma_projectile",
   "type": "BALLISTIC",
   "size": "LARGE",
-  "turretSprite": "graphics/weapons/IndEvo_artillery_napalm_turret.png",
+  "turretSprite": "graphics/weapons/IndEvo_artillery_plasma_turret.png",
   "hardpointSprite": "",
   "turretOffsets": [
     100.5,
@@ -31,5 +31,5 @@
     "particleCount": 50,
     "particleColor": [255, 140, 50, 245]
   },
-  "fireSoundTwo": "IndEvo_napalm_fire",
+  "fireSoundTwo": "IndEvo_plasma_fire",
 }

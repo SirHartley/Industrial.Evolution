@@ -72,7 +72,7 @@ public class ArtilleryStationPlacer {
 
         m = Global.getSector().getEconomy().getMarket("sindria");
         addArtilleryToPlanet(m.getPrimaryEntity(), true);
-        m.addIndustry(Ids.ARTILLERY_NAPALM);
+        m.addIndustry(Ids.ARTILLERY_PLASMA);
 
         Global.getSector().getMemoryWithoutUpdate().set("$IndEvo_placedArtilleries", true);
     }

@@ -239,7 +239,7 @@ public final class FogRenderer {
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
 
-        // napalm soot, one byte per cell on unit 2, read only while there is any
+        // plasma soot, one byte per cell on unit 2, read only while there is any
         boolean soot = grid.hasSoot();
         if (soot) {
             GL13.glActiveTexture(GL13.GL_TEXTURE2);

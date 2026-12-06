@@ -1050,7 +1050,7 @@
 		"pluginClass":"indevo.industries.artillery.projectiles.ConcussiveShotEntity"
 	},
 
-	"IndEvo_NapalmVolleyEntity":{
+	"IndEvo_PlasmaVolleyEntity":{
 		"defaultRadius":10,
 		"showInCampaign":true,
 		"showIconOnMap":false,
@@ -1058,7 +1058,7 @@
 		"renderCircleIndicator":false,
 		"interactable":false,
 		"layers":[TERRAIN_7, TERRAIN_10],
-		"pluginClass":"indevo.industries.artillery.projectiles.NapalmVolleyEntity"
+		"pluginClass":"indevo.industries.artillery.projectiles.PlasmaVolleyEntity"
 	},
 
 	"IndEvo_SingularityEntity":{
