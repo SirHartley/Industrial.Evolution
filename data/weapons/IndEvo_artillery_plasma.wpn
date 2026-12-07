@@ -7,14 +7,14 @@
   "turretSprite": "graphics/weapons/IndEvo_artillery_plasma_turret.png",
   "hardpointSprite": "",
   "turretOffsets": [
-    100.5,
+    79.5,
     -2
   ],
   "turretAngleOffsets": [
     0
   ],
   "hardpointOffsets": [
-    100.5,
+    79.5,
     -2
   ],
   "hardpointAngleOffsets": [

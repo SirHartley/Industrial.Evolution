@@ -40,7 +40,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         super(source);
         this.weapon = weapon;
         field = new SingularityField(center, (long) (Math.random() * Long.MAX_VALUE), null);
-        field.origin.set(weapon != null ? weapon.getLocation() : source.getLocation());
+        field.origin.set(weapon != null ? weapon.getFirePoint(0) : source.getLocation());
         field.innerRing = HORIZON;
 
         // one mine on the centre: a ship inside gets one blocked arc toward the hole and every heading out stays free
@@ -63,7 +63,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
 
     @Override
     protected void tick(float amount) {
-        if (weapon != null && field.elapsed < OPEN) field.origin.set(weapon.getLocation());
+        if (weapon != null && field.elapsed < OPEN) field.origin.set(weapon.getFirePoint(0));
         float t0 = field.elapsed;
         field.advance(field.elapsed < OPEN ? amount * OPEN / WARNING_SECONDS : amount, this, true);
         if (t0 < OPEN && field.elapsed >= OPEN) openRipple();

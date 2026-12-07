@@ -86,7 +86,7 @@ Combat side, linked only: `data/scripts/weapons/IndEvo_targetingBeamEffect.java`
 | Fleet stat mods | `IndEvo_plasma` (max burn x0.5 for 0.1 days and CR drain while burning), `IndEvo_concussive` (blade hit damage), `IndEvo_singularity` (collapse damage), `IndEvo_singularity_pull` (CR loss while pulled) | `PlasmaVolleyEntity`, `SingularityEntity`, `ArtilleryStrike` |
 | Sounds | `IndEvo_concussive_fire`, `_hit`; `IndEvo_plasma_fire`, `_split`, `_hit`, `_burn_loop` (unused so far); `IndEvo_singularity_lock`, `_open`, `_loop`, `_collapse`. All are copies of existing IE sounds in `sounds/artillery/`, placeholders to replace | `data/config/sounds.json` |
 | Shaders | `data/shaders/artillery/`: `indevo_arty_vertex`, `_head`, `_tail` (shared frame), `_blade`, `_shock`, `_blast`, `_fire`, `_conedust`, `_hole`, `_lake`, `_ether`, `_screen`, `_screenVertex` | [Artillery VFX](#artillery-vfx) |
-| Sprites | `fx/IndEvo_eye_0..3`, `IndEvo_target`, `IndEvo_line`, `IndEvo_danger_notif`, `IndEvo_missile_target`, `IndEvo_carrier_missile`, `IndEvo_sub_missile*`, `IndEvo_trail_foggy`, `IndEvo_stream_core`, `IndEvo_arty_glow`, `_ring`, `_line`, `_streak`, `IndEvo_whirl_glow_2`, `IndEvo_arty_missile`, `IndEvo_plasma_canister`; `IndEvo/invisibleHull`, `IndEvo/whirl_round`, `rift_flare`, `rift_hole`. The new turrets `graphics/weapons/IndEvo_artillery_<type>_turret.png` and AOTD icons `IndEvo_Artillery_<type>_sub` are copies of the mortar art, placeholders | `data/config/settings.json` graphics block |
+| Sprites | `fx/IndEvo_eye_0..3`, `IndEvo_target`, `IndEvo_line`, `IndEvo_danger_notif`, `IndEvo_missile_target`, `IndEvo_carrier_missile`, `IndEvo_sub_missile*`, `IndEvo_trail_foggy`, `IndEvo_stream_core`, `IndEvo_arty_glow`, `_ring`, `_line`, `_streak`, `IndEvo_whirl_glow_2`, `IndEvo_arty_missile`, `IndEvo_plasma_canister`; `IndEvo/invisibleHull`, `IndEvo/whirl_round`, `rift_flare`, `rift_hole`. The plasma and singularity turrets `graphics/weapons/IndEvo_artillery_<type>_turret.png` have their own art; their `turretOffsets` sit on the barrel tip (plasma 79.5 su forward, singularity 78.5 su on the projector dome), and the combat effects start at `WeaponAPI.getFirePoint(0)`. The concussive turret and the AOTD icons `IndEvo_Artillery_<type>_sub` are copies of the mortar art, placeholders | `data/config/settings.json` graphics block |
 
 ## Registration and lifecycle
 
@@ -323,7 +323,7 @@ Watchtowers carry the `objective` tag (`data/config/custom_entities.json`, entit
 | `RenderTemporaryIndicator`, entity `IndEvo_tempIndicator` | Debug only, callers commented out |
 | `$IndEvo_SystemDisableWatchtowers` | Read in `WatchtowerEntityPlugin`, `EyeIndicatorScript` and `DroneNetScript`, never set |
 | `IndEvo_artilleryStation_mortarModule` hull, sprite `IndEvo_eye_0` | No user |
-| New types: sounds, turret and icon art; concussive texts | Copied sounds and sprites and `[placeholder]` concussive texts, see Data and ids. Philipp replaces them |
+| New types: sounds, concussive turret and icon art; concussive texts | Copied sounds and sprites and `[placeholder]` concussive texts, see Data and ids. Philipp replaces them |
 | Collect Them All achievement | Lists the three old types only; hits by the new types are ignored (`Achievements.targets`) |
 | `IndEvo_plasma_burn_loop` | Sound registered, no caller |
 | Singularity collapse cloud | Shader only rendered headless (the game shader text compiled as WebGL1); timing, layer order against fleets, the bolts and the Low Fidelity puffs not seen in game. Every number is a mockup guess |

@@ -7,15 +7,15 @@
   "turretSprite": "graphics/weapons/IndEvo_artillery_singularity_turret.png",
   "hardpointSprite": "",
   "turretOffsets": [
-    100.5,
-    -2
+    78.5,
+    2
   ],
   "turretAngleOffsets": [
     0
   ],
   "hardpointOffsets": [
-    100.5,
-    -2
+    78.5,
+    2
   ],
   "hardpointAngleOffsets": [
     0

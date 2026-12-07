@@ -7,6 +7,7 @@ Adjusted - Plasma Artillery: burn 15% -> 7.5% hull and CR per second
 Fixed - Combat Singularity Artillery collapse now properly damages ships caught in the hole
 Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
+Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
 
 5.1.b - BETA
 General
