@@ -7,6 +7,9 @@ import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Terrain;
 import com.fs.starfarer.api.impl.campaign.terrain.BaseTiledTerrain;
 import com.fs.starfarer.api.combat.ViewportAPI;
+import com.fs.starfarer.api.util.Misc;
+import indevo.config.PlayerSettings;
+import indevo.config.Setting;
 import indevo.exploration.fog.sim.FogGrid;
 import indevo.exploration.fog.sim.FogNoise;
 import org.dark.shaders.util.ShaderLib;
@@ -48,16 +51,34 @@ public final class FogRenderer {
     // star icon colours are fully saturated, the light is that hue pulled this far to white
     public static final float SUN_WHITE = 0.35f;
     public static final float SUN_MIN_BRIGHTNESS = 0.5f;
+    // lattice texture of the stable noise path, the shader divides by the same size
+    public static final int NOISE_SIZE = 256;
+    private static final int NOISE_SEED = 7331;
+    private static final String STABLE_NOISE_DEFINE = "#define IE_STABLE_NOISE\n";
+    private static final String NOISE_PROBE_DEFINE = "#define IE_NOISE_PROBE\n";
+    private static final int PROBE_W = 64, PROBE_H = 16;
+    // a clean edge reads exactly 0, a corner hashed two ways jumps by about a third on average
+    private static final int PROBE_JUMP = 12;
+    // a reordering driver jumps on about a quarter of the 2048 edges, a clean one on none
+    private static final int PROBE_MIN_JUMPS = 32;
+    // in saves/common, holds the probe result; the probe runs once per machine, so a player who turns stable noise off again keeps it off
+    private static final String PROBE_FILE = "IndEvo_fogNoiseProbe.txt";
+    private static final String AUTO_ENABLE_MESSAGE = "Your graphics driver is incompatible with the default Industrial Evolution fog algorithm. "
+            + "The fog Driver Compatibility setting is now on (Industrial Evolution settings, Fog & Meteors) and can be manually toggled off. "
+            + "This should make no difference in normal play and only affects the fog visuals.";
 
     private static final String VERTEX_PATH = "data/shaders/indevo_fogVertex.shader";
     private static final String FRAGMENT_PATH = "data/shaders/indevo_fogFragment.shader";
 
     // gl objects live for the whole application, shared by every fog
     private static boolean loaded = false;
+    private static boolean stableNoise = false;
+    private static boolean probed = false;
     private static int program = 0;
     private static int texture = 0;
     private static int fxTexture = 0;
     private static int sootTexture = 0;
+    private static int latticeTexture = 0;
     private static ByteBuffer pixels;
     private static ByteBuffer fxPixels;
     private static ByteBuffer sootPixels;
@@ -71,8 +92,9 @@ public final class FogRenderer {
     private static final FloatBuffer LANE_PARAMS = BufferUtils.createFloatBuffer(MAX_LANES * 4);
     private static final FloatBuffer WARPS = BufferUtils.createFloatBuffer(MAX_WARPS * 4);
     private static final FloatBuffer WARP_PULLS = BufferUtils.createFloatBuffer(MAX_WARPS);
+    private static final IntBuffer ATTACHED = BufferUtils.createIntBuffer(2);
     private static int uAnchor, uGO, uGS, uTime, uCell, uAlpha, uTex, uHoles, uHN, uC0, uC1, uC2, uSun, uSunC, uSunN, uRing, uRingH, uRN;
-    private static int uFx, uFxOn, uLane, uLaneP, uLN, uSoot, uSootOn, uWarp, uWarpP, uWN;
+    private static int uFx, uFxOn, uLane, uLaneP, uLN, uSoot, uSootOn, uWarp, uWarpP, uWN, uNoise;
     private static FogGrid packedGrid;
     private static int packedVersion;
     private static FogGrid fxPackedGrid;
@@ -152,8 +174,12 @@ public final class FogRenderer {
                 x0, y0, x1, y1, divisor);
     }
 
+    // IndEvo_fog_stableNoise is live: a change drops the program and builds the other variant
     private static void load() {
-        if (loaded) return;
+        boolean stable = Setting.FOG_STABLE_NOISE.enabled();
+        if (loaded && stable == stableNoise) return;
+        if (program != 0) deleteProgram(program);
+        program = 0;
         loaded = true;
         String vert, frag;
         try {
@@ -163,7 +189,13 @@ public final class FogRenderer {
             throw new IllegalStateException("IndEvo fog shader files missing", e);
         }
 
-        program = ShaderLib.loadShader(vert, frag);
+        if (!stable && !probed) {
+            probed = true;
+            stable = probeStableNoise(vert, frag);
+        }
+        stableNoise = stable;
+
+        program = ShaderLib.loadShader(vert, stable ? STABLE_NOISE_DEFINE + frag : frag);
         if (program == 0) {
             Global.getLogger(FogRenderer.class).warn("IndEvo fog shader did not compile, drawing plain fog");
             return;
@@ -197,6 +229,77 @@ public final class FogRenderer {
         uWarp = GL20.glGetUniformLocation(program, "uWarp");
         uWarpP = GL20.glGetUniformLocation(program, "uWarpP");
         uWN = GL20.glGetUniformLocation(program, "uWN");
+        uNoise = GL20.glGetUniformLocation(program, "uNoise");
+    }
+
+    // draws the hash noise across lattice edges into the small target and counts the edges that jump; -1 when it cannot run or a pixel was not drawn
+    private static int noiseJumps(String vert, String frag) {
+        int probe = ShaderLib.loadShader(NOISE_PROBE_DEFINE + vert, NOISE_PROBE_DEFINE + frag);
+        if (probe == 0) return -1;
+        int jumps = -1;
+        if (ensureTarget(PROBE_W, PROBE_H)) {
+            int screenBuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+            GL11.glPushAttrib(GL11.GL_VIEWPORT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_ENABLE_BIT | GL11.GL_SCISSOR_BIT);
+            GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
+            bindBuffer(targetBuffer);
+            for (int cap : new int[]{GL11.GL_SCISSOR_TEST, GL11.GL_BLEND, GL11.GL_ALPHA_TEST, GL11.GL_DEPTH_TEST, GL11.GL_STENCIL_TEST, GL11.GL_CULL_FACE, GL11.GL_DITHER}) {
+                GL11.glDisable(cap);
+            }
+            GL11.glColorMask(true, true, true, true);
+            GL11.glViewport(0, 0, PROBE_W, PROBE_H);
+            GL11.glClearColor(0f, 0f, 0f, 0f);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GL20.glUseProgram(probe);
+            quad(-1f, -1f, 1f, 1f);
+            GL20.glUseProgram(0);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+            GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
+            ByteBuffer edges = BufferUtils.createByteBuffer(PROBE_W * PROBE_H * 4);
+            GL11.glReadPixels(0, 0, PROBE_W, PROBE_H, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, edges);
+            bindBuffer(screenBuffer);
+            GL11.glPopClientAttrib();
+            GL11.glPopAttrib();
+            jumps = 0;
+            for (int k = 0; k < PROBE_W * PROBE_H; k++) {
+                // a pixel the probe did not draw reads as cleared, the result is then no evidence either way
+                if ((edges.get(k * 4 + 2) & 0xff) != 255 || (edges.get(k * 4 + 3) & 0xff) != 255) {
+                    jumps = -1;
+                    break;
+                }
+                if ((edges.get(k * 4) & 0xff) > PROBE_JUMP) jumps++;
+                if ((edges.get(k * 4 + 1) & 0xff) > PROBE_JUMP) jumps++;
+            }
+        }
+        deleteProgram(probe);
+        Global.getLogger(FogRenderer.class).info("IndEvo fog noise probe: " + jumps + " of " + PROBE_W * PROBE_H * 2 + " lattice edges jump");
+        return jumps;
+    }
+
+    private static boolean probeStableNoise(String vert, String frag) {
+        if (Global.getSettings().fileExistsInCommon(PROBE_FILE)) return false;
+        int jumps = noiseJumps(vert, frag);
+        if (jumps < 0) return false;
+        try {
+            Global.getSettings().writeTextFileToCommon(PROBE_FILE, jumps + " of " + PROBE_W * PROBE_H * 2 + " lattice edges jump");
+        } catch (IOException e) {
+            Global.getLogger(FogRenderer.class).warn("IndEvo fog: could not write " + PROBE_FILE, e);
+        }
+        if (jumps < PROBE_MIN_JUMPS) return false;
+
+        PlayerSettings.set(Setting.FOG_STABLE_NOISE, true);
+        Global.getSector().getCampaignUI().addMessage(AUTO_ENABLE_MESSAGE, Misc.getTextColor(), "Driver Compatibility", "Fog & Meteors",
+                Misc.getHighlightColor(), Misc.getHighlightColor());
+        return true;
+    }
+
+    // ShaderLib.loadShader keeps no handle to the shaders it attached
+    private static void deleteProgram(int id) {
+        ATTACHED.put(0, 0).put(1, 0);
+        GL20.glGetAttachedShaders(id, null, ATTACHED);
+        GL20.glDeleteProgram(id);
+        for (int i = 0; i < ATTACHED.capacity(); i++) GL20.glDeleteShader(ATTACHED.get(i));
     }
 
     private static int gridTexture() {
@@ -206,6 +309,19 @@ public final class FogRenderer {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        return id;
+    }
+
+    private static int latticeTexture() {
+        int id = GL11.glGenTextures();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+        ByteBuffer texels = BufferUtils.createByteBuffer(NOISE_SIZE * NOISE_SIZE * 4);
+        FogNoise.packLattice(texels, NOISE_SIZE, NOISE_SEED);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, NOISE_SIZE, NOISE_SIZE, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, texels);
         return id;
     }
 
@@ -259,6 +375,14 @@ public final class FogRenderer {
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
 
+        // noise lattice for the stable noise path on unit 3, made once
+        if (stableNoise) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE3);
+            if (latticeTexture == 0) latticeTexture = latticeTexture();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, latticeTexture);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+
         GL20.glUseProgram(program);
         GL20.glUniform2f(uAnchor, anchor.x, anchor.y);
         GL20.glUniform2f(uGO, grid.ox, grid.oy);
@@ -290,6 +414,7 @@ public final class FogRenderer {
         putLanes(lanes, laneCount);
         GL20.glUniform1i(uSoot, 2);
         GL20.glUniform1f(uSootOn, soot ? 1f : 0f);
+        GL20.glUniform1i(uNoise, 3);
         putWarps(warps, warpCount);
 
         // shader writes premultiplied colour
@@ -305,6 +430,11 @@ public final class FogRenderer {
         }
         if (soot) {
             GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+        if (stableNoise) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE3);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }

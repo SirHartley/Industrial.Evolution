@@ -28,6 +28,19 @@ uniform vec4 uWarp[4];
 uniform float uWarpP[4];
 uniform float uWN;
 
+#ifdef IE_STABLE_NOISE
+uniform sampler2D uNoise;
+
+// four lattice corners per texel from FogNoise.packLattice, nearest filtered: no float hash a driver can round differently per corner
+float n(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec4 c = texture2D(uNoise, (i + 0.5) / 256.0);
+	return mix(mix(c.r, c.g, u.x), mix(c.b, c.a, u.x), u.y);
+}
+#else
+// chaotic in its input: a driver that rounds i + 1 differently per call gives neighbouring cells different corners, see IE_STABLE_NOISE
 float h(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -40,6 +53,7 @@ float n(vec2 p) {
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1.0, 0.0)), u.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), u.x), u.y);
 }
+#endif
 
 float fbm(vec2 p) {
 	float s = 0.0;
@@ -122,6 +136,16 @@ vec2 warp(vec2 q) {
 	return q;
 }
 
+#ifdef IE_NOISE_PROBE
+// FogRenderer.noiseJumps: one lattice edge per pixel, the noise just below and just above it must match. a jump is a corner the two cells hash differently. b and a mark a drawn pixel
+void main() {
+	vec2 c = floor(gl_FragCoord.xy);
+	vec2 i = vec2(c.x * 61.0 - 1950.0 + c.y * 7.0, c.y * 233.0 - 1860.0 + c.x * 3.0);
+	float jx = abs(n(vec2(i.x + 0.998, i.y + 0.37)) - n(vec2(i.x + 1.002, i.y + 0.37)));
+	float jy = abs(n(vec2(i.x + 0.61, i.y + 0.998)) - n(vec2(i.x + 0.61, i.y + 1.002)));
+	gl_FragColor = vec4(jx, jy, 1.0, 1.0);
+}
+#else
 void main() {
 	vec2 w = vw;
 	if (uWN > 0.0) w = warp(vw);
@@ -249,3 +273,4 @@ void main() {
 	a *= hk * uAlpha;
 	gl_FragColor = vec4(c * a, a);
 }
+#endif
