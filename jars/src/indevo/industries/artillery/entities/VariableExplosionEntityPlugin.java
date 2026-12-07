@@ -8,8 +8,10 @@ import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.impl.campaign.ExplosionEntityPlugin;
+import com.fs.starfarer.api.impl.campaign.terrain.ShoveFleetScript;
 import com.fs.starfarer.api.util.Misc;
 import indevo.achievements.Achievements;
+import indevo.industries.artillery.utils.ArtilleryStrike;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -33,6 +35,8 @@ public class VariableExplosionEntityPlugin extends ExplosionEntityPlugin {
         // damage every fleet whose edge is inside radius at spawn, vanilla only reaches fleet centres inside the particle cloud
         public boolean instantDamage;
         public SectorEntityToken exemptFleet;
+        // vanilla scales every strike by CORONA_EFFECT_MULT (solar shielding)
+        public boolean ignoreShielding;
 
         public VariableExplosionParams(String sound, boolean withBlastwave, float damageMult, Color color, LocationAPI where, Vector2f loc, float radius, float durationMult) {
             super(color, where, loc, radius, durationMult);
@@ -150,7 +154,32 @@ public class VariableExplosionEntityPlugin extends ExplosionEntityPlugin {
         VariableExplosionParams p = (VariableExplosionParams) params;
         if (fleet.isPlayerFleet() && p.artilleryType != null) Achievements.artilleryHit(p.artilleryType, p.remote);
 
-        super.applyDamageToFleet(fleet, damageMult);
+        if (!p.ignoreShielding) {
+            super.applyDamageToFleet(fleet, damageMult);
+            return;
+        }
+
+        float fraction = damageFraction(p.damage) * damageMult;
+        if (fraction <= 0f || fleet.getFleetData().getMembersListCopy().isEmpty()) return;
+
+        fleet.addScript(new ShoveFleetScript(fleet, Misc.getAngleInDegrees(entity.getLocation(), fleet.getLocation()), fraction));
+        ArtilleryStrike.damage(fleet, fraction, "explosion_" + entity.getId(), "Damaged by explosion");
+        if (fleet.isPlayerFleet()) {
+            Global.getSector().getCampaignUI().addMessage("Your fleet suffers damage from being caught in an explosion", Misc.getNegativeHighlightColor());
+        }
+    }
+
+    // vanilla ExplosionEntityPlugin.applyDamageToFleet levels
+    private static float damageFraction(ExplosionFleetDamage damage) {
+        if (damage == null) return 0f;
+
+        return switch (damage) {
+            case LOW -> 0.1f;
+            case MEDIUM -> 0.3f;
+            case HIGH -> 0.6f;
+            case EXTREME -> 0.9f;
+            default -> 0f;
+        };
     }
 
     @Override

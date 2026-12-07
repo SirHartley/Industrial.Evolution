@@ -212,7 +212,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             if (d >= THROW_RANGE) continue;
 
             float a = d > 1f ? (float) Math.atan2(f.getLocation().y - center.y, f.getLocation().x - center.x) : r.nextFloat() * TAU;
-            if (d < COLLAPSE_DAMAGE_RANGE) ArtilleryStrike.damage(f, COLLAPSE_DAMAGE, 1f - d / COLLAPSE_DAMAGE_RANGE, DAMAGE_ID, DAMAGE_DESC);
+            if (d < COLLAPSE_DAMAGE_RANGE) ArtilleryStrike.damage(f, COLLAPSE_DAMAGE, 1f - d / COLLAPSE_DAMAGE_RANGE, true, DAMAGE_ID, DAMAGE_DESC);
             if (d < CORE_RANGE) ArtilleryThrowScript.throwFleet(f, a, THROW_CORE, THROW_CORE_DECAY);
             else ArtilleryThrowScript.throwFleet(f, a, THROW_NEAR * (1f - d / 1700f));
             if (f.isPlayerFleet()) reportPlayer();

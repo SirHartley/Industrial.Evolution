@@ -210,6 +210,7 @@ public class RailgunProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
         params.damage = ExplosionEntityPlugin.ExplosionFleetDamage.LOW;
         params.artilleryType = ArtilleryStationEntityPlugin.TYPE_RAILGUN;
+        params.ignoreShielding = true;
         params.remote = remote;
         SectorEntityToken explosion = cl.addCustomEntity(Misc.genUID(), "Explosion",
                 "IndEvo_VariableExplosion", Factions.NEUTRAL, params);

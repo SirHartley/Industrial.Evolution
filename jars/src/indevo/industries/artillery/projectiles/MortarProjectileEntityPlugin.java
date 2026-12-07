@@ -326,6 +326,7 @@ public class MortarProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
         params.damage = ExplosionEntityPlugin.ExplosionFleetDamage.LOW;
         params.artilleryType = ArtilleryStationEntityPlugin.TYPE_MORTAR;
+        params.ignoreShielding = true;
         params.remote = remote;
 
         SectorEntityToken explosion = cl.addCustomEntity(Misc.genUID(), "Explosion",
