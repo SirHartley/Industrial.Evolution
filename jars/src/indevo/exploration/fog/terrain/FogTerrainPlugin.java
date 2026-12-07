@@ -74,6 +74,8 @@ public class FogTerrainPlugin extends BaseTerrain {
     public static final float CONTAINS_THRESHOLD = 0.05f;
     public static final float FULL_SOUND_DENSITY = 0.6f;
     public static final int GRID_CELLS = 128;
+    // widescreen window cap, the solver costs about cells squared, a dev mode zoom of 20 would ask for over 700
+    public static final int MAX_GRID_CELLS = 256;
     public static final float CELL_SIZE = 80f;
     public static final int MAX_CLEAR_PATCHES = FogRenderer.MAX_HOLES;
     public static final float PATCH_RADIUS_MULT = 2.6f;
@@ -434,7 +436,7 @@ public class FogTerrainPlugin extends BaseTerrain {
 
     @Override
     public float getRenderRange() {
-        return radius * 1.5f + GRID_CELLS * CELL_SIZE * 0.5f;
+        return radius * 1.5f + (grid != null ? grid.n : gridCells(null)) * CELL_SIZE * 0.5f;
     }
 
     @Override
@@ -641,9 +643,21 @@ public class FogTerrainPlugin extends BaseTerrain {
         }
     }
 
+    // window cells: GRID_CELLS, or with widescreen support enough to cover the view at max zoom plus the recentre slack and render inset
+    private int gridCells(ViewportAPI viewport) {
+        if (!Setting.FOG_WIDESCREEN.enabled()) return GRID_CELLS;
+        float span = Math.max(Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight()) * Global.getSettings().getFloat("maxCampaignZoom");
+        if (viewport != null) span = Math.max(span, Math.max(viewport.getVisibleWidth(), viewport.getVisibleHeight()));
+        int cells = (int) Math.ceil(span / CELL_SIZE) + 2 * (FogGrid.RECENTRE_CELLS + FogRenderer.EDGE_CELLS);
+        // never shrink a live window, a view past the estimate would rebuild it on every zoom
+        if (grid != null) cells = Math.max(cells, grid.n);
+        return Math.max(GRID_CELLS, Math.min(MAX_GRID_CELLS, (cells + 7) / 8 * 8));
+    }
+
     private void advanceView(float amount) {
         Vector2f anchor = entity.getLocation();
-        Vector2f centre = Global.getSector().getViewport().getCenter();
+        ViewportAPI viewport = Global.getSector().getViewport();
+        Vector2f centre = viewport.getCenter();
         float cx = centre.x - anchor.x, cy = centre.y - anchor.y;
 
         if (Math.hypot(cx, cy) > getRenderRange()) {
@@ -654,8 +668,10 @@ public class FogTerrainPlugin extends BaseTerrain {
         float strength = getStrength(), time = getMaskTime();
         FogGrid.Shape s = getShape();
         moveKeep(s);
+        int cells = gridCells(viewport);
+        if (grid != null && grid.n != cells) dropView();
         if (grid == null) {
-            grid = new FogGrid(GRID_CELLS, CELL_SIZE, s, cx, cy, strength, time);
+            grid = new FogGrid(cells, CELL_SIZE, s, cx, cy, strength, time);
             tracked = new IdentityHashMap<>();
             rings = new ArrayList<>();
             lanes = new ArrayList<>();

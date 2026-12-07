@@ -50,6 +50,7 @@ Note - With no usable jump point at all they stop and say so, meet them to merge
 Fog
 Added - Plasma burns fog off round its pools and stains it with soot that drifts downwind
 Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse
+Added - Widescreen Support setting: fog reaches the screen edge on ultrawide and 4K monitors (default off)
 
 Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations and planets
