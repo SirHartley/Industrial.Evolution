@@ -7,8 +7,6 @@ import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Terrain;
 import com.fs.starfarer.api.impl.campaign.terrain.BaseTiledTerrain;
 import com.fs.starfarer.api.combat.ViewportAPI;
-import com.fs.starfarer.api.util.Misc;
-import indevo.config.PlayerSettings;
 import indevo.config.Setting;
 import indevo.exploration.fog.sim.FogGrid;
 import indevo.exploration.fog.sim.FogNoise;
@@ -55,25 +53,12 @@ public final class FogRenderer {
     public static final int NOISE_SIZE = 256;
     private static final int NOISE_SEED = 7331;
     private static final String STABLE_NOISE_DEFINE = "#define IE_STABLE_NOISE\n";
-    private static final String NOISE_PROBE_DEFINE = "#define IE_NOISE_PROBE\n";
-    private static final int PROBE_W = 64, PROBE_H = 16;
-    // a clean edge reads exactly 0, a corner hashed two ways jumps by about a third on average
-    private static final int PROBE_JUMP = 12;
-    // a reordering driver jumps on about a quarter of the 2048 edges, a clean one on none
-    private static final int PROBE_MIN_JUMPS = 32;
-    // in saves/common, holds the probe result; the probe runs once per machine, so a player who turns stable noise off again keeps it off
-    private static final String PROBE_FILE = "IndEvo_fogNoiseProbe.txt";
-    private static final String AUTO_ENABLE_MESSAGE = "Your graphics driver is incompatible with the default Industrial Evolution fog algorithm. "
-            + "The fog Driver Compatibility setting is now on (Industrial Evolution settings, Fog & Meteors) and can be manually toggled off. "
-            + "This should make no difference in normal play and only affects the fog visuals.";
-
     private static final String VERTEX_PATH = "data/shaders/indevo_fogVertex.shader";
     private static final String FRAGMENT_PATH = "data/shaders/indevo_fogFragment.shader";
 
     // gl objects live for the whole application, shared by every fog
     private static boolean loaded = false;
     private static boolean stableNoise = false;
-    private static boolean probed = false;
     private static int program = 0;
     private static int texture = 0;
     private static int fxTexture = 0;
@@ -189,10 +174,6 @@ public final class FogRenderer {
             throw new IllegalStateException("IndEvo fog shader files missing", e);
         }
 
-        if (!stable && !probed) {
-            probed = true;
-            stable = probeStableNoise(vert, frag);
-        }
         stableNoise = stable;
 
         program = ShaderLib.loadShader(vert, stable ? STABLE_NOISE_DEFINE + frag : frag);
@@ -230,68 +211,6 @@ public final class FogRenderer {
         uWarpP = GL20.glGetUniformLocation(program, "uWarpP");
         uWN = GL20.glGetUniformLocation(program, "uWN");
         uNoise = GL20.glGetUniformLocation(program, "uNoise");
-    }
-
-    // draws the hash noise across lattice edges into the small target and counts the edges that jump; -1 when it cannot run or a pixel was not drawn
-    private static int noiseJumps(String vert, String frag) {
-        int probe = ShaderLib.loadShader(NOISE_PROBE_DEFINE + vert, NOISE_PROBE_DEFINE + frag);
-        if (probe == 0) return -1;
-        int jumps = -1;
-        if (ensureTarget(PROBE_W, PROBE_H)) {
-            int screenBuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-            GL11.glPushAttrib(GL11.GL_VIEWPORT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_ENABLE_BIT | GL11.GL_SCISSOR_BIT);
-            GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
-            bindBuffer(targetBuffer);
-            for (int cap : new int[]{GL11.GL_SCISSOR_TEST, GL11.GL_BLEND, GL11.GL_ALPHA_TEST, GL11.GL_DEPTH_TEST, GL11.GL_STENCIL_TEST, GL11.GL_CULL_FACE, GL11.GL_DITHER}) {
-                GL11.glDisable(cap);
-            }
-            GL11.glColorMask(true, true, true, true);
-            GL11.glViewport(0, 0, PROBE_W, PROBE_H);
-            GL11.glClearColor(0f, 0f, 0f, 0f);
-            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            GL20.glUseProgram(probe);
-            quad(-1f, -1f, 1f, 1f);
-            GL20.glUseProgram(0);
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
-            GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
-            ByteBuffer edges = BufferUtils.createByteBuffer(PROBE_W * PROBE_H * 4);
-            GL11.glReadPixels(0, 0, PROBE_W, PROBE_H, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, edges);
-            bindBuffer(screenBuffer);
-            GL11.glPopClientAttrib();
-            GL11.glPopAttrib();
-            jumps = 0;
-            for (int k = 0; k < PROBE_W * PROBE_H; k++) {
-                // a pixel the probe did not draw reads as cleared, the result is then no evidence either way
-                if ((edges.get(k * 4 + 2) & 0xff) != 255 || (edges.get(k * 4 + 3) & 0xff) != 255) {
-                    jumps = -1;
-                    break;
-                }
-                if ((edges.get(k * 4) & 0xff) > PROBE_JUMP) jumps++;
-                if ((edges.get(k * 4 + 1) & 0xff) > PROBE_JUMP) jumps++;
-            }
-        }
-        deleteProgram(probe);
-        Global.getLogger(FogRenderer.class).info("IndEvo fog noise probe: " + jumps + " of " + PROBE_W * PROBE_H * 2 + " lattice edges jump");
-        return jumps;
-    }
-
-    private static boolean probeStableNoise(String vert, String frag) {
-        if (Global.getSettings().fileExistsInCommon(PROBE_FILE)) return false;
-        int jumps = noiseJumps(vert, frag);
-        if (jumps < 0) return false;
-        try {
-            Global.getSettings().writeTextFileToCommon(PROBE_FILE, jumps + " of " + PROBE_W * PROBE_H * 2 + " lattice edges jump");
-        } catch (IOException e) {
-            Global.getLogger(FogRenderer.class).warn("IndEvo fog: could not write " + PROBE_FILE, e);
-        }
-        if (jumps < PROBE_MIN_JUMPS) return false;
-
-        PlayerSettings.set(Setting.FOG_STABLE_NOISE, true);
-        Global.getSector().getCampaignUI().addMessage(AUTO_ENABLE_MESSAGE, Misc.getTextColor(), "Driver Compatibility", "Fog & Meteors",
-                Misc.getHighlightColor(), Misc.getHighlightColor());
-        return true;
     }
 
     // ShaderLib.loadShader keeps no handle to the shaders it attached

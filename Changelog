@@ -65,7 +65,6 @@ Added - Plasma Artillery burns away fog and leaves drifting soot
 Added - Singularity Artillery swirls fog in and blows it away when it collapses
 Added - Widescreen Support setting: fog reaches the screen edge on ultrawide and 4K (default off)
 Added - Driver Compatibility setting: fixes grey, creased fog on some Intel GPUs (thanks, Genir)
-Note - Turns itself on for affected machines
 
 Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations and planets
