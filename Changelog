@@ -5,6 +5,7 @@ Adjusted - Combat Singularity Artillery: ships outside the horizon can now escap
 Adjusted - Combat Singularity Artillery: warning before the hole opens 4.2s -> 7s
 Adjusted - Plasma Artillery: burn 15% -> 7.5% hull and CR per second
 Adjusted - Singularity Artillery station: fire effect centred, missile style vent
+Adjusted - Missile Artillery now only spawns in systems with a Remnant station (new game)
 Fixed - Combat Singularity Artillery collapse now properly damages ships caught in the hole
 Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left

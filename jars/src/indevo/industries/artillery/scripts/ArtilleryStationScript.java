@@ -365,14 +365,27 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
 
     public void setType() {
         MarketAPI market = primaryEntity.getMarket();
-        float singularity = hasBlackHole(primaryEntity.getStarSystem()) ? SINGULARITY_WEIGHT_BLACK_HOLE : SINGULARITY_WEIGHT;
+        StarSystemAPI system = primaryEntity.getStarSystem();
+        float singularity = hasBlackHole(system) ? SINGULARITY_WEIGHT_BLACK_HOLE : SINGULARITY_WEIGHT;
+        boolean missile = hasRemnantStation(system);
 
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>();
         for (String type : ArtilleryStationEntityPlugin.ENABLED_TYPES) {
+            if (ArtilleryStationEntityPlugin.TYPE_MISSILE.equals(type) && !missile) continue;
             picker.add(type, ArtilleryStationEntityPlugin.TYPE_SINGULARITY.equals(type) ? singularity : 1f);
         }
 
         market.getMemoryWithoutUpdate().set(TYPE_KEY, picker.pick());
+    }
+
+    public static boolean hasRemnantStation(StarSystemAPI system) {
+        if (system == null) return false;
+
+        for (CampaignFleetAPI fleet : system.getFleets()) {
+            if (fleet.isStationMode() && Factions.REMNANTS.equals(fleet.getFaction().getId())) return true;
+        }
+
+        return false;
     }
 
     private static boolean hasBlackHole(StarSystemAPI system) {

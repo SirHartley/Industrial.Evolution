@@ -113,11 +113,7 @@ public class ArtilleryStationPlacer {
             if (s.getTags().contains(Tags.THEME_DERELICT_CRYOSLEEPER)) baseMod += 0.2f;
             if (s.getTags().contains(Tags.THEME_RUINS)) baseMod += 0.02f;
 
-            boolean hasRemnantStation = false;
-            for (CampaignFleetAPI fleet : s.getFleets()) {
-                if (fleet.isStationMode() && fleet.getFaction().getId().equals(Factions.REMNANTS))
-                    hasRemnantStation = true;
-            }
+            boolean hasRemnantStation = ArtilleryStationScript.hasRemnantStation(s);
 
             float rating = LocatorSystemRatingUpdater.getRating(s);
             baseMod += rating * 0.002f;
