@@ -30,8 +30,8 @@ public class PlasmaVolleyEntity extends BaseCustomEntityPlugin implements Plasma
     public static final float SHELL_VELOCITY = 1150f;
     public static final float MIN_LAUNCH_DELAY = 0.5f;
     public static final float WARNING_SECONDS = 3f;
-    public static final float CR_LOSS_PER_SECOND = 0.15f;
-    public static final float HULL_LOSS_PER_SECOND = 0.15f;
+    public static final float CR_LOSS_PER_SECOND = 0.075f;
+    public static final float HULL_LOSS_PER_SECOND = 0.075f;
     public static final float BURN_SPEED_MULT = 0.5f;
     public static final String BURN_ID = "IndEvo_plasma";
     public static final String BURN_DESC = "Superheated plasma";

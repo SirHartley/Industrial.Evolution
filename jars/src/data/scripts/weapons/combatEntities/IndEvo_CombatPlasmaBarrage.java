@@ -31,7 +31,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
         this.weapon = weapon;
         field = new PlasmaField((long) (Math.random() * Long.MAX_VALUE), SCALE, SHELL_VELOCITY);
 
-        Vector2f from = weapon != null ? weapon.getLocation() : source.getLocation();
+        Vector2f from = weapon != null ? weapon.getFirePoint(0) : source.getLocation();
         float lead = Math.max(MIN_WARNING, MIN_LAUNCH_DELAY + field.flightSeconds(Misc.getDistance(from, target)));
         Vector2f predicted = new Vector2f(target.x + targetVel.x * lead, target.y + targetVel.y * lead);
         float course = targetVel.length() > 20f ? (float) Math.atan2(targetVel.y, targetVel.x) : (float) Math.toRadians(Misc.getAngleInDegrees(from, target));
@@ -68,7 +68,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
 
     @Override
     protected void tick(float amount) {
-        if (weapon != null && field.elapsed < field.launchSeconds) field.origin.set(weapon.getLocation());
+        if (weapon != null && field.elapsed < field.launchSeconds) field.origin.set(weapon.getFirePoint(0));
         field.advance(amount, this, true, null);
 
         for (int i = 0; i < mines.size(); i++) {
