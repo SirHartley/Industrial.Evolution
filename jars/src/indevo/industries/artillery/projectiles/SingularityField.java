@@ -21,7 +21,7 @@ public class SingularityField {
         void loop(String id, float pitch, float volume, Vector2f at);
     }
 
-    public static final float LOCK_1 = 0.6f, LOCK_2 = 1.6f, BEAM = 3.0f, OPEN = 4.2f, UNSTABLE = 11.7f, COLLAPSE = 15f, END = COLLAPSE + 3.5f;
+    public static final float LOCK_1 = 0.51f, LOCK_2 = 1.36f, BEAM = 2.55f, OPEN = 3.57f, UNSTABLE = OPEN + 7.5f, COLLAPSE = OPEN + 10.8f, END = COLLAPSE + 3.5f;
     public static final float GROW = 4.5f;
     public static final float AIM_LEAD = OPEN + 4.5f;
     public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 2.25f, TANGENT = 0.35f;
