@@ -61,7 +61,9 @@ public final class FogRenderer {
     private static final int PROBE_JUMP = 12;
     // in saves/common, holds the probe result; the probe runs once per machine, so a player who turns stable noise off again keeps it off
     private static final String PROBE_FILE = "IndEvo_fogNoiseProbe.txt";
-    private static final String AUTO_ENABLE_MESSAGE = "Your graphics driver draws fog with hard folds, so fog Driver Compatibility is now on (Industrial Evolution settings, Fog & Meteors)";
+    private static final String AUTO_ENABLE_MESSAGE = "Your graphics driver is incompatible with the default industrial.evolution fog algorithm. "
+            + "The fog Driver Compatibility is now on (Industrial Evolution settings, Fog & Meteors) and can be manually toggled off. "
+            + "This should make no difference in normal play and only affects the fog visuals.";
 
     private static final String VERTEX_PATH = "data/shaders/indevo_fogVertex.shader";
     private static final String FRAGMENT_PATH = "data/shaders/indevo_fogFragment.shader";
