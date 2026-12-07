@@ -1,5 +1,5 @@
 --------------------------- Changelog -----------------------------
-5.1.b - UNRELEASED
+5.1.b - BETA
 General
 Adjusted - Express Delivery: now offered after the custom production order is confirmed, also pays from storage
 Fixed - Relic Component options and buttons are now only available while docked at the colony, like AI cores and items
