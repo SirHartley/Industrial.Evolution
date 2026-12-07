@@ -14,16 +14,19 @@ import java.awt.Color;
 import static indevo.industries.artillery.projectiles.SingularityField.*;
 import static indevo.industries.artillery.vfx.ArtyDraw.sstep;
 
-// combat side of the singularity artillery: the campaign hole with the same timeline, it bends ships, missiles and shots, then collapses
+// combat side of the singularity artillery: the campaign hole with the same timeline, it drags ships, bends missiles and shots, then collapses
 public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect implements SingularityField.Host {
 
+    public static final float HORIZON = 350f;
+    public static final float PULL_MAX = 2f;
+    public static final float CENTER_EASE = 60f;
     public static final float PULL_ACCEL = 260f;
     public static final float SHOT_PULL_MULT = 1.5f;
     public static final float COLLAPSE_RADIUS = 400f;
     public static final float COLLAPSE_DAMAGE = 4000f;
     public static final float COLLAPSE_MIN_DAMAGE = 1500f;
     public static final float FLING_RANGE = 1500f;
-    // pull taken by hull size: fighter, frigate, destroyer, cruiser, capital
+    // pull taken by hulks by hull size: fighter, frigate, destroyer, cruiser, capital
     public static final float[] PULL_MULT = {1.4f, 1f, 0.8f, 0.6f, 0.45f};
 
     private final SingularityField field;
@@ -35,6 +38,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         this.weapon = weapon;
         field = new SingularityField(center, (long) (Math.random() * Long.MAX_VALUE), null);
         field.origin.set(weapon != null ? weapon.getLocation() : source.getLocation());
+        field.innerRing = HORIZON;
 
         // one mine on the centre: a ship inside gets one blocked arc toward the hole and every heading out stays free
         mines.add(source, center, IndEvo_DangerMines.aiRange(PULL_RANGE));
@@ -73,7 +77,8 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
 
         for (ShipAPI s : engine.getShips()) {
             if (isImmune(s) || s.isPhased()) continue;
-            bend(s, c, amount, pull * PULL_MULT[sizeIndex(s)], false);
+            if (s.isHulk()) bend(s, c, amount, pull * PULL_MULT[sizeIndex(s)], false);
+            else drift(s, c, amount, pull);
         }
         for (MissileAPI m : engine.getMissiles()) {
             if (IndEvo_DangerMines.isDangerMine(m)) continue;
@@ -83,6 +88,23 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
             if (p instanceof MissileAPI) continue;
             bend(p, c, amount, pull * SHOT_PULL_MULT, true);
         }
+    }
+
+    // drift speed as a share of the ship's max speed, 1 at the horizon: outside it full speed away still gets out
+    public static float flowShare(float d) {
+        return Math.min(PULL_MAX, (float) Math.pow(HORIZON / Math.max(d, 1f), PULL_EXP)) * (1f - sstep(PULL_FADE, PULL_RANGE, d));
+    }
+
+    // moves the ship like a current instead of adding velocity, so it never slingshots through the centre
+    private void drift(ShipAPI s, Vector2f c, float amount, float pull) {
+        Vector2f l = s.getLocation();
+        float dx = c.x - l.x, dy = c.y - l.y, d = (float) Math.hypot(dx, dy);
+        if (d >= PULL_RANGE || d < 1f) return;
+
+        float step = flowShare(d) * pull * s.getMaxSpeedWithoutBoost() * Math.min(1f, d / CENTER_EASE) * amount;
+        step = Math.min(step, d * 0.5f);
+        l.x += (dx / d - dy / d * TANGENT) * step;
+        l.y += (dy / d + dx / d * TANGENT) * step;
     }
 
     private void bend(CombatEntityAPI e, Vector2f c, float amount, float pull, boolean turn) {

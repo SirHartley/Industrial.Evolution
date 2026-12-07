@@ -51,6 +51,8 @@ public class SingularityField {
     public float elapsed = 0f;
     // campaign draws the link as thin pieces running to the target, combat as one solid line
     public boolean runningBeam;
+    // inner warning ring, the combat hole shows its horizon there
+    public float innerRing = PULL_REF;
 
     private final ArtyFx fx;
     private final List<Mote> motes = new ArrayList<>();
@@ -314,7 +316,7 @@ public class SingularityField {
             float k = (elapsed - LOCK_1) / (OPEN - LOCK_1), s = 320f * (1.4f - 0.4f * Math.min(1f, k * 4f)), fade = warnFade(elapsed - LOCK_1, OPEN - LOCK_1) * alpha;
             sprite(target, center.x, center.y, s, s, -elapsed * 0.6f, TARGET, 0.7f * fade, true);
             arc(center.x, center.y, PULL_RANGE, elapsed * 0.05f, elapsed * 0.05f + TAU, 4f, ARC_OUT, 0.22f * fade, 3, 0f, viewMult);
-            arc(center.x, center.y, PULL_REF, 0f, TAU, 4f, ARC_IN, 0.3f * fade, 0, 0f, viewMult);
+            arc(center.x, center.y, innerRing, 0f, TAU, 4f, ARC_IN, 0.3f * fade, 0, 0f, viewMult);
         }
 
         // the projector link: a thin flickering line from the station that opens the hole
