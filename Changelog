@@ -52,6 +52,7 @@ Added - Plasma burns fog off round its pools and stains it with soot that drifts
 Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse
 Added - Widescreen Support setting: fog reaches the screen edge on ultrawide and 4K monitors (default off)
 Added - Driver Compatibility setting: fixes hard folded grey fog on some Intel GPUs (thanks, Genir)
+Note - Turns itself on once when IE finds an affected driver
 
 Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations and planets
