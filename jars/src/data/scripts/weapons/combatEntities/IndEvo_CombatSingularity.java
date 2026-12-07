@@ -17,6 +17,8 @@ import static indevo.industries.artillery.vfx.ArtyDraw.sstep;
 // combat side of the singularity artillery: the campaign hole with the same timeline, it drags ships, bends missiles and shots, then collapses
 public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect implements SingularityField.Host {
 
+    // real seconds from the shot to the hole opening, the lock phase of the timeline is stretched to fit
+    public static final float WARNING_SECONDS = 7f;
     public static final float HORIZON = 350f;
     public static final float PULL_MAX = 2f;
     public static final float CENTER_EASE = 60f;
@@ -41,7 +43,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         field.innerRing = HORIZON;
 
         // one mine on the centre: a ship inside gets one blocked arc toward the hole and every heading out stays free
-        mines.add(source, center, IndEvo_DangerMines.aiRange(PULL_RANGE));
+        mines.add(source, center, IndEvo_DangerMines.aiRange(COLLAPSE_RADIUS));
     }
 
     public static void spawn(ShipAPI source, WeaponAPI weapon, Vector2f center) {
@@ -62,7 +64,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     protected void tick(float amount) {
         if (weapon != null && field.elapsed < OPEN) field.origin.set(weapon.getLocation());
         float t0 = field.elapsed;
-        field.advance(amount, this, true);
+        field.advance(field.elapsed < OPEN ? amount * OPEN / WARNING_SECONDS : amount, this, true);
         if (t0 < OPEN && field.elapsed >= OPEN) openRipple();
 
         if (!collapsed) mines.update(COLLAPSE - field.elapsed);
