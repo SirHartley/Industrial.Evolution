@@ -59,7 +59,7 @@ public final class FogRenderer {
     private static final int PROBE_W = 64, PROBE_H = 16;
     // a clean edge reads 0 or 1 of 255, a corner hashed two ways jumps by about a third on average
     private static final int PROBE_JUMP = 12;
-    // in saves/common, written when the probe switched stable noise on, so a player who turns it off again keeps it off
+    // in saves/common, holds the probe result; the probe runs once per machine, so a player who turns stable noise off again keeps it off
     private static final String PROBE_FILE = "IndEvo_fogNoiseProbe.txt";
     private static final String AUTO_ENABLE_MESSAGE = "Your graphics driver draws fog with hard folds, so fog Driver Compatibility is now on (Industrial Evolution settings, Fog & Meteors)";
 
@@ -187,7 +187,7 @@ public final class FogRenderer {
 
         if (!stable && !probed) {
             probed = true;
-            if (noiseJumps(vert, frag) > 0 && autoEnableStableNoise()) stable = true;
+            stable = probeStableNoise(vert, frag);
         }
         stableNoise = stable;
 
@@ -258,13 +258,17 @@ public final class FogRenderer {
         return jumps;
     }
 
-    private static boolean autoEnableStableNoise() {
+    private static boolean probeStableNoise(String vert, String frag) {
+        if (Global.getSettings().fileExistsInCommon(PROBE_FILE)) return false;
+        int jumps = noiseJumps(vert, frag);
+        if (jumps < 0) return false;
         try {
-            if (Global.getSettings().fileExistsInCommon(PROBE_FILE)) return false;
-            Global.getSettings().writeTextFileToCommon(PROBE_FILE, "fog noise probe switched IndEvo_fog_stableNoise on");
+            Global.getSettings().writeTextFileToCommon(PROBE_FILE, jumps + " of " + PROBE_W * PROBE_H * 2 + " lattice edges jump");
         } catch (IOException e) {
             Global.getLogger(FogRenderer.class).warn("IndEvo fog: could not write " + PROBE_FILE, e);
         }
+        if (jumps == 0) return false;
+
         PlayerSettings.set(Setting.FOG_STABLE_NOISE, true);
         Global.getSector().getCampaignUI().addMessage(AUTO_ENABLE_MESSAGE, Misc.getTextColor(), "Driver Compatibility", "Fog & Meteors",
                 Misc.getHighlightColor(), Misc.getHighlightColor());
