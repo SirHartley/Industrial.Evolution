@@ -3,13 +3,14 @@ package indevo.industries.artillery.utils;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
+import com.fs.starfarer.api.impl.campaign.ids.Stats;
 import com.fs.starfarer.api.impl.campaign.terrain.HyperspaceTerrainPlugin;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
 
 import java.util.List;
 
-// fleet damage the way vanilla ExplosionEntityPlugin.applyDamageToFleet does it, without its shove and its CORONA_EFFECT_MULT (solar shielding)
+// fleet damage the way vanilla ExplosionEntityPlugin.applyDamageToFleet does it, without its shove
 public final class ArtilleryStrike {
 
     private ArtilleryStrike() {
@@ -17,11 +18,11 @@ public final class ArtilleryStrike {
 
     // fraction: vanilla explosion damage level, 0.1 low, 0.3 medium, 0.6 high, 0.9 extreme
     public static void damage(CampaignFleetAPI fleet, float fraction, String id, String desc) {
-        damage(fleet, fraction, 1f, id, desc);
+        damage(fleet, fraction, 1f, false, id, desc);
     }
 
-    // scale multiplies each strike after the STORM_MAX_STRIKE_DAMAGE cap, which flattens fraction for small ships
-    public static void damage(CampaignFleetAPI fleet, float fraction, float scale, String id, String desc) {
+    // scale and shielding (CORONA_EFFECT_MULT) multiply each strike after the STORM_MAX_STRIKE_DAMAGE cap, which flattens fraction for small ships
+    public static void damage(CampaignFleetAPI fleet, float fraction, float scale, boolean shielded, String id, String desc) {
         if (fleet == null || !fleet.isAlive() || fraction <= 0f || scale <= 0f) return;
         List<FleetMemberAPI> members = fleet.getFleetData().getMembersListCopy();
         if (members.isEmpty()) return;
@@ -51,6 +52,7 @@ public final class ArtilleryStrike {
 
             float strikeSupplies = (250f + suppliesPer100CR) * 0.5f * fraction;
             float strikeDamage = Math.min(strikeSupplies / suppliesPer100CR * (0.75f + (float) Math.random() * 0.5f), HyperspaceTerrainPlugin.STORM_MAX_STRIKE_DAMAGE) * scale;
+            if (shielded) strikeDamage *= shielding(member);
             if (strikeDamage <= 0) continue;
 
             float crDamage = Math.min(member.getRepairTracker().getBaseCR(), strikeDamage);
@@ -69,24 +71,34 @@ public final class ArtilleryStrike {
         }
     }
 
-    // hull fraction per second on random spots of every ship, stops at 1% hull like damage; adds the repair rate since repairs keep running, as burnCR adds recovery
+    // hull fraction per second times solar shielding on random spots of every ship, stops at 1% hull like damage; adds the repair rate since repairs keep running, as burnCR adds recovery
     public static void burnHull(CampaignFleetAPI fleet, float fractionPerSecond, float amount) {
         float days = Global.getSector().getClock().convertToDays(amount);
         for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
-            float loss = fractionPerSecond * amount;
+            float shielding = shielding(member);
+            if (shielding <= 0f) continue;
+
+            float loss = fractionPerSecond * amount * shielding;
             if (member.canBeRepaired()) loss += member.getRepairTracker().getRepairRatePerDay() * days;
             loss = Math.min(loss, member.getStatus().getHullFraction() - 0.01f);
             if (loss > 0f) member.getStatus().applyHullFractionDamage(loss);
         }
     }
 
-    // cr fraction per second of every ship; adds the recovery rate so recovery stops, as in a star corona
+    // cr fraction per second times solar shielding of every ship; adds the recovery rate so recovery stops, as in a star corona
     public static void burnCR(CampaignFleetAPI fleet, float fractionPerSecond, float amount, String id, String desc) {
         float days = Global.getSector().getClock().convertToDays(amount);
         for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
+            float shielding = shielding(member);
+            if (shielding <= 0f) continue;
+
             float recovery = member.getStats().getBaseCRRecoveryRatePercentPerDay().getModifiedValue();
-            float loss = Math.min(member.getRepairTracker().getBaseCR(), fractionPerSecond * amount + recovery * days * 0.01f);
+            float loss = Math.min(member.getRepairTracker().getBaseCR(), fractionPerSecond * amount * shielding + recovery * days * 0.01f);
             if (loss > 0f) member.getRepairTracker().applyCREvent(-loss, id, desc);
         }
+    }
+
+    private static float shielding(FleetMemberAPI member) {
+        return member.getStats().getDynamic().getValue(Stats.CORONA_EFFECT_MULT);
     }
 }
