@@ -10,6 +10,9 @@ Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
 Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
 
+Academy
+Fixed - Academy no longer blocks retrieving officers past the active duty limit (they join inactive)
+
 5.1.b - BETA
 General
 Adjusted - Express Delivery: offered after confirming a production order, can pay from storage
