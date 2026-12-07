@@ -11,7 +11,7 @@ Checked against Starsector 0.98a-RC8 and IE `cbdc2e1`.
 | [SETTINGS_REWORK.md](core/SETTINGS_REWORK.md) | Decisions behind the typed, cached settings model and Quick Settings; implemented, the current mechanism is in SETTINGS.md |
 | [MOD_INTEGRATION.md](MOD_INTEGRATION.md) | For other mod authors: pets, survey stories, traffic tags and whitelists; linked from the forum thread, keep it in sync with the code |
 | [NEW_FEATURES.md](NEW_FEATURES.md) | Plans for new features (fleet side quests, Catch.Release lockout); not implemented |
-| [TERRAIN_PLAN.md](TERRAIN_PLAN.md) | Plans for new terrain (black hole maelstroms, unstable fabric, solar ejections, currents, nanite drift, ion storms); not implemented |
+| [TERRAIN_PLAN.md](TERRAIN_PLAN.md) | Plans for new terrain (black hole maelstroms, unstable fabric, solar ejections, currents, nanite drift, ion storms) and campaign hazards (mine fields, static charge, gun nests); not implemented |
 | [UTILS.md](core/UTILS.md) | Shared helpers in `indevo/utils` |
 | [COMPATIBILITY.md](core/COMPATIBILITY.md) | Hard and optional mod dependencies and every integration |
 | [RULE_COMMANDS.md](dialogue/RULE_COMMANDS.md) | `rules.csv` layout and every rule command class |

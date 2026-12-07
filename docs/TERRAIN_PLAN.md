@@ -1,6 +1,6 @@
 # Industrial.Evolution terrain plan
 
-Tracking doc for new campaign terrain, kept like [NEW_FEATURES.md](NEW_FEATURES.md): numbered items, each with a status line, the plan and the open questions. Plan only, no code. Baseline: IE `dev` at `9d3e8c8` (2026-11-24), Catch.Release (CR) `master` at `37c1c37` (2026-11-09).
+Tracking doc for new campaign terrain and campaign hazards, kept like [NEW_FEATURES.md](NEW_FEATURES.md): numbered items, each with a status line, the plan and the open questions. Plan only, no code. Baseline: IE `dev` at `9d3e8c8` (2026-11-24), Catch.Release (CR) `master` at `37c1c37` (2026-11-09).
 
 - Engine facts: starsector-knowledge skill, Starsector 0.98.5a-RC4 sources (game jars 0.98.5a-RC7). Vanilla paths are relative to `com/fs/starfarer/api/`, IE paths to `jars/src/`.
 - Nothing here was tested in game. "Confirmed" means traced in code, "inferred" means a reasoned guess.
@@ -18,6 +18,9 @@ Every item below is a terrain plugin under a new package `indevo/exploration/<fe
 - Push and pull follow the vanilla corona wind and `WavefrontTerrainPlugin.applyEffect` (`impl/campaign/terrain/WavefrontTerrainPlugin.java:436-500`): a velocity nudge per frame plus a temporary burn modifier. Confirmed.
 - Effect category: `BaseTerrain.advance` applies only one terrain per effect category to a fleet per frame (memory key `$terrain_<category>`, `impl/campaign/terrain/BaseTerrain.java:94-106`). Each IE terrain here gets its own category (`IndEvo_<terrain>`) unless its item names another, so it never blocks a vanilla terrain and two overlapping clouds of one kind apply once. Confirmed.
 - AI flags: fleet AI reads only `AVOID_VERY_CAREFULLY`, `CR_DRAIN`, `TILE_BASED`, `EFFECT_DIMINISHED_WITH_RANGE`, `DANGEROUS_UNLESS_GO_SLOW` and `NOT_SUPER_DANGEROUS_UNLESS_GO_SLOW` (obf `campaign/ai/TacticalModule`), plus `BREAK_OTHER_ORBITS` (obf `campaign/CampaignState`). The other `TerrainAIFlags` do nothing. `AVOID_VERY_CAREFULLY` makes fleets steer round one circle on the terrain entity, radius `getMaxEffectRadius() + 200`; it cannot avoid a shape inside the terrain. Confirmed, same sources.
+
+- Hazards (1.9 to 1.12) are things a fleet runs into with nobody firing them, split off the artillery concepts (Philipp, 2026-12-03). They follow the rules above but are not all terrain plugins: a gun nest is a set of custom entities. Their package is `indevo/exploration/<feature>/`.
+- Mockups: live scenes exist for 1.5 and 1.9 to 1.12, see [section 4](#4-mockups). A mockup shows a look and a rule; its numbers are first guesses, not decisions.
 
 ## 1. Planned terrain
 
@@ -88,7 +91,7 @@ Plan:
 
 Philipp, on artillery concept A (Sunshot): "A is cool but not suitable for arty - move concept to the terrain thread for potential impl as coronal ejection / Supernova".
 
-Source: the artillery VFX mockup, section Sunshot (https://claude.ai/artifact/M3wVQxpbWfKyXM4HLdvgvR). Notes in project files `ie/artillery_vfx/SUNSHOT_HANDOFF.md`, scene `sun` and shaders `STAR` and `FLARE` in `ie/artillery_vfx/src/scenes3.js`. All numbers below are the mockup's first guesses, not decisions.
+Source: scene `sun` ([section 4](#4-mockups)), shaders `STAR` and `FLARE` in `src/scenes3.js`, notes in `SUNSHOT_HANDOFF.md` of the mockup folder. All numbers below are the mockup's first guesses, not decisions.
 
 What the mockup shows:
 
@@ -173,6 +176,95 @@ Plan:
 - Transponder flicker, player only: a lightning strike near the player's fleet with the transponder off turns the transponder ability on for 3 to 5 seconds, then off again. Nearby patrols see who it is, so a storm is a bad place to sneak.
 - Strikes are visual and sound only (Q29).
 
+### 1.9 Mine fields
+
+**Status: concept (Philipp, 2026-12-03). Mockup only, nothing built, not seen in game.**
+
+Philipp, on artillery concept 1 (Minelayer), 2026-12-02: "1 - good but may need to be more spread out. Napalm and concussive vfx rule". Later that day: "only napalm and concussive", mines "strewn around the player", "hefty shove so player can be shoved into other mines". 2026-12-03, on concepts 1, 6 and B: "the machine guns, the mines and the static charge / sticky bomb may be more fun as a general hazard and not as an artillery. remove them and put them into a new "Campaign Hazards" plan." 2026-12-07: "pull the terrain concepts (mines, sunburst, gun nests, static...) from the arty thread into this plan & keep the mockups for further reference".
+
+Mockup: scene `mines` ([section 4](#4-mockups)). It shows the artillery version: a station fires three canisters that scatter fourteen mines round the fleet. As a hazard the mines already lie there. Mines, rings, shove and cloud carry over.
+
+What IE has (confirmed, [MINEFIELDS](exploration/MINEFIELDS.md)):
+
+- Mine belts (`IndEvo_mine_belt`, `MineBeltTerrainPlugin`) are rings round a planet. Fleets hostile to the planet's market roll a hit chance per frame; the mines are not triggers. Slow, small fleets pass. A player interdiction pulse switches off the mines in range for `IndEvo_Minefield_disable_duration` (5 s, `InterdictionPulseAbilityListener`).
+- `IndEvo_mine_field` is a terrain row (`data/campaign/terrain.json:15`) with a disc plugin, `MineFieldTerrainPlugin`, that nothing spawns. Its own `params` field shadows the parent's, so the pulse listener would hit a null on it (inferred, MINEFIELDS.md Known issues).
+- The mine is the custom entity `IndEvo_mine` (`MineCustomEntityPlugin`: sprite, glow, glow colour per state). Untouched mines are stripped before saving and regrown on load (`ModPlugin.beforeGameSave`, tag `IndEvo_Mine`).
+- Shove: vanilla `ShoveFleetScript` (`impl/campaign/terrain/ShoveFleetScript.java`), used by the concussive consumable missile (`indevo/items/consumables/entities/ConcussiveMissileEntityPlugin.java:49`), and the stronger `ArtilleryThrowScript.throwFleet` of the concussive artillery (`indevo/industries/artillery/scripts/ArtilleryThrowScript.java:23`).
+- The burning cloud of the plasma artillery (the mockup's napalm) is `PlasmaField` (`indevo/industries/artillery/projectiles/PlasmaField.java`, [ARTILLERY](industries/ARTILLERY.md)).
+
+Plan (numbers from the mockup and the hazards plan next to it, all guesses):
+
+- A patch of live mines in open space with no owner: about 30 mines across 2500 units, 400 to 600 units apart, no pattern. Wider than the artillery volley (250 to 400), per "more spread out".
+- Two kinds only. A concussive mine throws the fleet about 650 units in a second, far enough to end in the next ring. A napalm mine leaves the burning cloud for about 7 s.
+- Each mine is its own trap: trigger ring of 150 units, always shown, trips on any fleet that touches it (Q37). This is the difference to the belt, which rolls dice.
+- A tripped mine is gone. The field grows one back every 3 days, about 30 s (Q39).
+- Counterplay: the rings are always shown, so the field is a route problem that a careful fleet can thread. An interdiction pulse switches off the mines in range for 5 s, the belt rule. Or lead a pursuer through it.
+- Where: across the approach to something worth taking. Arsenal stations that do not orbit a planet (those in orbit already get a belt, [STATIONS](exploration/STATIONS.md)), old battle debris, caches.
+
+Build notes (inferred):
+
+- Fix and reuse `MineFieldTerrainPlugin` for placement, the disc, the tooltip and the save stripping. The per mine trigger is new: a distance check of the fleets in the field against its mines, only in the player's location (section 0). Vanilla has no callback for "fleet near entity", so this is a scan; keep it to fleets inside the terrain.
+- Throw through `ArtilleryThrowScript.throwFleet`, cloud through a single pool of `PlasmaField`. Whether `PlasmaField` can run one pool without its volley is not checked.
+- NPC fleets cannot dodge single mines (section 0), so they either avoid the whole field or fly in (Q38).
+- Naming: the napalm artillery became "plasma artillery" (Philipp, 2026-12-06). Whether the mine follows is not asked.
+
+### 1.10 Static charge
+
+**Status: concept (Philipp, 2026-12-03). Mockup only, nothing built, not seen in game.**
+
+Philipp, on artillery concept B, 2026-12-02: "B is cool but we shelve it for now". 2026-12-03: a general hazard, not artillery (quote under 1.9).
+
+Mockup: scene `static` ([section 4](#4-mockups)). It shows the artillery version: a shell tags the fleet. No scene shows a pocket yet. The carried charge, the feelers and the bolt carry over.
+
+Plan (all guesses):
+
+- Pockets of static drift in space and crackle faintly. A fleet that flies through one picks up the charge and it sticks.
+- The fleet carries it for 8 s while the field round it grows, then it grounds into the nearest thing within 900 units.
+- Targets: another fleet is interdicted for 5 s. A rock is broken. A mine in range is tripped from a safe distance (1.9) and a turret in range is knocked out for a few seconds (1.11); these two tie the hazards together. With nothing in range the carrier takes it (Q45).
+- NPC fleets pick up charges too, so a pursuer can bring one to you (Q37).
+- Counterplay: stay out of the pockets, or pick one up on purpose and carry it to something you want hit within 8 s.
+- Where: debris fields, magnetic fields and round ion storms. An ion storm strike that leaves this charge on the fleet would give 1.8 a bite without new damage rules (Q44, Q29).
+
+Build notes (inferred unless marked):
+
+- The charge is one script on the fleet, like `MineImpact` (`indevo/exploration/minefields/MineImpact.java`).
+- Interdict: `ECMExplosion.interdictTarget` (`indevo/industries/artillery/projectiles/ECMExplosion.java:166`), 5 s with the missile stun stacking (confirmed, [ARTILLERY](industries/ARTILLERY.md)).
+- Rocks are IE meteors (`IndEvo_MeteorSwarm`), broken the way artillery blasts break them: `$missile_bonked` on the rock (confirmed, ARTILLERY.md Contracts).
+- Look: the mockup's `ION` filament shader (`src/fxlib.js`) for the field and re-rolled line bolts for the feelers and the bolt. Port like the fog shader.
+- A pocket is either a small terrain of its own or only a strike effect of the ion storm (Q44).
+
+### 1.11 Gun nests (sentry batteries)
+
+**Status: concept (Philipp, 2026-12-03). Mockup only, nothing built, not seen in game.**
+
+Philipp, on artillery concept 6 (Machine gun), 2026-12-02: "6 awesome, but needs work because it's not very dodgeable atm and needs some kind of counterplay - "ammo relays" that you can dismantle to have the turrets run out of rounds? With the arty shooting ammo packs at the ammo relays, which themselves are near the turrets and supply them? Would have to cluster the turrets". 2026-12-03: a general hazard, not artillery (quote under 1.9). 2026-12-07 he calls them "gun nests".
+
+Mockup: scene `gun` ([section 4](#4-mockups)). It shows the artillery version: a station lobs ammo packs at the relay. As a hazard there is no station and the relay lives off its own stock. Turrets, lock line, bursts, magazines and the dismantle carry over.
+
+Plan (all guesses):
+
+- A derelict gun cluster that guards something: three turrets round one ammo relay, covering about 1600 units.
+- A turret tracks slowly, locks for 0.45 s with a bright line, then fires 10 rounds down that frozen line. A magazine holds 30 rounds, shown as a ring on the turret, and reloads from the relay, whose stock shows as crates.
+- The relay holds six reloads and makes one new crate every 3 days, about 30 s (Q41). A cluster can be bled dry in one visit and is armed again the next time.
+- Counterplay: step off the lock line and the burst passes behind you. Bait bursts from long range until magazines and crates are gone. Or dismantle the relay: the turrets fire what they have left and go dry for good.
+- Where: next to things worth taking, such as IE's derelict laboratories and arsenals ([STATIONS](exploration/STATIONS.md)), ruins and caches. Not at artillery stations.
+- With the other hazards: a concussive mine can throw a fleet into a lock line, a static charge knocks a turret out.
+
+Build notes (inferred unless marked):
+
+- The most new work of the hazards: turret and relay need sprites and custom entities, the mockup's are placeholders. One entity plugin per turret runs tracking, lock and burst, only in the player's location. Tracers are two streak sprites and a glow, no shader.
+- Dismantle: a dialog option on the relay like the watchtower hack, which is the vanilla objective hack with IE rules rows (`cob_hackPrompt_watchtower`, `data/campaign/rules.csv`, confirmed). A dialog pauses the campaign (inferred, not traced), so the dismantle has no timer of its own; the risk is the approach under fire (Q43).
+- Precedent for a destroyable guard with loot: the drone nest (`IndEvo_DroneNest`, `DroneNetScript.createNestDrops`, [ARTILLERY](industries/ARTILLERY.md)). The name "nest" is taken by it in code and player text, so this one needs its own id and name.
+- What a round does is open (Q43). NPC fleets cannot dodge a lock line (section 0, Q38).
+
+### 1.12 Curtain (benched divider): parked
+
+**Status: parked. Benched as artillery (Philipp, 2026-12-03), not asked for as terrain. Mockup only.**
+
+Philipp, on the artillery concept Divider, 2026-12-02: "divider - awesome, ngl, no notes. VFX seems rather staticy and may need work." 2026-12-03: "bench the divider for now it's a cool effect but not interesting enough for an arty".
+
+Kept here so the scene is not lost: scene `wall` ([section 4](#4-mockups)). Two pylons link into a curtain for 9 s. The rule is one line: burn 4 or less passes, anything faster bounces. It works on every fleet without special cases, and NPC fleets do not need to path round it. As a hazard the pylons would stand between two points and the curtain would cycle. No plan beyond that until Q47 is answered.
+
 ## 2. Open questions
 
 Each has a recommended answer.
@@ -205,7 +297,7 @@ Each has a recommended answer.
 26. Nanites: NPC fleets repaired too, with no cargo cost (recommended), or player only?
 27. Ion storms: blocked abilities. Recommended Go Dark, Sustained Burn, Emergency Burn, Sensor Burst and Interdiction Pulse. Not Transverse Jump, so there is always a way out, and not IE consumables.
 28. Ion storms: transponder flicker for the player only (recommended), or a short detected range spike for every fleet instead?
-29. Ion storms: harmless apart from the blocks and flicker (recommended), or a small CR loss per strike?
+29. Ion storms: harmless apart from the blocks and flicker (recommended), or a small CR loss per strike? A third option since 1.10: a strike leaves a static charge on the fleet (Q44).
 30. Nanite drift and ion storms: reuse the fog code for cloud shape and drift (`FogNoise` and `FogGrid.Shape` in `indevo/exploration/fog/sim/`, the seeded mask and curl), each with its own lighter renderer and no fluid solver (recommended), reuse the whole fog grid and shader with another colour, or write own code? Not answered in the fog thread.
 31. Currents on the map: hidden (recommended, they are found by flying), a faint line once the player has ridden one, or always shown like vanilla streams?
 32. Flares: front shape. The fast front in every direction with planet shadows as the only cover, from the Sunshot mockup (recommended, one clear thing to do and it reads at a glance), the slow arc cloud of the first plan, or both as a small and a large event of one terrain?
@@ -213,6 +305,17 @@ Each has a recommended answer.
 34. Supernova: park it and build the ejection first (recommended; it needs calls on what is left of the star, planets and markets), or plan it now as a rare one time event in uninhabited systems?
 35. Flares: shadow shape. Vanilla wedge from `RangeBlockerUtil`, widening with distance (recommended, all planets for free and the same rule as pulsar beams), or the mockup's parallel band behind each planet?
 36. Flares, fast front: hit effect. Storm strike plus outward push, burn cut and sensors out for 6 s (recommended), or the mockup's lighter hit without hull damage?
+37. Hazards (1.9 to 1.11): hit every fleet in the player's location (recommended, so they can be used on pursuers), or the player only?
+38. Hazards: NPC fleets. Fleet AI avoids one circle per terrain and nothing finer (section 0). Recommended: NPC fleets avoid the whole mine field and the whole gun nest (`AVOID_VERY_CAREFULLY`). Whether a fleet that is chasing the player follows them in is not checked. Alternative: no flag, they blunder in.
+39. Mine field: grows one mine back per 3 days (recommended, the field stays a place), or a cleared field is gone for good?
+40. Mine field: mix and chains. Recommended about 3 concussive to 4 napalm (the scene's 6 to 8) and a blast never trips its neighbours, only fleets and a static bolt do. In the all concussive scene seven of fourteen mines go off in one run, so the share of concussive mines needs a cap.
+41. Gun nest: with no station, the relay refills slowly (recommended, one crate per 3 days), never, or by a supply drone that can be shot down?
+42. Gun nest: what dismantling the relay pays. Recommended: loot on the scale of the drone nest (a few Relic Components and salvage), my guess. Alternative: nothing but the silenced guns.
+43. Gun nest: what a round does and how the dismantle works. Recommended: a burst that connects is one storm strike (section 0) on one ship, not one per round, and the dismantle is a dialog option with no timer. The mockup's dismantle takes about 2 s under fire, which a dialog cannot show.
+44. Static charge: pockets of its own, a strike effect of the ion storms (1.8), or both? Recommended: the ion storm strike first (no new terrain), pockets later if it plays well.
+45. Static charge: what the carrier takes with nothing in range. Recommended: the same 5 s interdict. Alternative: a CR hit.
+46. Hazard mockups: redo the three scenes with no station in them now, or only when a hazard is picked to be built (recommended, the looks carry over)?
+47. Curtain (1.12): take the benched divider into the plan as a hazard, or leave it parked (recommended until asked)?
 
 ## 3. Suggested order
 
@@ -223,4 +326,26 @@ Each has a recommended answer.
 5. Black hole maelstroms (1.2): reuses IE meteors; comes after the rogue asteroids work (NEW_FEATURES.md 1.4), whose warning path fix makes the renderer take reports only from rocks on its own arc, so whirlpool rocks never light up a swarm's path. The orbit movement inside a whirlpool is still a new module here.
 6. Unstable fabric (1.4): own heightmap, shader and jump handling.
 
+
+Hazards, after or between the terrain above:
+
+1. Mine fields (1.9): terrain row, mine entity and pulse rule exist; throw and cloud come from the artillery types.
+2. Static charge (1.10): one script and one effect; it wants the mines to ground into and ion storms (1.8) to come from.
+3. Gun nests (1.11): new entities, sprites and a dialog, so last.
+
 Each step: feature doc, ARCHITECTURE.md row, settings, changelog, live test by Philipp.
+
+## 4. Mockups
+
+Live WebGL scenes from the artillery concept work, kept as the reference for the looks. Mockups only: vanilla textures are stand ins, nothing ran in the game. Every scene is the artillery version of 2026-12-03, so most still show a station firing (Q46).
+
+- Page: https://claude.ai/artifact/TUD9Y8xjagsbuuAVXdicy6 ("Terrain Hazard Mockups"), the five scenes below with far and near view, a Low Fidelity switch and a time scrubber.
+- Source: project files `ie/terrain_mockups/` (`NOTES.md` has the build steps). It is a copy; the artillery work keeps its own in `ie/artillery_vfx/` and on https://claude.ai/artifact/M3wVQxpbWfKyXM4HLdvgvR, whose "Campaign hazards" tab held the first hazards plan.
+
+| Item | Scene id | Scene file | Shaders and drawing |
+|---|---|---|---|
+| 1.5 Solar flares, fast front | `sun` | `src/scenes3.js` | `STAR`, `FLARE` in the scene file |
+| 1.9 Mine fields | `mines` | `src/scenes1.js` | IE mine sprites, rings as lines, the napalm cloud shader, shock shells |
+| 1.10 Static charge | `static` | `src/scenes3.js` | `ION` in `src/fxlib.js`, line bolts |
+| 1.11 Gun nests | `gun` | `src/scenes3.js` | Streak sprites, lock line, placeholder turret and relay art |
+| 1.12 Curtain | `wall` | `src/scenes3.js` | Curtain shader on one quad, line bolts |
