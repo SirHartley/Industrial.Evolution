@@ -28,6 +28,19 @@ uniform vec4 uWarp[4];
 uniform float uWarpP[4];
 uniform float uWN;
 
+#ifdef IE_STABLE_NOISE
+uniform sampler2D uNoise;
+
+// four lattice corners per texel from FogNoise.packLattice, nearest filtered: no float hash a driver can round differently per corner
+float n(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec4 c = texture2D(uNoise, (i + 0.5) / 256.0);
+	return mix(mix(c.r, c.g, u.x), mix(c.b, c.a, u.x), u.y);
+}
+#else
+// chaotic in its input: a driver that rounds i + 1 differently per call gives neighbouring cells different corners, see IE_STABLE_NOISE
 float h(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -40,6 +53,7 @@ float n(vec2 p) {
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1.0, 0.0)), u.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), u.x), u.y);
 }
+#endif
 
 float fbm(vec2 p) {
 	float s = 0.0;
