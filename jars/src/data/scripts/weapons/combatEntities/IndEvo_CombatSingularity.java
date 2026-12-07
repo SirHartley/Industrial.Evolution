@@ -10,6 +10,7 @@ import org.dark.shaders.distortion.RippleDistortion;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.Color;
+import java.util.ArrayList;
 
 import static indevo.industries.artillery.projectiles.SingularityField.*;
 import static indevo.industries.artillery.vfx.ArtyDraw.sstep;
@@ -24,9 +25,9 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     public static final float CENTER_EASE = 60f;
     public static final float PULL_ACCEL = 260f;
     public static final float SHOT_PULL_MULT = 1.5f;
-    public static final float COLLAPSE_RADIUS = 400f;
+    public static final float COLLAPSE_RADIUS = 600f;
     public static final float COLLAPSE_DAMAGE = 4000f;
-    public static final float COLLAPSE_MIN_DAMAGE = 1500f;
+    public static final float COLLAPSE_MIN_DAMAGE = 1000f;
     public static final float FLING_RANGE = 1500f;
     // pull taken by hulks by hull size: fighter, frigate, destroyer, cruiser, capital
     public static final float[] PULL_MULT = {1.4f, 1f, 0.8f, 0.6f, 0.45f};
@@ -138,17 +139,23 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         CombatEngineAPI engine = Global.getCombatEngine();
         Vector2f c = field.center;
 
-        DamagingExplosionSpec spec = new DamagingExplosionSpec(0.3f, COLLAPSE_RADIUS, COLLAPSE_RADIUS * 0.5f, COLLAPSE_DAMAGE, COLLAPSE_MIN_DAMAGE,
+        DamagingExplosionSpec spec = new DamagingExplosionSpec(0.3f, COLLAPSE_RADIUS, HORIZON, COLLAPSE_DAMAGE, COLLAPSE_MIN_DAMAGE,
                 CollisionClass.PROJECTILE_FF, CollisionClass.PROJECTILE_FIGHTER, 2f, 4f, 0.6f, 0, new Color(200, 140, 255, 0), new Color(150, 110, 255, 0));
         spec.setDamageType(DamageType.ENERGY);
         spec.setShowGraphic(false);
-        engine.spawnDamagingExplosion(spec, source, c, false);
+        DamagingProjectileAPI blast = engine.spawnDamagingExplosion(spec, source, c, false);
 
-        for (ShipAPI s : engine.getShips()) {
+        for (ShipAPI s : new ArrayList<>(engine.getShips())) {
             if (isImmune(s)) continue;
             float d = Misc.getDistance(c, s.getLocation());
-            if (d >= FLING_RANGE) continue;
-            push(s, c, SHOVE[sizeIndex(s)] * (1f - d / 1700f));
+            if (d < HORIZON && !s.isPhased() && !s.isHulk()) {
+                // inside the horizon shields don't help, the explosion skips the ship so it is hit once
+                if (blast != null) blast.addDamagedAlready(s);
+                float in = Math.min(d, s.getCollisionRadius() * 0.5f);
+                Vector2f at = d < 1f ? new Vector2f(c) : new Vector2f(s.getLocation().x + (c.x - s.getLocation().x) / d * in, s.getLocation().y + (c.y - s.getLocation().y) / d * in);
+                engine.applyDamage(s, at, COLLAPSE_DAMAGE, DamageType.ENERGY, 0f, true, false, source, true);
+            }
+            if (d < FLING_RANGE) push(s, c, SHOVE[sizeIndex(s)] * (1f - d / 1700f));
         }
 
         RippleDistortion r = new RippleDistortion(c, Misc.ZERO);
