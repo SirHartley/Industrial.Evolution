@@ -9,7 +9,7 @@ import com.fs.starfarer.api.util.WeightedRandomPicker;
 
 import java.util.List;
 
-// fleet damage the way vanilla ExplosionEntityPlugin.applyDamageToFleet does it, without its shove
+// fleet damage the way vanilla ExplosionEntityPlugin.applyDamageToFleet does it, without its shove and its CORONA_EFFECT_MULT (solar shielding)
 public final class ArtilleryStrike {
 
     private ArtilleryStrike() {

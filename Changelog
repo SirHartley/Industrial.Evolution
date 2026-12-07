@@ -6,10 +6,14 @@ Adjusted - Combat Singularity Artillery: warning before the hole opens 4.2s -> 7
 Adjusted - Plasma Artillery: burn 15% -> 7.5% hull and CR per second
 Adjusted - Singularity Artillery station: fire effect centred, missile style vent
 Adjusted - Missile Artillery now only spawns in systems with a Remnant station (new game)
+Adjusted - Mortar and Railgun Artillery now ignore solar shielding
 Fixed - Combat Singularity Artillery collapse now properly damages ships caught in the hole
 Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
 Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
+
+Consumables
+Adjusted - CM-8 Hellstorm Missile now ignores solar shielding
 
 5.1.b - BETA
 General
