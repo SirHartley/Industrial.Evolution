@@ -34,6 +34,8 @@ public final class FogRenderer {
     public static final float NEBULA_DARK = 0.28f;
     public static final float NEBULA_LIGHT = 0.9f;
     public static final float NEBULA_LIGHT_WHITE = 0.3f;
+    // border cells are held at the rest mask, the quad stops this many cells inside the window
+    public static final int EDGE_CELLS = 2;
     public static final int MAX_HOLES = 48;
     public static final int MAX_SUNS = 3;
     public static final int MAX_RINGS = 32;
@@ -137,7 +139,7 @@ public final class FogRenderer {
     // divisor 1 draws at screen resolution, above 1 draws smaller when the gpu has framebuffers
     public static void render(FogGrid grid, Vector2f anchor, ViewportAPI viewport, float[] holes, int holeCount, float time, float[][] colours,
                               float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount, float[] warps, int warpCount, int divisor) {
-        float inset = grid.cell * 2f;
+        float inset = grid.cell * EDGE_CELLS;
         float x0 = Math.max(anchor.x + grid.ox + inset, viewport.getLLX());
         float y0 = Math.max(anchor.y + grid.oy + inset, viewport.getLLY());
         float x1 = Math.min(anchor.x + grid.ox + grid.size - inset, viewport.getLLX() + viewport.getVisibleWidth());
