@@ -137,13 +137,13 @@ vec2 warp(vec2 q) {
 }
 
 #ifdef IE_NOISE_PROBE
-// FogRenderer.noiseJumps: one lattice edge per pixel, the noise just below and just above it must match. a jump is a corner the two cells hash differently
+// FogRenderer.noiseJumps: one lattice edge per pixel, the noise just below and just above it must match. a jump is a corner the two cells hash differently. b and a mark a drawn pixel
 void main() {
 	vec2 c = floor(gl_FragCoord.xy);
 	vec2 i = vec2(c.x * 61.0 - 1950.0 + c.y * 7.0, c.y * 233.0 - 1860.0 + c.x * 3.0);
 	float jx = abs(n(vec2(i.x + 0.998, i.y + 0.37)) - n(vec2(i.x + 1.002, i.y + 0.37)));
 	float jy = abs(n(vec2(i.x + 0.61, i.y + 0.998)) - n(vec2(i.x + 0.61, i.y + 1.002)));
-	gl_FragColor = vec4(jx, jy, 0.0, 1.0);
+	gl_FragColor = vec4(jx, jy, 1.0, 1.0);
 }
 #else
 void main() {
