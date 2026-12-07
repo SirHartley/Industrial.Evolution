@@ -59,7 +59,7 @@ Chain: `placeRuinedInfrastructure -> condition on planet -> colonized -> Derelic
 - `RuinedInfrastructure.startUpgrading` sets `upgradeId` to the CSV upgrade (`IndEvo_ChamelionIndustry`) and `buildTime = target build time * IndEvo_DerInfraBuildRed` (`RuinedInfrastructure.java:67`). A running restoration keeps that time when the setting changes.
 - `finishBuildingOrUpgrading` removes `IndEvo_ChamelionIndustry` and itself, adds the stored target and calls its `finishBuildingOrUpgrading` (`:83`).
 - `notifyBeingRemoved` removes the condition.
-- AI markets (`triggerUpgradeForAI`, `RuinedInfrastructure.java:98`, from `apply` on every economy step): not already restoring, a stored target, size above 4, faction owns more than 2 markets, the `IndEvo_ChamelionIndustry` instance (the target) is buildable and, for an industry target, a slot is free.
+- AI markets (`triggerUpgradeForAI`, `RuinedInfrastructure.java:98`, from `apply` on every economy step): not already restoring, a stored target, size above 4, faction owns more than 2 markets, the `IndEvo_ChamelionIndustry` instance (the target) is buildable and, for an industry target, a slot is free (`MiscIE.hasIndustrySlotFor`).
 
 ### Decivilization
 

@@ -1048,12 +1048,8 @@ public class PetStatusManager extends BaseCampaignEventListener implements Econo
         find.group = Drops.BASIC;
         find.value = PetConstants.SCAVENGER_FIND_VALUE;
 
-        DropData rare = new DropData();
-        rare.group = PetConstants.SCAVENGER_RARE_GROUP;
-        rare.chances = 1;
-
         float mult = 1f + pet.getTalentValue(PetHullmod.SCAVENGER) * 0.01f;
-        CargoAPI found = SalvageEntity.generateSalvage(random, mult, 1f, 1f, 1f, List.of(find), List.of(rare));
+        CargoAPI found = SalvageEntity.generateSalvage(random, mult, 1f, 1f, 1f, List.of(find), null);
         if (found.isEmpty()) return;
 
         loot.addAll(found);

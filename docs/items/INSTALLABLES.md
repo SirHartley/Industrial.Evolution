@@ -23,7 +23,7 @@ There are two install paths. Items in vanilla style (VPCs, Logistics Core, Neuro
 | `indevo/items/memory/VPCCommodityRepo.java` | VPC commodity and package tables from `vpc_commodities.csv` and `vpc_packages.csv`, session cached |
 | `indevo/items/ForgeTemplateItemPlugin.java` | `GenericSpecialItemPlugin` for `IndEvo_ForgeTemplate`: name, price, drop resolve (`pickShip`), the item data format and its helpers (`createForgeTemplate`, `getHullId`, `getCharges`, `getVariant`, `useCharge`), quality, print defects |
 | `indevo/items/EmptyForgeTemplateItemPlugin.java` | `GenericSpecialItemPlugin` for `IndEvo_DegForgeTemplate`, `IndEvo_EmptForgeTemplate`; tooltip hint depends on sector memory `$IndEvo_ResLab`, `$IndEvo_HullDecon` |
-| `indevo/items/AmbassadorItemPlugin.java` | Cargo plugin for `IndEvo_amb`: name and tooltip from the person the item data names (`AmbassadorItemHelper`) |
+| `indevo/items/AmbassadorItemPlugin.java` | Cargo plugin for `IndEvo_amb`: name and tooltip from the person the item data names (`AmbassadorItemHelper`); null data shows a mock silhouette person |
 | `indevo/items/memory/ItemPayloadMemory.java` | Item payloads in sector memory `$IndEvo_itemPayloads`: `add`, `put`, `get`, `contains`, `remove` by key |
 | `indevo/items/listeners/SpecialItemDropsListener.java` | `ShowLootListener`: adds IE drop groups to salvage loot |
 | `indevo/items/listeners/VPCLootResolver.java` | `ShowLootListener`: rolls VPCs without valid data in any loot (Historian, tag drop rows of other mods) |

@@ -36,6 +36,8 @@ public class MiscIE {
 
     public static final Logger log = Global.getLogger(MiscIE.class);
 
+    private static boolean countingIndustries = false;
+
     public static CargoAPI getPlayerCargo(){
         return Global.getSector().getPlayerFleet().getCargo();
     }
@@ -644,6 +646,26 @@ public class MiscIE {
         return onlyOne;
     }
 
+    public static boolean isOverIndustryLimitOnNpcMarket(MarketAPI market) {
+        if (countingIndustries || market == null || market.isPlayerOwned() || market.getFaction() == Global.getSector().getPlayerFaction()) return false;
+
+        // getNumIndustries calls isIndustry, which calls this again
+        countingIndustries = true;
+        try {
+            return Misc.getNumIndustries(market) > Misc.getMaxIndustries(market);
+        } finally {
+            countingIndustries = false;
+        }
+    }
+
+    public static boolean hasIndustrySlotFor(MarketAPI market, String industryId) {
+        if (!market.instantiateIndustry(industryId).isIndustry()) return true;
+
+        // privateer base takes two slots, see PrivateerIndustrySlotPatch
+        int needed = Ids.PIRATEHAVEN.equals(industryId) ? 2 : 1;
+        return Misc.getNumIndustries(market) + needed <= Misc.getMaxIndustries(market);
+    }
+
     public static boolean systemHasIndustry(String id, StarSystemAPI system, FactionAPI faction) {
         boolean present = false;
 
@@ -798,6 +820,11 @@ public class MiscIE {
         }
 
         return shipIdSet;
+    }
+
+    // nexerelin MercFleetGenPlugin.MERC_BUFF_ID, the company takes these ships back when the contract ends
+    public static boolean isNexMercShip(FleetMemberAPI member) {
+        return member.getBuffManager().getBuff("nex_mercBuff") != null;
     }
 }
 	

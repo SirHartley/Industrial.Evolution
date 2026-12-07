@@ -30,6 +30,9 @@ public class VariableExplosionEntityPlugin extends ExplosionEntityPlugin {
         // set for artillery shells, null for every other explosion
         public String artilleryType;
         public boolean remote;
+        // damage every fleet whose edge is inside radius at spawn, vanilla only reaches fleet centres inside the particle cloud
+        public boolean instantDamage;
+        public SectorEntityToken exemptFleet;
 
         public VariableExplosionParams(String sound, boolean withBlastwave, float damageMult, Color color, LocationAPI where, Vector2f loc, float radius, float durationMult) {
             super(color, where, loc, radius, durationMult);
@@ -108,6 +111,29 @@ public class VariableExplosionEntityPlugin extends ExplosionEntityPlugin {
         blastwaveRadius = params.radius * 1.5f;
         blastwaveDuration = 0.1f + 0.3f * durMult;
 
+        if (params.instantDamage) applyInstantDamage(params);
+    }
+
+    private void applyInstantDamage(VariableExplosionParams params) {
+        if (params.damage == null || params.damage == ExplosionFleetDamage.NONE) return;
+
+        // init runs inside the entity constructor, before the caller sets the location
+        entity.setLocation(params.loc.x, params.loc.y);
+
+        for (CampaignFleetAPI fleet : params.where.getFleets()) {
+            if (fleet == params.exemptFleet) continue;
+
+            float edgeDist = Math.max(0f, Misc.getDistance(fleet.getLocation(), params.loc) - fleet.getRadius());
+            if (edgeDist > params.radius) continue;
+
+            damagedAlready.add(fleet.getId());
+            applyDamageToFleet(fleet, Math.max(0.1f, 1f - edgeDist / params.radius));
+        }
+    }
+
+    @Override
+    public void applyDamageToFleets() {
+        if (!getVariableParams().instantDamage) super.applyDamageToFleets();
     }
 
     public void advance(float amount) {

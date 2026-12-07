@@ -190,6 +190,7 @@ public final class ArtilleryChecks {
         float heat;
         int particles;
         boolean venting;
+        boolean beaming;
         float ventTime;
         float ventStart = -1f;
         float lastShotBeforeVent = -1f;
@@ -220,6 +221,7 @@ public final class ArtilleryChecks {
             frames++;
             Object e = effect(station);
             if (e != null) {
+                Object prev = effect;
                 effect = e;
                 sawEffect = true;
                 idle = false;
@@ -230,6 +232,11 @@ public final class ArtilleryChecks {
                 for (Object flash : (List<?>) ReflectionUtils.get("flashes", e)) {
                     if (flashes.add(flash)) shotTimes.add(t);
                 }
+                // beam profiles add no flash, the beam start is the shot
+                boolean beam = (Boolean) ReflectionUtils.get("beaming", e);
+                // a recreated effect that is already beaming is the same shot
+                if (beam && !beaming && e == prev) shotTimes.add(t);
+                beaming = beam;
                 venting = (Boolean) ReflectionUtils.get("venting", e);
                 ventTime = f(e, "ventTime");
                 heat = f(e, "heat");

@@ -34,7 +34,7 @@ One doc per feature. Every IE industry id is mapped to its class and doc in the 
 | | [ENGINEERING_HUB](industries/ENGINEERING_HUB.md) | Reverse engineering of hulls | `industries/engineeringhub` |
 | | [MUSEUM](industries/MUSEUM.md) | Ship exhibits, parade fleets | `industries/museum` |
 | | [ORBITAL_WORKS_SLOT](industries/ORBITAL_WORKS_SLOT.md) | Relic Lattice Work: extra S-mod slot at vanilla Orbital Works | `industries/orbitalworks` |
-| | [PETS](industries/PETS.md) | Pet shop, pets, pet management ability | `industries/petshop`, `abilities/pets` |
+| | [PETS](industries/PETS.md) | Pet shop, pets, pet management ability, codex category | `industries/petshop`, `abilities/pets` |
 | | [PRIVATEER](industries/PRIVATEER.md) | Privateer base raids | `industries/privateer` |
 | | [RAT_SETTLEMENTS](industries/RAT_SETTLEMENTS.md) | IE facilities for RAT settlements, Engineering Annex panel | `industries/ratsettlement` |
 | | [RELAY](industries/RELAY.md) | Military and interstellar relays, fleet size sharing | `industries/relay` |
@@ -98,20 +98,21 @@ One doc per feature. Every IE industry id is mapped to its class and doc in the 
 
 | Hook | What IE does | Line |
 |---|---|---|
-| `onApplicationLoad()` | `PlayerSettings.install()` first ([SETTINGS](core/SETTINGS.md#reading-a-setting)); GraphicsLib `ShaderLib.init()`, light and texture CSVs from `data/lights/`; `SpecialItemEffectsRepo.addItemEffectsToVanillaRepo()` | `utils/ModPlugin.java:116` |
-| `onAboutToStartGeneratingCodex()` | Preloads the nanites icon texture | `:132` |
-| `onNewGame()` | `PlayerSettings.reload()`: picks up the new game settings panel | `:279` |
-| `onNewGameAfterEconomyLoad()` | One-time world generation (chain below) | `:285` |
-| `onGameLoad(newGame)` | `PlayerSettings.install()` first, then every-load registration and fixes (chain below) | `:146` |
-| `beforeGameSave()` | `SkillshotFramework.reset()` (cancels aiming, releases the cross mod lock); removes untouched mine entities from their locations | `:312` |
-| `afterGameSave()`, `onGameSaveFailed()` | Puts the removed mines back | `:337`, `:342` |
-| `pickMissileAI()` | `IndEvo_mortarProjectileAI`, `IndEvo_missileProjectileAI` at `MOD_SPECIFIC` ([COMBAT](core/COMBAT.md)) | `:372` |
+| `onApplicationLoad()` | `PlayerSettings.install()` first ([SETTINGS](core/SETTINGS.md#reading-a-setting)); GraphicsLib `ShaderLib.init()`, light and texture CSVs from `data/lights/`; `SpecialItemEffectsRepo.addItemEffectsToVanillaRepo()` | `utils/ModPlugin.java:137` |
+| `onAboutToStartGeneratingCodex()` | Preloads the nanites icon texture | `:153` |
+| `onCodexDataGenerated()` | `PetCodex.install()`: codex category Pets ([PETS](industries/PETS.md#codex)); once per game start against a throwaway sector and again on a dev mode Ctrl+R codex rebuild, so idempotent | `:167` |
+| `onNewGame()` | `PlayerSettings.reload()`: picks up the new game settings panel | `:305` |
+| `onNewGameAfterEconomyLoad()` | One-time world generation (chain below) | `:311` |
+| `onGameLoad(newGame)` | `PlayerSettings.install()` first, then every-load registration and fixes (chain below) | `:173` |
+| `beforeGameSave()` | `SkillshotFramework.reset()` (cancels aiming, releases the cross mod lock); removes untouched mine entities from their locations | `:338` |
+| `afterGameSave()`, `onGameSaveFailed()` | Puts the removed mines back | `:363`, `:368` |
+| `pickMissileAI()` | `IndEvo_mortarProjectileAI`, `IndEvo_missileProjectileAI`, `IndEvo_concussiveProjectileAI`, `IndEvo_dangerMineAI` at `MOD_SPECIFIC` ([COMBAT](core/COMBAT.md)) | `:398` |
 
-New game, once (`:288` to `:304`):
+New game, once (`:314` to `:330`):
 
 `LocatorSystemRatingUpdater.updateAllSystems -> RuinsManager.forceCleanCoreRuins -> NewGameIndustryPlacer.run -> ArtilleryStationPlacer.placeDerelictArtilleries -> placeCoreWorldArtilleries -> GachaStationSpawner.spawn -> createAcademyMarket -> [IndEvo_Enable_Derelicts] DerelictStationPlacer.init -> IndEvo_SalvageSpecialAssigner.init -> spawnMineFields -> DerelictInfrastructurePlacer.placeRuinedInfrastructure -> RuinsManager.placeIndustrialRuins`
 
-Every load (`:153` to `:173`):
+Every load (`:174` to `:198`):
 
 `createAcademyMarket -> setListenersIfNeeded -> setScriptsIfNeeded -> IndustrySubmarkets.removeOrphans -> ResourceConditionApplicator.applyResourceConditionToAllMarkets -> loadTransientMemory -> OrbitFocus.removeUnusedOrbitFoci -> addTypePrefaceToIndustrySpecs -> LocatorSystemRatingUpdater.updateAllSystems -> resetDerelictRep -> PlayerSettings.applyCampaignSettings -> [newGame, IndEvo_pets] addLordFoogRep -> [IndEvo_pets] PetLongevity.placeSyringes`
 
@@ -121,16 +122,16 @@ Every load (`:153` to `:173`):
 |---|---|---|
 | `X.register()` | `getListenerManager().addListener(new X(), true)`: transient, added on every load, not saved | `DepositMessage.register()` |
 | `X.getInstanceOrRegister()` | Returns the saved instance from `getListeners(X.class)` or adds a persistent one | `ShippingManager`, `AdminGovernTimeTracker`, `RiftTearManager` (on the first rift jump, [DERELICTS](industries/DERELICTS.md#registration-and-lifecycle)); `RelayNetworkBrain` is the transient variant, see below |
-| `registerPlugin(new XCampaignPlugin())` | Campaign plugin; every IE plugin is transient (`BaseCampaignPlugin.isTransient()` returns true): splinter fleet, gacha station, corporate governance, pets | `setScriptsIfNeeded()` `:526` to `:529` |
+| `registerPlugin(new XCampaignPlugin())` | Campaign plugin; every IE plugin is transient (`BaseCampaignPlugin.isTransient()` returns true): splinter fleet, gacha station, corporate governance, pets | `setScriptsIfNeeded()` `:544` to `:547` |
 | `@Patch` class | PatchLib finds it in `jars/IndEvo.jar` at startup, no registration. A hook installs when its target class loads | [Patches](#patches) |
-| `sector.addScript` guarded by `hasScript` | Saved script, added once | `TimeTracker` `:532` |
+| `sector.addScript` guarded by `hasScript` | Saved script, added once | `TimeTracker` `:549` |
 | `system.addScript` guarded by a system memory key | Saved script on one star system, added at placement | `DroneNetScript.getInstanceOrRegister` ([ARTILLERY](industries/ARTILLERY.md#drone-net)) |
-| `LunaCampaignRenderer.addTransientRenderer` guarded by `hasRendererOfClass` or `getRendererOfClass` | Transient LunaLib campaign renderer, one per session, not saved | `ShuttleTrafficRenderer.register()` ([SHUTTLE_TRAFFIC](core/SHUTTLE_TRAFFIC.md)), `RogueRockDustRenderer.register()` ([METEOR](exploration/METEOR.md#rogue-asteroids)), `ArtilleryFireRenderer.getInstanceOrRegister` on the first shot ([ARTILLERY](industries/ARTILLERY.md#fire-animation)), `DetectionRenderer.register()` ([ARTILLERY](industries/ARTILLERY.md#detection-display)) |
+| `LunaCampaignRenderer.addTransientRenderer` guarded by `hasRendererOfClass` or `getRendererOfClass` | Transient LunaLib campaign renderer, one per session, not saved | `ShuttleTrafficRenderer.register()` ([SHUTTLE_TRAFFIC](core/SHUTTLE_TRAFFIC.md)), `RogueRockDustRenderer.register()` ([METEOR](exploration/METEOR.md#rogue-asteroids)), `ArtilleryFireRenderer.getInstanceOrRegister` on the first shot ([ARTILLERY](industries/ARTILLERY.md#fire-animation)), `ArtyDistortion` on the first campaign shot with distortion ([ARTILLERY](industries/ARTILLERY.md#artillery-vfx)), `DetectionRenderer.register()` ([ARTILLERY](industries/ARTILLERY.md#detection-display)), `WakeRiderRenderer.register()` ([PETS](industries/PETS.md#wake-rider)) |
 | Industry adds itself in `apply()` | `addListener(this)` from the industry; the listener manager skips an instance already present (obf `ObjectRepository.java:87`, per the knowledge skill) | Assembler, engineering hub; RAT settlement facilities add themselves as `NewDayListener` in `apply()` and remove themselves in `unapply()` ([RAT_SETTLEMENTS](industries/RAT_SETTLEMENTS.md)) |
 | CSV plugin column | Industries, conditions, abilities, items, entities, terrain, hullmods, weapons | `data/campaign/*.csv`, `custom_entities.json`, `terrain.json` |
 | `ruleCommandPackages` | Rule commands found by package | `settings.json:30` ([RULE_COMMANDS](dialogue/RULE_COMMANDS.md)) |
 
-`setListenersIfNeeded()` (`:442` to `:522`) by feature: item effects and loot (`SpecialItemEffectsRepo.initEffectListeners`, `ShipComponentLootManager`, `SpecialItemDropsListener`, `VPCLootResolver`, `ConsumableItemDropListener`, `ConsumableItemMarketAdder`), economy (`ResourceConditionApplicator`, `RelicBuildTimeReductionButtonAdder`, `RelicSpeedUpOptionProvider`, `TechMiningRelicOptionProvider`), orbital works (`OrbitalWorksSlotManager.getInstanceOrRegister`, `OrbitalWorksSlotOptionProvider`), assembler (`DepositMessage`), embassy (`AmbassadorPersonManager`, `HostileActivityEventSubRegisterListener`), privateer and raids (`RaidTimeout`), derelicts (`RuinsManager.*`, `AncientLabCommoditySwitchOptionProvider`, `AncientLabRelicOptionProvider`, `RiftGenOptionProvider`, `RemoveIndustryOptionWarningProvider`), courier (`ShippingManager`, `CourierPortOptionProvider`), split fleet (`DetachmentAbilityAdder`, `DetachmentPayroll`), consumables (`LocatorSystemRatingUpdater`, `SpooferItemKeypressListener`, `SkillshotFramework.register()`, `FleetConsumableInventoryManager`), minefields (`RecentJumpListener`, `InterdictionPulseAbilityListener`), world wonder, changeling, pets, ruinfra, artillery (`WatchtowerFactionResetListener`, `DetectionRenderer`), research unlock checkers, skills, salvage yards (`SalvageYardsOptionProvider`, `SalvageDronesBattleListener`), senate, academy, engineering hub (`EngineeringHubOptionProvider`), beacons, Cloud Painter shield visuals, relay (`MilitaryRelay.RelayItemRemovalButtonListener`, `RelayNetworkBrain`), meteor (`MeteorSwarmManager`, `RogueRockDustRenderer`), fog (`FogWeatherManager`), achievements (`AchievementCampaignListener`), shuttle traffic (`ShuttleTrafficRenderer`, a transient LunaLib renderer, and its transient `ShuttleCampaignListener` and `ShuttleColonyListener`, the latter also an `ObjectiveEventListener`, `PlayerColonizationListener` and `ColonyDecivListener`), warehouses, museum, dev mode zoom readout (`DevZoomReadout`, [UI](core/UI.md#classes)). Nexerelin only: `ManagedDemocracyNexerelinListenerPlugin`. Commented out: `DistressCallManager`, `HullmodTimeTracker`.
+`setListenersIfNeeded()` (`:458` to `:543`) by feature: item effects and loot (`SpecialItemEffectsRepo.initEffectListeners`, `ShipComponentLootManager`, `SpecialItemDropsListener`, `VPCLootResolver`, `ConsumableItemDropListener`, `ConsumableItemMarketAdder`), economy (`ResourceConditionApplicator`, `RelicBuildTimeReductionButtonAdder`, `RelicSpeedUpOptionProvider`, `TechMiningRelicOptionProvider`), orbital works (`OrbitalWorksSlotManager.getInstanceOrRegister`, `OrbitalWorksSlotOptionProvider`), assembler (`DepositMessage`), embassy (`AmbassadorPersonManager`, `HostileActivityEventSubRegisterListener`), privateer and raids (`RaidTimeout`), derelicts (`RuinsManager.*`, `AncientLabCommoditySwitchOptionProvider`, `AncientLabRelicOptionProvider`, `RiftGenOptionProvider`, `RemoveIndustryOptionWarningProvider`), courier (`ShippingManager`, `CourierPortOptionProvider`), split fleet (`DetachmentAbilityAdder`, `DetachmentPayroll`), consumables (`LocatorSystemRatingUpdater`, `SpooferItemKeypressListener`, `SkillshotFramework.register()`, `FleetConsumableInventoryManager`), minefields (`RecentJumpListener`, `InterdictionPulseAbilityListener`), world wonder, changeling, pets (`PetCenterOptionProvider`, `PetCodex`, `WakeRiderRenderer`), ruinfra, artillery (`WatchtowerFactionResetListener`, `DetectionRenderer`), research unlock checkers, skills, salvage yards (`SalvageYardsOptionProvider`, `SalvageDronesBattleListener`), senate, academy, engineering hub (`EngineeringHubOptionProvider`), beacons, Cloud Painter shield visuals, relay (`MilitaryRelay.RelayItemRemovalButtonListener`, `RelayNetworkBrain`), meteor (`MeteorSwarmManager`, `RogueRockDustRenderer`), fog (`FogWeatherManager`), achievements (`AchievementCampaignListener`), shuttle traffic (`ShuttleTrafficRenderer`, a transient LunaLib renderer, and its transient `ShuttleCampaignListener` and `ShuttleColonyListener`, the latter also an `ObjectiveEventListener`, `PlayerColonizationListener` and `ColonyDecivListener`), warehouses, museum, dev mode zoom readout (`DevZoomReadout`, [UI](core/UI.md#classes)). Nexerelin only: `ManagedDemocracyNexerelinListenerPlugin`. Commented out: `DistressCallManager`, `HullmodTimeTracker`.
 
 When adding a listener, add its `register()` call here in the feature's group and list it in the feature doc's Registration section.
 
@@ -201,7 +202,7 @@ IE is released and players keep saves across patch versions. 5.1.a (and the 5.0 
 | `data/config/exerelinFactionConfig`, `vayraBounties`, `prism`, `BetterColonyConfig`, `chatter`, `modFiles`, `version`, `orbit_entity_blacklist.csv` | Other mods' config | [COMPATIBILITY](core/COMPATIBILITY.md) |
 | `data/config/magic_achievements.csv` | MagicLib achievement specs | [ACHIEVEMENTS](core/ACHIEVEMENTS.md) |
 | `data/console/commands.csv` | Console commands | [CONSOLE](core/CONSOLE.md) |
-| `data/lights`, `data/shaders` | GraphicsLib lights, IE shaders | [COMBAT](core/COMBAT.md), [UTILS](core/UTILS.md), [FOG](exploration/FOG.md) (`indevo_fog*.shader`) |
+| `data/lights`, `data/shaders` | GraphicsLib lights, IE shaders | [COMBAT](core/COMBAT.md), [UTILS](core/UTILS.md), [FOG](exploration/FOG.md) (`indevo_fog*.shader`), [ARTILLERY](industries/ARTILLERY.md#artillery-vfx) (`artillery/indevo_arty_*`) |
 | `data/strings` | Descriptions, tips, name lists | Feature docs |
 | `data/world/factions` | `IndEvo_derelict` ([ARTILLERY](industries/ARTILLERY.md)), `IndEvo_couriers` ([COURIER_PORT](industries/COURIER_PORT.md)), `IndEvo_converters` ([WIP](core/WIP.md)) | Feature docs |
 
@@ -300,8 +301,9 @@ Vanilla Survival mode (extended mode in code, `Misc.isExtended()`) scales prices
 ### Shared cross-file constraints
 
 - `PlayerSettings` is the only reader for LunaLib fields; `MiscIE.getCSVSetFromMemory` the only reader for whitelists ([SETTINGS](core/SETTINGS.md)).
-- Imports from Nexerelin, RAT and Shadowyards must sit behind `isModEnabled` checks so the classes load lazily ([COMPATIBILITY](core/COMPATIBILITY.md)). Ashes of the Domain classes are imported by `indevo/industries/compatibility/AotdManager.java` only, inside its nested `Vok` class.
+- Imports from Nexerelin, RAT and Shadowyards must sit behind `isModEnabled` checks so the classes load lazily ([COMPATIBILITY](core/COMPATIBILITY.md)). Ashes of the Domain classes are imported by `indevo/industries/compatibility/AotdManager.java` (inside its nested `Vok` class) and `AotdSingularityProject.java` (loaded by VoK by name) only.
 - Every buildable IE industry checks `AotdManager.isResearched(this)` in `isAvailableToBuild()` and returns `AotdManager.getMissingResearchReason(this)` first in `getUnavailableReason()`; without Vaults of Knowledge both pass.
+- Industries that a VoK research node rewards must `apply`, `unapply` and draw tooltips on a market without a primary entity (VoK research previews, [COMPATIBILITY](core/COMPATIBILITY.md#ashes-of-the-domain)).
 - Check [UTILS](core/UTILS.md) before adding a helper; `MiscIE` already holds most market, cargo and memory helpers.
 
 ## Dead or dormant

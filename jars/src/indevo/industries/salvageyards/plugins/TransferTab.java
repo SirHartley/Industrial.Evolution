@@ -426,8 +426,7 @@ class TransferTab {
         if (origin == null || target == null || view.mods.isEmpty())
             return kind == ModTransfer.Kind.SMOD ? "Select the S-mods to transfer." : "Select the D-mods to transfer.";
         if (!BillingHelper.canAfford(getCredits())) return "You do not have enough credits.";
-        if (!RelicHelper.canAfford(panel.getMarket(), getRelics())) return "Not enough " + RelicHelper.getName() + ".";
-        return null;
+        return getRelics() > 0 ? RelicHelper.getBlockedReason(panel.getMarket(), getRelics()) : null;
     }
 
     private void addTransfer(CustomPanelAPI p, float w, float sideW, float toX, float y) {

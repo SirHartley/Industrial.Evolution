@@ -1039,6 +1039,39 @@
 		"pluginClass":"indevo.industries.artillery.projectiles.RailgunShotEntity"
 	},
 
+	"IndEvo_ConcussiveShotEntity":{
+		"defaultRadius":10,
+		"showInCampaign":true,
+		"showIconOnMap":false,
+		"showNameOnMap":false,
+		"renderCircleIndicator":false,
+		"interactable":false,
+		"layers":[TERRAIN_7, TERRAIN_10],
+		"pluginClass":"indevo.industries.artillery.projectiles.ConcussiveShotEntity"
+	},
+
+	"IndEvo_PlasmaVolleyEntity":{
+		"defaultRadius":10,
+		"showInCampaign":true,
+		"showIconOnMap":false,
+		"showNameOnMap":false,
+		"renderCircleIndicator":false,
+		"interactable":false,
+		"layers":[TERRAIN_7, TERRAIN_10],
+		"pluginClass":"indevo.industries.artillery.projectiles.PlasmaVolleyEntity"
+	},
+
+	"IndEvo_SingularityEntity":{
+		"defaultRadius":10,
+		"showInCampaign":true,
+		"showIconOnMap":false,
+		"showNameOnMap":false,
+		"renderCircleIndicator":false,
+		"interactable":false,
+		"layers":[TERRAIN_7, TERRAIN_10],
+		"pluginClass":"indevo.industries.artillery.projectiles.SingularityEntity"
+	},
+
 	"IndEvo_field_spike":{
 		"defaultRadius":10, # used if radius<0 in addCustomEntity()
 		"showInCampaign":true, # show in campaign layer

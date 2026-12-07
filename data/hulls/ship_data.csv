@@ -5,6 +5,9 @@ Artillery Station Battery,IndEvo_artilleryStation_gunModule,Station Battery,,,1,
 Artillery Mortar,IndEvo_MortarDecoModule,Weapons Platform,,,0,1,0,0,0,0,0,,0,0,0,0,0,0,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0,,,,5002
 Artillery Missile Launcher,IndEvo_MissileDecoModule,Weapons Platform,,,0,1,0,0,0,0,0,,0,0,0,0,0,0,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0,,,,5003
 Artillery Railgun,IndEvo_RailgunDecoModule,Weapons Platform,,,0,1,0,0,0,0,0,,0,0,0,0,0,0,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0,,,,5004
+Artillery Concussive,IndEvo_ConcussiveDecoModule,Weapons Platform,,,0,1,0,0,0,0,0,,0,0,0,0,0,0,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0,,,,5005
+Artillery Plasma,IndEvo_PlasmaDecoModule,Weapons Platform,,,0,1,0,0,0,0,0,,0,0,0,0,0,0,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0,,,,5006
+Artillery Singularity,IndEvo_SingularityDecoModule,Weapons Platform,,,0,1,0,0,0,0,0,,0,0,0,0,0,0,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0,,,,5007
 ,IndEvo_artilleryStation_mortarModule,Mortar,,,1,15000,2000,15000,25000,1000,1000,,0,0,0,10,10,1000,NONE,,0,0.4,0.7,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,hide_in_codex,,0.5,2,4,,5002
 #ref,module_hightech_armour,Station Armour,,,1,20000,4000,0,2500,100,0,,0,0,0,3,6,1000,NONE,,0,0,0,,,0,0,0,0,1,0,,500000,,1,,,0,0,,,,,,,UNBOARDABLE,"module_hull_bar_only, hide_in_codex",,1,2,3,,2074
 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

@@ -13,6 +13,7 @@ import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -152,7 +153,7 @@ public class RailgunProjectileEntityPlugin extends BaseCustomEntityPlugin {
             if (other.getMemoryWithoutUpdate().contains(key)) continue;
 
             other.addScript(new MortarProjectileEntityPlugin.ArtilleryReactionScript(target, AREA_AVOIDANCE_RADIUS, other, timing));
-            other.getMemoryWithoutUpdate().set(key, true, timing);
+            other.getMemoryWithoutUpdate().set(key, true, MortarProjectileEntityPlugin.ArtilleryReactionScript.toDays(timing));
         }
     }
 
@@ -215,6 +216,7 @@ public class RailgunProjectileEntityPlugin extends BaseCustomEntityPlugin {
 
         explosion.setLocation(entity.getLocation().x, entity.getLocation().y);
         DroneNetScript.reportBlast(cl, entity.getLocation(), EXPLOSION_SIZE);
+        ArtilleryMeteors.breakRocks(cl, entity.getLocation(), EXPLOSION_SIZE);
     }
 
     public void render(CampaignEngineLayers layer, ViewportAPI viewport) {

@@ -22,6 +22,9 @@ import com.fs.starfarer.api.impl.campaign.terrain.AsteroidSource;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import com.fs.starfarer.api.util.Misc;
 import data.scripts.weapons.ai.IndEvo_missileProjectileAI;
+import data.scripts.weapons.ai.IndEvo_concussiveProjectileAI;
+import data.scripts.weapons.ai.IndEvo_dangerMineAI;
+import data.scripts.weapons.combatEntities.IndEvo_DangerMines;
 import data.scripts.weapons.ai.IndEvo_mortarProjectileAI;
 import indevo.abilities.skills.scripts.AdminGovernTimeTracker;
 import indevo.abilities.splitfleet.OrbitFocus;
@@ -83,10 +86,12 @@ import indevo.industries.orbitalworks.plugins.OrbitalWorksSlotOptionProvider;
 import indevo.industries.orbitalworks.scripts.OrbitalWorksSlotManager;
 import indevo.industries.warehouses.plugin.WarehouseRemoveSubmarketOptionProvider;
 import indevo.industries.petshop.PetLongevity;
+import indevo.industries.petshop.codex.PetCodex;
 import indevo.industries.petshop.memory.PetData;
 import indevo.industries.petshop.memory.PetDataRepo;
 import indevo.industries.petshop.plugins.PetCampaignPlugin;
 import indevo.industries.petshop.plugins.PetCenterOptionProvider;
+import indevo.industries.petshop.renderers.WakeRiderRenderer;
 import indevo.industries.relay.industry.MilitaryRelay;
 import indevo.industries.ruinfra.listener.RuinfraOnDecivListener;
 import indevo.industries.ruinfra.utils.DerelictInfrastructurePlacer;
@@ -157,6 +162,12 @@ public class ModPlugin extends BaseModPlugin {
         }
 
         //todo add the codex stuff and make own cat for consumables
+    }
+
+    @Override
+    public void onCodexDataGenerated() {
+        super.onCodexDataGenerated();
+        PetCodex.install();
     }
 
     @Override
@@ -390,6 +401,10 @@ public class ModPlugin extends BaseModPlugin {
             return new PluginPick<>(new IndEvo_mortarProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
         if (missile.getProjectileSpecId().equals("IndEvo_missile_projectile"))
             return new PluginPick<>(new IndEvo_missileProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+        if (missile.getProjectileSpecId().equals("IndEvo_concussive_projectile"))
+            return new PluginPick<>(new IndEvo_concussiveProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+        if (missile.getProjectileSpecId().equals(IndEvo_DangerMines.PROJECTILE_ID))
+            return new PluginPick<>(new IndEvo_dangerMineAI(), CampaignPlugin.PickPriority.MOD_SPECIFIC);
 
         return super.pickMissileAI(missile, launchingShip);
     }
@@ -473,6 +488,7 @@ public class ModPlugin extends BaseModPlugin {
         AncientLabCommoditySwitchOptionProvider.register();
         AncientLabRelicOptionProvider.register();
         PetCenterOptionProvider.register();
+        PetCodex.register();
         RuralPolitySubIndustry.RuralPolityTooltipAdder.register();
         RuralPolitySubIndustry.RuralPolityImageChanger.register();
         RuinfraOnDecivListener.register();
@@ -486,6 +502,7 @@ public class ModPlugin extends BaseModPlugin {
         CamouflageRefitListener.register();
         HasUniqueShipChecker.register();
         CorruptedNanoforgeChecker.register();
+        SingularityProjectChecker.register();
         ItemPatternChecker.register();
         SalvageYardsOptionProvider.register();
         SalvageDronesBattleListener.register();
@@ -504,6 +521,7 @@ public class ModPlugin extends BaseModPlugin {
         RogueRockDustRenderer.register();
         FogWeatherManager.register();
         ShuttleTrafficRenderer.register();
+        WakeRiderRenderer.register();
         DetectionRenderer.register();
         AchievementCampaignListener.register();
         RemoveIndustryOptionWarningProvider.register();

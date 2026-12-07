@@ -26,9 +26,12 @@ import indevo.dialogue.research.listeners.AutopulseUseChecker;
 import indevo.dialogue.research.listeners.CorruptedNanoforgeChecker;
 import indevo.dialogue.research.listeners.DoritoGunFoundChecker;
 import indevo.dialogue.research.listeners.HasUniqueShipChecker;
+import indevo.dialogue.research.listeners.SingularityProjectChecker;
 import indevo.dialogue.research.listeners.SlowShipInFleetChecker;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
+import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
+import indevo.industries.artillery.industry.ArtilleryStation;
 import indevo.industries.compatibility.AotdManager;
 import indevo.industries.petshop.memory.PetDataRepo;
 import indevo.utils.ModPlugin;
@@ -663,6 +666,51 @@ public class ResearchProjectTemplateRepo {
             @Override
             public String getShortDesc() {
                 return "Restore a Corrupted Nanoforge to pristine condition.";
+            }
+        });
+
+        put(Ids.PROJ_SINGULARITY, new ResearchProject(Ids.PROJ_SINGULARITY, "Project Charybdis", 10, false) {
+
+            @Override
+            public boolean display() {
+                return SingularityProjectChecker.isVisible();
+            }
+
+            @Override
+            public CargoAPI getRewards() {
+                return Global.getFactory().createCargo(true);
+            }
+
+            @Override
+            public List<RequiredItem> getRequiredItems() {
+                List<RequiredItem> list = new ArrayList<>();
+                list.add(new RequiredItem(Items.SHROUDED_SUBSTRATE, CargoAPI.CargoItemType.SPECIAL, 1f));
+                list.add(new RequiredItem(Items.SHROUDED_LENS, CargoAPI.CargoItemType.SPECIAL, 5f));
+                list.add(new RequiredItem(Items.SHROUDED_THUNDERHEAD, CargoAPI.CargoItemType.SPECIAL, 5f));
+                list.add(new RequiredItem(Items.SHROUDED_MANTLE, CargoAPI.CargoItemType.SPECIAL, 8f));
+                return list;
+            }
+
+            @Override
+            public void onRedeem() {
+                ArtilleryStation.unlock(ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+            }
+
+            @Override
+            public void addTooltipOutputOnCompletion(TooltipMakerAPI tooltip) {
+                tooltip.addPara("The %s can now be built on colonies with a Domain Artillery Station.", 10f, Misc.getHighlightColor(), "Singularity Artillery");
+                tooltip.addPara("It is perfectly safe, provided nobody stands in front of it. Or near it.", 10f);
+                tooltip.addPara("  - Lead Physicist, Gravitational Hazards Lab", Misc.getGrayColor(), 3f);
+            }
+
+            @Override
+            public String getLongDesc() {
+                return "A project to rebuild the projector of the Domain's singularity artillery, powered by dweller technology. The academy has vacated a remote annex station for this work - none of the departments neighbouring the weapon labs would have agreed to host the project otherwise.";
+            }
+
+            @Override
+            public String getShortDesc() {
+                return "The Domain kept black holes on a leash as guard dogs. Would you like a guard dog?";
             }
         });
 

@@ -72,7 +72,7 @@ public class ArtilleryStationPlacer {
 
         m = Global.getSector().getEconomy().getMarket("sindria");
         addArtilleryToPlanet(m.getPrimaryEntity(), true);
-        m.addIndustry(Ids.ARTILLERY_MISSILE);
+        m.addIndustry(Ids.ARTILLERY_PLASMA);
 
         Global.getSector().getMemoryWithoutUpdate().set("$IndEvo_placedArtilleries", true);
     }
@@ -81,13 +81,14 @@ public class ArtilleryStationPlacer {
         if (!Setting.ENABLE_ARTILLERY.enabled() || Global.getSector().getMemoryWithoutUpdate().contains("$IndEvo_placedDerelictArtilleries"))
             return;
 
-        int currentCount = 0;
         Random r = new Random();
+        int currentCount = placeHypershuntArtilleries(r);
 
         OUTER:
         for (StarSystemAPI s : Global.getSector().getStarSystems()) {
             if (s == null
                     || s.getPlanets().isEmpty()
+                    || s.hasTag(Ids.TAG_SYSTEM_HAS_ARTILLERY)
                     || !Misc.getMarketsInLocation(s).isEmpty()
                     || s.hasTag(Tags.SYSTEM_CUT_OFF_FROM_HYPER)
                     || s.hasTag(Tags.THEME_HIDDEN)
@@ -145,6 +146,35 @@ public class ArtilleryStationPlacer {
         Global.getSector().getMemoryWithoutUpdate().set("$IndEvo_placedDerelictArtilleries", true);
     }
 
+    // every coronal hypershunt system gets a singularity station, outside the roll and the constellation cap
+    private static int placeHypershuntArtilleries(Random r) {
+        int count = 0;
+
+        for (StarSystemAPI s : Global.getSector().getStarSystems()) {
+            if (s == null || !s.hasTag(Tags.HAS_CORONAL_TAP) || s.hasTag(Ids.TAG_SYSTEM_HAS_ARTILLERY)) continue;
+
+            WeightedRandomPicker<PlanetAPI> picker = new WeightedRandomPicker<>(r);
+            for (PlanetAPI p : s.getPlanets()) {
+                if (p.isStar() || p.getMarket() == null || !p.getMarket().isPlanetConditionMarketOnly() || p.hasTag(Tags.NOT_RANDOM_MISSION_TARGET)) continue;
+                picker.add(p);
+            }
+
+            PlanetAPI p = picker.pick();
+            if (p == null) {
+                ModPlugin.log("No planet for hypershunt artillery in " + s.getName());
+                continue;
+            }
+
+            p.getMarket().getMemoryWithoutUpdate().set(TYPE_KEY, ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+            addArtilleryToPlanet(p, false);
+
+            ModPlugin.log("Placed hypershunt artillery at " + p.getName() + " system: " + s.getName());
+            count++;
+        }
+
+        return count;
+    }
+
     public static void addArtilleryToPlanet(SectorEntityToken planet, boolean isDestroyed) {
         if (!planet.hasScriptOfClass(ArtilleryStationScript.class) && !planet.hasTag(Ids.TAG_ENTITY_HAS_ARTILLERY_STATION)) {
 
@@ -169,12 +199,19 @@ public class ArtilleryStationPlacer {
     }
 
     public static void placeVision(StarSystemAPI system, String factionId) {
-        MemoryAPI mem = system.getMemoryWithoutUpdate();
-        if (mem.contains(Ids.MEM_SYSTEM_ARTILLERY_VISION) || !system.getEntitiesWithTag(Ids.TAG_WATCHTOWER).isEmpty()) return;
+        if (hasVision(system)) return;
 
         Random random = new Random();
         VisionType type = Ids.DERELICT_FACTION_ID.equals(factionId) ? pickVisionType(random) : VisionType.WATCHTOWER;
-        mem.set(Ids.MEM_SYSTEM_ARTILLERY_VISION, type.name());
+        placeVision(system, factionId, type, random);
+    }
+
+    public static boolean hasVision(StarSystemAPI system) {
+        return system.getMemoryWithoutUpdate().contains(Ids.MEM_SYSTEM_ARTILLERY_VISION) || !system.getEntitiesWithTag(Ids.TAG_WATCHTOWER).isEmpty();
+    }
+
+    public static void placeVision(StarSystemAPI system, String factionId, VisionType type, Random random) {
+        system.getMemoryWithoutUpdate().set(Ids.MEM_SYSTEM_ARTILLERY_VISION, type.name());
 
         switch (type) {
             case WATCHTOWER -> placeTowers(system, factionId, WatchtowerEntityPlugin.ENTITY_ID, random);

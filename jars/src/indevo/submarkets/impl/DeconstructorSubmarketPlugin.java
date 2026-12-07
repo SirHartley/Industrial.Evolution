@@ -68,7 +68,7 @@ public class DeconstructorSubmarketPlugin extends BaseSubmarketPlugin {
         if (market.hasIndustry(Ids.DECONSTRUCTOR)) {
             if (Global.getSettings().isDevMode()) return false;
 
-            if (member.getBuffManager().getBuff("nex_mercBuff") != null && !Setting.DECON_ALLOW_NEX_OMEGA.enabled()) return true; //nex mercs can't be deconstructed to avoid players duping the omega ship
+            if (MiscIE.isNexMercShip(member) && !Setting.DECON_ALLOW_NEX_OMEGA.enabled()) return true; //nex mercs can't be deconstructed to avoid players duping the omega ship
 
             //if illegal, return true
             boolean notAllowed = !(allowedShips.contains(member.getHullId()) || allowedShips.contains(member.getHullSpec().getBaseHullId())); //if not allowed, return true

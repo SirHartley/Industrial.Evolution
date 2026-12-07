@@ -11,6 +11,7 @@ import com.fs.starfarer.api.util.Misc;
 import indevo.ids.Ids;
 import indevo.industries.derelicts.utils.IndustrySpecView;
 import indevo.industries.derelicts.utils.RuinsManager;
+import indevo.utils.helper.MiscIE;
 
 public class Ruins extends BaseIndustry {
 
@@ -73,7 +74,7 @@ public class Ruins extends BaseIndustry {
                 && getUpgradeTarget() != null) {
 
             boolean sizeReq = market.getSize() > 4;
-            boolean indSlots = Misc.getNumIndustries(market) < Misc.getMaxIndustries(market);
+            boolean indSlots = MiscIE.hasIndustrySlotFor(market, getUpgradeTarget());
             boolean marketAmount = Misc.getFactionMarkets(market.getFaction()).size() > 2;
 
             if (sizeReq && indSlots && marketAmount) {

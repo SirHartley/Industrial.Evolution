@@ -483,6 +483,11 @@ public class SalvageYards extends SharedSubmarketUser implements FleetEventListe
 //Building checks and tooltips
 
     @Override
+    public boolean isIndustry() {
+        return super.isIndustry() && !MiscIE.isOverIndustryLimitOnNpcMarket(market);
+    }
+
+    @Override
     public boolean isAvailableToBuild() {
         return Setting.SCRAPYARD.enabled() && isOnlyInstanceInSystem() && super.isAvailableToBuild() && AotdManager.isResearched(this);
     }

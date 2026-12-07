@@ -31,12 +31,17 @@ import indevo.exploration.fog.patches.FogSensorContactPatch;
 import indevo.exploration.fog.renderers.FogRenderer;
 import indevo.exploration.fog.sim.FogCover;
 import indevo.exploration.fog.sim.FogGrid;
+import indevo.exploration.fog.sim.FogNoise;
 import indevo.exploration.meteor.MeteorSwarmManager;
 import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
 import indevo.industries.artillery.projectiles.ECMExplosion;
 import indevo.industries.artillery.projectiles.MissileCarrierEntityPlugin;
 import indevo.industries.artillery.projectiles.MissileSubmunitionEntity;
+import indevo.industries.artillery.projectiles.PlasmaField;
+import indevo.industries.artillery.projectiles.PlasmaVolleyEntity;
 import indevo.industries.artillery.projectiles.RailgunProjectileEntityPlugin;
+import indevo.industries.artillery.projectiles.SingularityEntity;
+import indevo.industries.artillery.projectiles.SingularityField;
 import indevo.items.consumables.entities.BaseMissileEntityPlugin;
 import indevo.items.consumables.entities.ConcussiveMissileEntityPlugin;
 import indevo.items.consumables.entities.ExplosiveMissileEntityPlugin;
@@ -69,6 +74,8 @@ public class FogTerrainPlugin extends BaseTerrain {
     public static final float CONTAINS_THRESHOLD = 0.05f;
     public static final float FULL_SOUND_DENSITY = 0.6f;
     public static final int GRID_CELLS = 128;
+    // widescreen window cap, the solver costs about cells squared, a dev mode zoom of 20 would ask for over 700
+    public static final int MAX_GRID_CELLS = 256;
     public static final float CELL_SIZE = 80f;
     public static final int MAX_CLEAR_PATCHES = FogRenderer.MAX_HOLES;
     public static final float PATCH_RADIUS_MULT = 2.6f;
@@ -132,6 +139,23 @@ public class FogTerrainPlugin extends BaseTerrain {
     public static final float FIELD_STORM = 1.25f;
     public static final float STORM_CHARGE = 0.95f;
     public static final float CONCUSSIVE_PUSH = 420f;
+    // plasma pools, in pool radii: blast on landing, fire burns the fog off out to EVAPORATE, heats it out to HEAT, a steady outflow keeps the rim moving
+    public static final float PLASMA_BLAST = 0.75f, PLASMA_SPIN = 200f;
+    public static final float PLASMA_EVAPORATE = 1.7f, PLASMA_EVAPORATE_RATE = 3.2f;
+    public static final float PLASMA_HEAT = 1.75f, PLASMA_HEAT_VALUE = 0.95f, PLASMA_FEED = 0.5f;
+    // heat fades in over these seconds after landing, at once it reads as a neon disc
+    public static final float PLASMA_HEAT_IN_START = 0.2f, PLASMA_HEAT_IN_END = 1.6f;
+    // fuel splashes, in splash radii
+    public static final float SPLASH_EVAPORATE = 2.6f, SPLASH_EVAPORATE_RATE = 3f, SPLASH_HEAT = 3.6f, SPLASH_HEAT_VALUE = 0.8f;
+    // soot per pool per second at full smoke, puffs of SOOT_PUFF_MIN + SOOT_PUFF_VAR x noise, SOOT_RADIUS..+SOOT_RADIUS_VAR pool radii
+    public static final float SOOT_RATE = 2.2f, SOOT_PUFF_MIN = 0.25f, SOOT_PUFF_VAR = 1.5f, SOOT_RADIUS = 1.1f, SOOT_RADIUS_VAR = 0.5f;
+    // the plasma's own smoke plume loses this share in thick fog, the soot takes its place
+    public static final float PLASMA_PLUME_CUT = 0.65f;
+    // singularity: whirlpool warp of the drawn fog while open, grid untouched; unwinds over UNWIND_SECONDS after the collapse
+    public static final int MAX_WARPS = FogRenderer.MAX_WARPS;
+    public static final float WARP_PULL = 0.32f, UNWIND_SECONDS = 1.2f, UNWIND_DAMP = 6f, UNWIND_FREQ = 13f;
+    // at the collapse: clearing ring to HOLE_RING x pull range (crater rule of the shot effects) and a shove over the pull range
+    public static final float HOLE_RING = 0.6f, HOLE_SHOVE = 380f, HOLE_BLAST_DELAY = 0.12f;
     public static final int MAP_CELLS = 40;
     public static final float MAP_REACH = 1.4f;
 
@@ -158,6 +182,8 @@ public class FogTerrainPlugin extends BaseTerrain {
     private transient List<Storm> storms;
     private transient float[] laneData;
     private transient int laneCount;
+    private transient float[] warpData;
+    private transient int warpCount;
     private transient Vector2f lastAnchor;
     private transient Vector2f anchorVel;
     private transient float[] patches;
@@ -198,6 +224,8 @@ public class FogTerrainPlugin extends BaseTerrain {
         float seen;
         float nextFlash;
         int frame;
+        // plasma pools whose landing blast is done, one bit per pool
+        int landed;
     }
 
     private static class Ring {
@@ -408,7 +436,7 @@ public class FogTerrainPlugin extends BaseTerrain {
 
     @Override
     public float getRenderRange() {
-        return radius * 1.5f + GRID_CELLS * CELL_SIZE * 0.5f;
+        return radius * 1.5f + (grid != null ? grid.n : gridCells(null)) * CELL_SIZE * 0.5f;
     }
 
     @Override
@@ -416,7 +444,7 @@ public class FogTerrainPlugin extends BaseTerrain {
         if (grid == null || layer != CampaignEngineLayers.TERRAIN_8) return;
         readSuns();
         FogRenderer.render(grid, entity.getLocation(), viewport, patches, patchCount, getMaskTime(), getColours(), suns, sunCount, sunColours,
-                laneData, laneCount, FogMode.current().divisor);
+                laneData, laneCount, warpData, warpCount, FogMode.current().divisor);
     }
 
     // up to three stars that light the fog: place, radius and light reach in bank local coordinates, shades per star
@@ -615,9 +643,21 @@ public class FogTerrainPlugin extends BaseTerrain {
         }
     }
 
+    // window cells: GRID_CELLS, or with widescreen support enough to cover the view at max zoom plus the recentre slack and render inset
+    private int gridCells(ViewportAPI viewport) {
+        if (!Setting.FOG_WIDESCREEN.enabled()) return GRID_CELLS;
+        float span = Math.max(Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight()) * Global.getSettings().getFloat("maxCampaignZoom");
+        if (viewport != null) span = Math.max(span, Math.max(viewport.getVisibleWidth(), viewport.getVisibleHeight()));
+        int cells = (int) Math.ceil(span / CELL_SIZE) + 2 * (FogGrid.RECENTRE_CELLS + FogRenderer.EDGE_CELLS);
+        // never shrink a live window, a view past the estimate would rebuild it on every zoom
+        if (grid != null) cells = Math.max(cells, grid.n);
+        return Math.max(GRID_CELLS, Math.min(MAX_GRID_CELLS, (cells + 7) / 8 * 8));
+    }
+
     private void advanceView(float amount) {
         Vector2f anchor = entity.getLocation();
-        Vector2f centre = Global.getSector().getViewport().getCenter();
+        ViewportAPI viewport = Global.getSector().getViewport();
+        Vector2f centre = viewport.getCenter();
         float cx = centre.x - anchor.x, cy = centre.y - anchor.y;
 
         if (Math.hypot(cx, cy) > getRenderRange()) {
@@ -628,13 +668,16 @@ public class FogTerrainPlugin extends BaseTerrain {
         float strength = getStrength(), time = getMaskTime();
         FogGrid.Shape s = getShape();
         moveKeep(s);
+        int cells = gridCells(viewport);
+        if (grid != null && grid.n != cells) dropView();
         if (grid == null) {
-            grid = new FogGrid(GRID_CELLS, CELL_SIZE, s, cx, cy, strength, time);
+            grid = new FogGrid(cells, CELL_SIZE, s, cx, cy, strength, time);
             tracked = new IdentityHashMap<>();
             rings = new ArrayList<>();
             lanes = new ArrayList<>();
             storms = new ArrayList<>();
             laneData = new float[FogRenderer.MAX_LANES * FogRenderer.LANE_STRIDE];
+            warpData = new float[MAX_WARPS * FogRenderer.WARP_STRIDE];
             patches = new float[MAX_CLEAR_PATCHES * 3];
             anchorVel = new Vector2f();
         }
@@ -677,6 +720,7 @@ public class FogTerrainPlugin extends BaseTerrain {
         Vector2f anchor = entity.getLocation();
         CampaignFleetAPI player = Global.getSector().getPlayerFleet();
         patchCount = 0;
+        warpCount = 0;
 
         for (CampaignFleetAPI fleet : loc.getFleets()) {
             float x = fleet.getLocation().x - anchor.x, y = fleet.getLocation().y - anchor.y;
@@ -749,6 +793,102 @@ public class FogTerrainPlugin extends BaseTerrain {
         else if (plugin instanceof MissileSubmunitionEntity) chargeTrail(shot, MISSILE_RADIUS, 1f, SUBMUNITION_CHARGE, amount, dt);
         else if (plugin instanceof BaseMissileEntityPlugin) missileShot(shot, (BaseMissileEntityPlugin) plugin, amount, dt);
         else if (plugin instanceof ECMExplosion) fieldStorm(shot, (ECMExplosion) plugin, dt);
+        else if (plugin instanceof PlasmaVolleyEntity volley) plasma(shot, volley.field, dt * PlasmaVolleyEntity.ANIM_SPEED);
+        else if (plugin instanceof SingularityEntity hole) singularity(shot, hole);
+    }
+
+    // the volley entity stays at the station, its pools land anywhere, so the window is checked per pool
+    private void plasma(SectorEntityToken volley, PlasmaField field, float dt) {
+        if (field == null || field.tLand() < 0f) return;
+        Tracked t = track(volley, 0f, 0f);
+        Vector2f anchor = entity.getLocation();
+        float heat = field.heat(), smoke = field.plume();
+        grid.sootWindX = PlasmaField.WIND_X;
+        grid.sootWindY = PlasmaField.WIND_Y;
+
+        for (int i = 0; i < field.pools.size(); i++) {
+            PlasmaField.Pool q = field.pools.get(i);
+            if (q.t < 0f) continue;
+            float x = q.x - anchor.x, y = q.y - anchor.y, r = q.r * PlasmaField.poolWidth(q);
+            boolean blasted = (t.landed & 1 << i) != 0;
+            t.landed |= 1 << i;
+            if (!grid.inWindow(x, y)) continue;
+            // a volley found after its landing gets no late blast
+            if (!blasted && q.t < 0.5f) grid.blast(x, y, q.r * PLASMA_BLAST, q.sub % 2 == 1 ? PLASMA_SPIN : -PLASMA_SPIN);
+
+            if (heat > 0.01f) {
+                grid.evaporate(x, y, r * PLASMA_EVAPORATE, PLASMA_EVAPORATE_RATE * heat, dt);
+                grid.disc(grid.heat, x, y, r * PLASMA_HEAT, PLASMA_HEAT_VALUE * heat * (float) FogNoise.smooth(PLASMA_HEAT_IN_START, PLASMA_HEAT_IN_END, q.t));
+                grid.feed(x, y, r, PLASMA_FEED * heat);
+            }
+            if (smoke > 0.01f) {
+                float puff = SOOT_PUFF_MIN + SOOT_PUFF_VAR * (float) FogNoise.fbm(field.elapsed * 0.8f + i * 3.1f, q.sub * 3.7f, (int) field.seed + i, 2);
+                float a = Misc.random.nextFloat() * (float) Math.PI * 2f, d = Misc.random.nextFloat() * r * 0.5f;
+                grid.smoke(x + PlasmaField.WIND_X * r * 0.5f + (float) Math.cos(a) * d, y + PlasmaField.WIND_Y * r * 0.5f + (float) Math.sin(a) * d,
+                        r * (SOOT_RADIUS + SOOT_RADIUS_VAR * Misc.random.nextFloat()), dt * SOOT_RATE * smoke * puff);
+            }
+        }
+
+        for (PlasmaField.Splat p : field.splats) {
+            float x = p.x - anchor.x, y = p.y - anchor.y, e = p.env();
+            if (e <= 0f || !grid.inWindow(x, y)) continue;
+            grid.evaporate(x, y, p.r * SPLASH_EVAPORATE, SPLASH_EVAPORATE_RATE * e, dt);
+            grid.splat(grid.heat, x, y, p.r * SPLASH_HEAT, SPLASH_HEAT_VALUE * e);
+        }
+    }
+
+    // shader only warp while open and unwinding; the clearing ring and the shove once at the collapse blast
+    private void singularity(SectorEntityToken shot, SingularityEntity hole) {
+        if (hole.center == null) return;
+        float e = hole.elapsed;
+        if (e < SingularityField.OPEN || e > SingularityField.COLLAPSE + UNWIND_SECONDS) return;
+        float x = hole.center.x - entity.getLocation().x, y = hole.center.y - entity.getLocation().y;
+        float range = SingularityField.PULL_RANGE;
+
+        float wind, pull;
+        if (e < SingularityField.COLLAPSE) {
+            wind = warpWind(e);
+            pull = SingularityField.pullAt(e);
+        } else {
+            float tt = e - SingularityField.COLLAPSE, k = (float) (Math.exp(-tt * UNWIND_DAMP) * Math.cos(tt * UNWIND_FREQ));
+            wind = warpWind(SingularityField.COLLAPSE) * k;
+            pull = k;
+        }
+        boolean near = x > grid.ox - range && y > grid.oy - range && x < grid.ox + grid.size + range && y < grid.oy + grid.size + range;
+        if (near && warpCount < MAX_WARPS) {
+            int o = warpCount * FogRenderer.WARP_STRIDE;
+            warpData[o] = x;
+            warpData[o + 1] = y;
+            warpData[o + 2] = range;
+            warpData[o + 3] = wind;
+            warpData[o + 4] = WARP_PULL * pull;
+            warpCount++;
+        }
+
+        if (e < SingularityField.COLLAPSE + HOLE_BLAST_DELAY || !grid.inWindow(x, y)) return;
+        Tracked t = track(shot, x, y);
+        if (t.fired) return;
+        t.fired = true;
+        // found well after the blast: no late ring
+        if (e > SingularityField.COLLAPSE + HOLE_BLAST_DELAY + 0.5f) return;
+        rings.add(new Ring(x, y, range * HOLE_RING));
+        grid.shove(x, y, range, HOLE_SHOVE);
+    }
+
+    // how far the warp has wound up: the pull summed over the seconds since the hole opened
+    private static float warpWind(float elapsed) {
+        float t = elapsed - SingularityField.OPEN, ramp = SingularityField.PULL_RAMP;
+        if (t <= 0f) return 0f;
+        return t < ramp ? t * t / (2f * ramp) : ramp / 2f + t - ramp;
+    }
+
+    // fog density at a point in a location, the densest bank wins; 0 without fog
+    public static float getDensityAt(LocationAPI loc, Vector2f point) {
+        float max = 0f;
+        for (CampaignTerrainAPI terrain : loc.getTerrainCopy()) {
+            if (terrain.getPlugin() instanceof FogTerrainPlugin fog) max = Math.max(max, fog.getDensityAt(point));
+        }
+        return max;
     }
 
     private void blastOnce(SectorEntityToken explosion, CustomCampaignEntityPlugin plugin) {
@@ -898,6 +1038,7 @@ public class FogTerrainPlugin extends BaseTerrain {
         lanes = null;
         storms = null;
         laneCount = 0;
+        warpCount = 0;
         lastAnchor = null;
         patchCount = 0;
         pendingStep = 0f;

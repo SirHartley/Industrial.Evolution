@@ -85,6 +85,8 @@ public final class Groups {
                 return EmbassyChecks.steps();
             case "colony":
                 return ColonyChecks.steps();
+            case "aotdpreview":
+                return AotdPreviewChecks.steps();
             case "industry":
                 return IndustryChecks.steps();
             case "path":
@@ -167,6 +169,10 @@ public final class Groups {
                 return ArtilleryChecks.steps();
             case "artillerynest":
                 return ArtilleryChecks.nest();
+            case "artynew":
+                return ArtyNewChecks.steps();
+            case "artycombat":
+                return ArtyCombatChecks.steps();
             case "artilleryplace":
                 return ArtilleryChecks.placement();
             case "shuttle":
