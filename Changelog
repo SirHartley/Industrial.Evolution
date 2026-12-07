@@ -13,6 +13,9 @@ Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
 Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
 
+Academy
+Fixed - Academy no longer blocks retrieving officers past the active duty limit (they join inactive)
+
 Consumables
 Adjusted - CM-8 Hellstorm Missile now ignores solar shielding
 

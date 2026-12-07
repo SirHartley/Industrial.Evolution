@@ -220,7 +220,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         CampaignFleetAPI fleet = Global.getSector().getPlayerFleet();
         UiFrame.title(p, w, academy.getCurrentName(), academy.getMarket().getName(), this::addHelp);
 
-        String officers = "Officers " + Misc.getNumNonMercOfficers(fleet) + " / " + Misc.getMaxOfficers(fleet);
+        String officers = "Officers " + Misc.getNumActiveNonMercOfficers(fleet) + " / " + Misc.getMaxOfficers(fleet);
         String admins = "Administrators " + Global.getSector().getCharacterData().getAdmins().size()
                 + " / " + fleet.getCommander().getStats().getAdminNumber().getModifiedInt();
         UiButtons.tabs(p, 0f, UiFrame.HEADER_Y, w, TAB_W, UiFrame.HEADER_H, new String[]{officers, admins}, view.admins ? 1 : 0, null, i -> switchTab(i == 1));

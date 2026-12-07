@@ -132,7 +132,7 @@ class AcademyDetail {
             panel.refresh();
         });
 
-        if (stored) guarded("Retrieve", UiButtons.Kind.STD, STORE_H, Academy.getOfficerSlotBlocker(), GAP, null, () -> {
+        if (stored) guarded("Retrieve", UiButtons.Kind.STD, STORE_H, null, GAP, null, () -> {
             academy.returnOfficer(person);
             panel.refresh();
         });
@@ -362,7 +362,7 @@ class AcademyDetail {
     }
 
     private void addAbort() {
-        String blocker = view.admins ? Academy.getAdminSlotBlocker() : Academy.getOfficerSlotBlocker();
+        String blocker = view.admins ? Academy.getAdminSlotBlocker() : null;
         heading("Abort", SECTION_GAP);
 
         String lost = "The fee and the progress are lost.";
