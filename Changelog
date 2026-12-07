@@ -1,69 +1,71 @@
 --------------------------- Changelog -----------------------------
 5.1.b - BETA
 General
-Adjusted - Express Delivery: now offered after the custom production order is confirmed, also pays from storage
-Fixed - Relic Component options and buttons are now only available while docked at the colony, like AI cores and items
+Adjusted - Express Delivery: offered after confirming a production order, can pay from storage
+Fixed - Relic Component options now only work while docked at the colony, like AI cores
 Fixed - Planet picture no longer stretches after closing IE colony screens
 Fixed - "You decide to..." prompt missing after closing IE colony screens
 Fixed - Salvage Yards and Variable Manufactory no longer push NPC colonies over the industry limit (other mods)
 Fixed - Express Delivery now works for bar event custom production orders
 
 Academy
-Added - Marker on the portrait of mentored officers in the officer list
+Added - Marker on the portrait of mentored officers
 
 Embassy
 Fixed - Ambassador item preview showing an invalid item error
 
 Orbital Works
-Fixed - Relic Lattice Work no longer deletes AI core captains (also Secrets of the Frontier warminds)
+Fixed - Relic Lattice Work no longer deletes AI core captains (Secrets of the Frontier warminds too)
 Fixed - Relic Lattice Work no longer accepts Nexerelin mercenary ships
 
 Artillery
-Added - Plasma Artillery: cluster shells split into burning pools that burn hull and CR and halve max burn
-Added - Singularity Artillery: no projectile, a projector opens a hole that pulls fleets in like a black hole, then collapses and flings them out. Rare, guards every Coronal Hypershunt system and is common around black holes (new game). Building it needs a Galatian Academy project (with AOTD a black site project).
+Added - Plasma Artillery: cluster shells leave burning pools that damage hull and CR and halve max burn
+Added - Singularity Artillery: opens a black hole that pulls fleets in, then collapses and throws them out
+Note - Guards every Coronal Hypershunt system, common near black holes (new game)
+Note - Needs a Galatia Academy project to build (with AOTD a black site project)
 Added - Combat versions of both for fights against artillery stations
-Note - Derelict artillery now picks among all five types (new game)
-Adjusted - Sindria now has Plasma Artillery instead of Missile (new game)
-Added - Artillery explosions destroy meteors on screen caught in the blast
-Added - Console command indevo_spawnArtillery (adds an artillery station of any type)
-Fixed - NPC fleets now properly steer around artillery impact zones and stop avoiding them once the danger is over
+Added - Artillery blasts destroy meteors caught in them (on screen only)
+Added - Console command indevo_spawnArtillery (spawns an artillery station of any type)
+Adjusted - Derelict artillery can now be any of the five types (new game)
+Adjusted - Sindria: Missile Artillery -> Plasma Artillery (new game)
+Fixed - NPC fleets now properly avoid artillery impact zones, and only while active
 
 Ashes of the Domain
 Added - Courier Port: can now ship to and from Research Facility and Exomatter Processing storage
 Adjusted - Project Knockoff: 200 -> 50 Relic Components
-Adjusted - IE research nodes: Relic Component costs cut by a third (90 -> 60 at most)
+Adjusted - IE research nodes: Relic Component costs cut by a third (max 90 -> 60)
 Adjusted - IE research nodes: one Research Databank less each
 Fixed - Crash when hovering or researching some IE techs in the research screen
 Fixed - Anchorage no longer gets industry slots from a Hypershunt Receiver
 
 Consumables
-Fixed - CM-8 Hellstorm Missile now reliably damages big fleets (the blast only reached small ones)
+Fixed - CM-8 Hellstorm Missile now properly damages large fleets
 
 Courier Port
-Fixed - Contracts no longer take cargo from storages that only hold ships, or ships from storages that only hold cargo
+Fixed - Contracts no longer take cargo from ship-only storages or ships from cargo-only storages
 
 Detachments
 Added - Console command indevo_detachment (list, recall or merge detachments)
-Fixed - Detachments no longer get stuck in systems with jump points the fleet AI skips (modded systems)
-Note - With no usable jump point at all they stop and say so, meet them to merge
+Fixed - Detachments no longer get stuck in some modded systems
+Note - In a system with no usable jump point they wait for you to merge them
 
 Fog
-Added - Plasma burns fog off round its pools and stains it with soot that drifts downwind
-Added - Singularity winds fog into a whirlpool while open and blows it clear at the collapse
-Added - Widescreen Support setting: fog reaches the screen edge on ultrawide and 4K monitors (default off)
-Added - Driver Compatibility setting: fixes hard folded grey fog on some Intel GPUs (thanks, Genir)
-Note - IE checks the driver once per machine and turns it on for an affected one
+Added - Plasma Artillery burns away fog and leaves drifting soot
+Added - Singularity Artillery swirls fog in and blows it away when it collapses
+Added - Widescreen Support setting: fog reaches the screen edge on ultrawide and 4K (default off)
+Added - Driver Compatibility setting: fixes grey, creased fog on some Intel GPUs (thanks, Genir)
+Note - Turns itself on for affected machines
 
 Meteor Showers
 Fixed - Meteors and rogue asteroids now pass over stations and planets
 
 Pets
-Added - Codex: Pets category with an entry for each species, unlocked together with the Bestiary
-Added - Wake rider: signature talent of every Astral Squid, a favourite squid swims beside its fleet in star systems
-Note - Astral Squids from older saves do not have it
-Adjusted - Animal Market tooltip: shows days to new stock, what it buys and where to adopt
-Fixed - Animal Market tooltip showing two near identical lines
-Fixed - Scavenger pet finds no longer include colony items such as Nanoforges
+Added - Codex: Pets category, each species unlocks once the Bestiary knows it
+Added - Wake rider: Astral Squid talent, a favourite squid swims beside the fleet in systems
+Note - Squids from older saves don't have it
+Adjusted - Animal Market tooltip now shows days to new stock, what it buys and where to adopt
+Fixed - Animal Market tooltip showing the same line twice
+Fixed - Scavenger pets no longer find colony items like Nanoforges
 
 5.1.a - CURRENT PUBLIC VERSION
 NOT SAVE COMPATIBLE WITH 4.1
