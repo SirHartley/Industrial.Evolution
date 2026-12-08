@@ -81,6 +81,8 @@ import indevo.industries.embassy.listeners.AmbassadorPersonManager;
 import indevo.industries.embassy.scripts.HostileActivityEventSubRegisterListener;
 import indevo.industries.relay.listener.RelayNetworkBrain;
 import indevo.industries.warehouses.plugin.WarehouseAddSubmarketOptionProvider;
+import indevo.industries.memorial.memory.MemorialRecords;
+import indevo.industries.memorial.plugins.DedicateMemorialOptionProvider;
 import indevo.industries.museum.plugins.MuseumManageParadeOptionProvider;
 import indevo.industries.orbitalworks.plugins.OrbitalWorksSlotOptionProvider;
 import indevo.industries.orbitalworks.scripts.OrbitalWorksSlotManager;
@@ -481,6 +483,8 @@ public class ModPlugin extends BaseModPlugin {
         InterdictionPulseAbilityListener.register();
         WorldWonderAltImageOptionProvider.register();
         WorldWonderTexChangeOptionProvider.register();
+        MemorialRecords.getInstanceOrRegister();
+        DedicateMemorialOptionProvider.register();
         ChangelingApplyListener.register();
         ChangelingPopulationOptionProvider.register();
         ChangelingMiningOptionProvider.register();

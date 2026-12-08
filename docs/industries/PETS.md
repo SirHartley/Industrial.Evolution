@@ -50,7 +50,7 @@ Code paths relative to `jars/src/indevo/`.
 | `industries/petshop/plugins/PetsPanel.java` | Pets panel ([Pets panel](#pets-panel)): groups, tile list, header, name commit, popups |
 | `industries/petshop/plugins/PetCard.java` | Tile and card of one pet: markers, petting, ship strip, Rehome, Euthanize; the offer card (`buildOffer`); name field helpers; the hover block and ship icons ([Pet on its ship](#pet-on-its-ship)) |
 | `industries/petshop/plugins/PetAdoption.java` | Adoption tab ([Adoption tab](#adoption-tab)): offer table with filter and sortable column heads |
-| `industries/petshop/plugins/PetMemorial.java` | Remembered section of the Memorial tooltip: one pet at a time over a wall of faces, auto scroll ([Memorial](#memorial)) |
+| `industries/petshop/plugins/PetMemorial.java` | Remembered section of the Memorial tooltip: one pet at a time over a wall of faces, auto scroll ([Memorial](#memorial)); `still`, `hearts`, `star` for the pet entry of a [Memorial dedication](MEMORIAL.md) |
 | `industries/petshop/plugins/PetBestiary.java` | Bestiary tab ([Bestiary tab](#bestiary-tab)): species tiles with filter, the page of one species; `className`, `incubation` and `looksTip` also serve the codex page |
 | `industries/petshop/codex/PetCodex.java` | Codex category ([Codex](#codex)): `install`, `entryId`, `unlocked` (species new to `PetBestiaryFile` into the Codex Update intel), the transient `CodexEventListener` that runs `seeAll` before the codex opens in a campaign |
 | `industries/petshop/codex/PetCodexEntry.java` | Codex entry of one species ([Codex](#codex)): lock rule, class filter, mod badge, the page |

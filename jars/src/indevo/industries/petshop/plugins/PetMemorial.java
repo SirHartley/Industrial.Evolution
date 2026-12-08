@@ -180,8 +180,44 @@ public final class PetMemorial {
         start = now;
     }
 
+    // one remembered pet as a still Remembered card, 72 high and TOOLTIP_W wide; the Memorial's Dedicated block uses it
+    public static void still(CustomPanelAPI p, String icon, boolean grey, String name, boolean star, int hearts, String about, String how, List<String> titles) {
+        Ui.card(p, 0f, 0f, CARD, CARD);
+        float inset = (CARD - PORTRAIT) / 2f;
+        if (grey) UiImages.grey(p, inset, inset, PORTRAIT, PORTRAIT, icon);
+        else UiImages.img(p, inset, inset, PORTRAIT, PORTRAIT, icon);
+
+        String shown = Ui.fit(name, Ui.INS15, star ? NAME_W - STAR - STAR_GAP : NAME_W);
+        Ui.text(p, TEXT_X, 0f, NAME_W, shown, Ui.hl());
+        if (star) star(p, Math.round(TEXT_X + Ui.width(shown, Ui.INS15) + STAR_GAP), 1f);
+        hearts(p, HEARTS_X, HEARTS_Y, hearts);
+
+        Ui.text(p, TEXT_X, UiData.GRID_ROW_H, LINE_W, about, Ui.text());
+        Ui.text(p, TEXT_X, 2f * UiData.GRID_ROW_H, LINE_W, how, Ui.gray());
+        Ui.text(p, TEXT_X, 3f * UiData.GRID_ROW_H, LINE_W, titles(titles, LINE_W), Ui.gray());
+    }
+
+    // hearts of a remembered pet at the Remembered size, left to right from x
+    public static CustomPanelAPI hearts(CustomPanelAPI p, float x, float y, int hearts) {
+        Color empty = Misc.scaleAlpha(Ui.base(), PetCard.HEART_EMPTY);
+        return Ui.painted(p, x, y, heartsWidth(), HEART, (pos, a) -> {
+            for (int i = 0; i < PetConstants.MAX_HEARTS; i++) {
+                UiDraw.fan(pos.getX() + i * (HEART + HEART_GAP), pos.getY(), HEART, 14f, PetCard.HEART, 7f, 7f, i < hearts ? PetCard.HEART_RED : empty, a);
+            }
+        }, null);
+    }
+
+    public static float heartsWidth() {
+        return PetConstants.MAX_HEARTS * HEART + (PetConstants.MAX_HEARTS - 1) * HEART_GAP;
+    }
+
+    // the favourite star at the Remembered size
+    public static CustomPanelAPI star(CustomPanelAPI p, float x, float y) {
+        return Ui.painted(p, x, y, STAR, STAR, (pos, a) -> UiDraw.fan(pos.getX(), pos.getY(), STAR, 20f, PetCard.STAR, 10f, 10f, Ui.hl(), a), null);
+    }
+
     // as many titles as fit, then " +N"; at least one, cut when even that does not fit
-    static String titles(List<String> titles, float w) {
+    public static String titles(List<String> titles, float w) {
         if (titles.isEmpty()) return "";
         String all = String.join(", ", titles);
         if (Ui.width(all, Ui.INS15) + 2f <= w) return all;

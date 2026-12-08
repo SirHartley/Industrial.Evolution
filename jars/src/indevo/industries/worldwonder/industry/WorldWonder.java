@@ -16,6 +16,8 @@ import indevo.achievements.Achievements;
 import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.compatibility.AotdManager;
+import indevo.industries.memorial.memory.Dedication;
+import indevo.industries.memorial.plugins.DedicationSection;
 import indevo.industries.petshop.plugins.PetMemorial;
 
 import java.awt.*;
@@ -31,6 +33,8 @@ public class WorldWonder extends BaseIndustry implements MarketImmigrationModifi
     public static final String TAG_SYSTEM_HAS_WONDER = "IndEvo_hasWonder";
 
     public boolean isAlternateVisual = false;
+    // Memorial only, null until dedicated; Memorials in saves are WorldWonder, so it lives here
+    private Dedication dedication = null;
     private transient boolean expanded = false;
 
     @Override
@@ -151,6 +155,8 @@ public class WorldWonder extends BaseIndustry implements MarketImmigrationModifi
             tooltip.addPara("A story point has already been awarded for building a Symbol on this world.", Misc.getHighlightColor(), 10f);
 
         //if(IndustryTooltipMode.ADD_INDUSTRY.equals(mode) && isAvailableToBuild()) tooltip.addPara("Only one can exist at a time", 10f, MiscIE.getHighlightColor());
+
+        if (mode != IndustryTooltipMode.ADD_INDUSTRY && isDedicated()) DedicationSection.add(tooltip, market.getFaction(), dedication);
     }
 
     @Override
@@ -167,7 +173,19 @@ public class WorldWonder extends BaseIndustry implements MarketImmigrationModifi
 
     @Override
     public float getTooltipWidth() {
-        return remembers() ? PetMemorial.TOOLTIP_W : super.getTooltipWidth();
+        return remembers() || isDedicated() ? PetMemorial.TOOLTIP_W : super.getTooltipWidth();
+    }
+
+    public Dedication getDedication() {
+        return Ids.MEMORIAL.equals(getId()) ? dedication : null;
+    }
+
+    public void setDedication(Dedication dedication) {
+        this.dedication = dedication;
+    }
+
+    private boolean isDedicated() {
+        return getDedication() != null;
     }
 
     // the Memorial keeps the player's dead pets, by industry id so Memorials already in saves keep this plugin

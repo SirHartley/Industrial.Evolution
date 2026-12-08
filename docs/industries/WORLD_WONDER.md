@@ -12,7 +12,7 @@ All wonders share `WorldWonder`: +10 immigration (independent faction), monthly 
 
 | File | Owner / role |
 |---|---|
-| `indevo/industries/worldwonder/industry/WorldWonder.java` | Base plugin for all rows. Immigration (`modifyIncoming`), system tag and condition spread (`apply`), unrest (`reportEconomyMonthEnd`), story point (`finishBuildingOrUpgrading`), alternate image (`getCurrentImage`, `getAlternateImagePath`), the pet section of the Memorial (`remembers`, [Memorial](#memorial)) |
+| `indevo/industries/worldwonder/industry/WorldWonder.java` | Base plugin for all rows. Immigration (`modifyIncoming`), system tag and condition spread (`apply`), unrest (`reportEconomyMonthEnd`), story point (`finishBuildingOrUpgrading`), alternate image (`getCurrentImage`, `getAlternateImagePath`), the pet section of the Memorial (`remembers`, [Memorial](#memorial)), the Memorial's dedication (`getDedication`, `setDedication`, [Memorial dedications](MEMORIAL.md)) |
 | `indevo/industries/worldwonder/industry/IcePalace.java` | Build check: planet with `cold` or `very_cold` |
 | `indevo/industries/worldwonder/industry/LavaFortress.java` | Build check: planet with `very_hot` |
 | `indevo/industries/worldwonder/industry/WorldTree.java` | Build check: `habitable` planet whose type is in the tree list; suppresses `inimical_biosphere`; name "Eggdrasil" when the market name contains "egg" |
@@ -67,6 +67,7 @@ Chain: `WorldWonder.apply -> system tag IndEvo_hasWonder -> addCondition(IndEvo_
 ### Memorial
 
 - `IndEvo_Memorial` (`Ids.MEMORIAL`) has no plugin of its own: `WorldWonder.remembers()` checks the id, so Memorials already in saves get it. While it is functional and player owned, `IndEvo_pets` is on and a pet has died, the tooltip is 420 wide (`PetMemorial.TOOLTIP_W`), expandable with F1, with a solid background (`setBgAlpha(1f)` in `createTooltip`), and `addPostDemandSection` adds the Remembered section after the Population growth bonus line (`PetMemorial.addSection`, [Pets](PETS.md#memorial)). `createTooltip` keeps the F1 state in a transient field (Museum pattern).
+- Dedication: the nullable saved field `dedication` (`getDedication` returns null on every other wonder). While set, `addRightAfterDescriptionSection` adds the Dedicated to block after the description (`DedicationSection.add`) and the tooltip is 420 wide; option, panel and records in [Memorial dedications](MEMORIAL.md).
 
 ### Cloud Painter
 
