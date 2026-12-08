@@ -157,6 +157,7 @@
           "IndEvo_transpoofer_glow":"graphics/fx/IndEvo_consumable_transpoofer_glow.png",
           "IndEvo_beacon_glow": "graphics/fx/IndEvo_consumable_warning_beacon_light.png",
           "IndEvo_trail_stream":"graphics/fx/trails_stream.png",
+          "IndEvo_dust_grain":"graphics/fx/IndEvo_dust_grain.png",
           "IndEvo_trail_foggy":"graphics/fx/trails_foggy.png",
           "IndEvo_trail_spatter":"graphics/fx/trails_spatter.png",
           "IndEvo_stream_fringe":"graphics/fx/IndEvo_stream_fringe.png",
