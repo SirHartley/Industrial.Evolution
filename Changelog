@@ -27,6 +27,7 @@ Fixed - Anchorage now takes the stability penalty for keeping industries
 Fixed - Underworld Governance now properly earns export income from illegal goods
 Fixed - Forge World production budget now adds up over several Forge Worlds
 Fixed - Forge World without spaceport no longer skips its monthly ship roll
+Fixed - Rural Polity now boosts Ashes of the Domain farms and light industries
 
 Memorial
 Added - Dedications: honour a lost ship's crew, a dead pet or a lost colony
