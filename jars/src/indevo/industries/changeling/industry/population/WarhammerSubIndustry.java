@@ -211,9 +211,7 @@ x can only be built on very hot worlds
 
     @Override
     public void reportEconomyMonthEnd() {
-        if (hasDeficit(industry) & RecentUnrest.get(market).getPenalty() < 5) {
-            if (!market.hasSpaceport()) return;
-
+        if (hasDeficit(industry) && market.hasSpaceport() && RecentUnrest.get(market).getPenalty() < 5) {
             RecentUnrest.get(market).add(1, getName() + ": various shortages");
             Global.getSector().getCampaignUI().addMessage("The shortage of some required commodities at %s is causing %s.",
                     Global.getSettings().getColor("standardTextColor"), market.getName(), "unrest", Misc.getHighlightColor(), Misc.getNegativeHighlightColor());
