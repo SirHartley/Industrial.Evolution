@@ -37,6 +37,11 @@ public class OutpostSubIndustry extends SubIndustry {
     }
 
     @Override
+    public boolean isAvailableToBuild() {
+        return super.isAvailableToBuild() && market.getSize() <= MAX_MARKET_SIZE;
+    }
+
+    @Override
     public String getUnavailableReason() {
         if (market.getSize() > MAX_MARKET_SIZE) return "This planet is too populated";
         return super.getUnavailableReason();

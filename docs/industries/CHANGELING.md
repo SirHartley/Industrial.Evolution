@@ -133,7 +133,7 @@ Apply chain, per industry, from `Market.reapplyIndustries` and `BaseIndustry.rea
 | Underworld | 45000 | always |
 | Rural Polity | 80000 | planet, rich or bountiful farmland, type not in `IndEvo_ruralList` (`RuralPolitySubIndustry.java:251-274`) |
 | Hidden Arcology | 125000 | planet, not gas giant, type not in `IndEvo_arcologiesList` (`HiddenArcologiesSubIndustry.java:95-111`) |
-| Anchorage | 30000 | always (size reason text only, inferred missing check) |
+| Anchorage | 30000 | size <= 3 (`OutpostSubIndustry.java:40-42`) |
 | Managed Democracy | 100000 | dev mode or (size <= 5 and planet) (`HelldiversSubIndustry.java:362-367`) |
 | Forge World | 150000 | `very_hot`, planet, not gas giant (`WarhammerSubIndustry.java:189-191`) |
 | Corporate | 50000 | always |

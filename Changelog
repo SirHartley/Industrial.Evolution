@@ -29,6 +29,7 @@ Fixed - Forge World production budget now adds up over several Forge Worlds
 Fixed - Forge World without spaceport no longer skips its monthly ship roll
 Fixed - Rural Polity now boosts Ashes of the Domain farms and light industries
 Fixed - Hidden Arcology hazard rating now changes as soon as it is picked
+Fixed - Anchorage can no longer be picked above colony size 3
 
 Memorial
 Added - Dedications: honour a lost ship's crew, a dead pet or a lost colony
