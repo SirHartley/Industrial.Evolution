@@ -51,7 +51,7 @@ public class Governments {
                     .gain("Stability never falls below %s", "" + HelldiversSubIndustry.MIN_STAB)
                     .gain("No Luddic Path activity")
                     .gain("Military upkeep %s", off(HelldiversSubIndustry.HELLDIVERS_UPKEEP_RED))
-                    .gain("Extra patrols, more with colony size")
+                    .gain("Extra patrols with a Patrol HQ or better")
                     .gain("Stored marines gain experience")
                     .gain("Stored destroyers get Hellpods after %s days", "" + HelldiversSubIndustry.DAYS_TO_HELLPOD_REFIT)
                     .gain("Raids and bombardments raise income for months")
