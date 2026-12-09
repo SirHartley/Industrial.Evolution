@@ -130,6 +130,15 @@ x•	increase military upkeep by x3
         }
     }
 
+    // net income holds the pop's own income, which only has the x1.3 after the host copied the mult again
+    @Override
+    public void applyAfterIncome() {
+        float income = market.getNetIncome();
+        double stab = income > 0 ? Math.min(Math.floor(income / INCOME_PER_STAB), MAX_STAB_BONUS) : 0;
+
+        market.getStability().modifyFlat(modId(3), (float) stab, "Stability (Corporate Governance)");
+    }
+
     @Override
     public void unapply() {
         super.unapply();
@@ -197,11 +206,6 @@ x•	increase military upkeep by x3
         market.getIncomeMult().unmodifyMult(modId); //clear the default stability mult
 
         market.getIncomeMult().modifyMultAlways(modId(2), BASE_INCOME_MULT, "Base (Corporate Governance)");
-
-        float income = market.getNetIncome();
-        double stab = income > 0 ? Math.min(Math.floor(income / INCOME_PER_STAB), MAX_STAB_BONUS) : 0;
-
-        market.getStability().modifyFlat(modId, (float) stab, "Stability (Corporate Governance)");
         market.getIncomeMult().modifyMultAlways(modId, getIncomeStabilityMult(market.getPrevStability()), "Stability (Corporate Governance)");
 
         //set it again so it _remains_ 0

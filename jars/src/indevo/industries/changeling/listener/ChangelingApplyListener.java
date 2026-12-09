@@ -55,7 +55,12 @@ public class ChangelingApplyListener implements IndustryApplyListener {
 
         if (ind == pop) {
             cond.updateOverrides(pop);
-            if (!Setting.GOVERNMENT_LARP_MODE.enabled()) gov.apply();
+            if (!Setting.GOVERNMENT_LARP_MODE.enabled()) {
+                gov.apply();
+                // the pop copied the market's income and upkeep mult in its own apply, before the government set them
+                ((BaseIndustry) pop).updateIncomeAndUpkeep();
+                gov.applyAfterIncome();
+            }
         }
 
         if (!Setting.GOVERNMENT_LARP_MODE.enabled()) gov.applyToOther(ind);
