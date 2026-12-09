@@ -137,8 +137,10 @@ x can only be built on very hot worlds
             market.getStability().modifyFlat(getModId(), -1, "Construction material shortage");
         }
 
-        int output = market.getCommodityData(Commodities.SHIPS).getMaxSupply();
-        Global.getSector().getPlayerStats().getDynamic().getMod("custom_production_mod").modifyFlat(getModId(), output * FLAT_PRODUCTION_BUDGET_PER_HULL, getName() + " - ship hull exports x" + output);
+        if (market.isPlayerOwned()) {
+            int output = market.getCommodityData(Commodities.SHIPS).getMaxSupply();
+            Global.getSector().getPlayerStats().getDynamic().getMod("custom_production_mod").modifyFlat(getBudgetModId(), output * FLAT_PRODUCTION_BUDGET_PER_HULL, getName() + " - ship hull exports x" + output);
+        }
 
         if(!isAvailableToBuild()) {
             market.getStability().modifyFlat(getModId() + "_1", -10, getUnavailableReason());
@@ -155,7 +157,7 @@ x can only be built on very hot worlds
 
         market.getStability().unmodify(getModId());
         market.getStability().unmodify(getModId() + "_1");
-        Global.getSector().getPlayerStats().getDynamic().getMod("custom_production_mod").unmodify(getModId());
+        Global.getSector().getPlayerStats().getDynamic().getMod("custom_production_mod").unmodify(getBudgetModId());
     }
 
     // runs after the industry applied, so ship output and deficits are the current ones
@@ -310,6 +312,11 @@ x can only be built on very hot worlds
 
     public String getModId() {
         return modId();
+    }
+
+    // the budget stat is the player's, one for all colonies, so every Forge World needs its own key
+    public String getBudgetModId() {
+        return modId() + "_" + market.getId();
     }
 
     public int getDpPerMonth() {
