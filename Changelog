@@ -23,6 +23,7 @@ Adjusted - CM-8 Hellstorm Missile now ignores solar shielding
 Governments
 Fixed - Government income and upkeep effects now cover the colony's base income
 Note - Managed Democracy earns less than before, Corporate Governance more
+Fixed - Anchorage now takes the stability penalty for keeping industries
 
 Memorial
 Added - Dedications: honour a lost ship's crew, a dead pet or a lost colony

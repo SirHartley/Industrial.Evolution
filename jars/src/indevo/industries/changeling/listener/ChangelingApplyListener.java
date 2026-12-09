@@ -6,6 +6,7 @@ import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.listeners.IndustryApplyListener;
 import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
+import com.fs.starfarer.api.impl.campaign.econ.impl.PopulationAndInfrastructure;
 import indevo.config.Setting;
 import indevo.industries.changeling.conditions.GovernmentCondition;
 import indevo.industries.changeling.industry.Specialization;
@@ -59,6 +60,8 @@ public class ChangelingApplyListener implements IndustryApplyListener {
                 gov.apply();
                 // the pop copied the market's income and upkeep mult in its own apply, before the government set them
                 ((BaseIndustry) pop).updateIncomeAndUpkeep();
+                // same for its over max check, which ran before the government changed the slot count
+                PopulationAndInfrastructure.modifyStability2(pop, market, "ind_" + pop.getId() + "_3");
                 gov.applyAfterIncome();
             }
         }

@@ -117,8 +117,6 @@ x•	increase military upkeep by x3
             market.getStats().getDynamic().getMod(Stats.MAX_INDUSTRIES).modifyFlat(getId(), extraSlots(market.getSize()), null);
         }
 
-        modifyStability2(industry, market, modId(3)); //overmax industry stability, after the max industries bonus
-
         market.getMemoryWithoutUpdate().set(MemFlags.MARKET_CAN_ALWAYS_INCENTIVIZE_GROWTH, true);
 
         int maxSize = Misc.getMaxMarketSize(market);
