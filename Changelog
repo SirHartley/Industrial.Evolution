@@ -28,6 +28,7 @@ Fixed - Underworld Governance now properly earns export income from illegal good
 Fixed - Forge World production budget now adds up over several Forge Worlds
 Fixed - Forge World without spaceport no longer skips its monthly ship roll
 Fixed - Rural Polity now boosts Ashes of the Domain farms and light industries
+Fixed - Hidden Arcology hazard rating now changes as soon as it is picked
 
 Memorial
 Added - Dedications: honour a lost ship's crew, a dead pet or a lost colony

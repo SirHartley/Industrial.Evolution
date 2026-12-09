@@ -130,6 +130,9 @@ public class GovernmentCondition extends BaseMarketConditionPlugin {
             cond.current = data.newInstance();
         }
 
+        // a variant suppresses or releases conditions in its apply, their hazard only moves when conditions reapply
+        market.reapplyIndustries();
+        market.reapplyConditions();
         market.reapplyIndustries();
     }
 
