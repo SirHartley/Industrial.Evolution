@@ -20,6 +20,7 @@ import indevo.industries.changeling.conditions.GovernmentCondition;
 import indevo.industries.changeling.industry.EffectLine;
 import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
+import indevo.utils.helper.MiscIE;
 import indevo.utils.helper.StringHelper;
 
 import static com.fs.starfarer.api.impl.campaign.econ.impl.PopulationAndInfrastructure.*;
@@ -76,7 +77,7 @@ x•	increase military upkeep by x3
             if (isUnsuitable(ind, true)) return;
             float opad = 10f;
 
-            boolean military = ind.getSpec().getTags().contains("military");
+            boolean military = MiscIE.isMilitary(ind);
 
             tooltip.addSectionHeading("Governance Effects: Corporate Governance", Alignment.MID, opad);
 
@@ -155,9 +156,7 @@ x•	increase military upkeep by x3
 
     @Override
     public void applyToOther(Industry ind) {
-        if (ind.getSpec().getTags().contains("military")) {
-            ind.getUpkeep().modifyMult(getId(), MIL_UPKEEP_INCREASE, getName());
-        }
+        if (MiscIE.isMilitary(ind)) ind.getUpkeep().modifyMult(getId(), MIL_UPKEEP_INCREASE, getName());
 
         if (ind.isDisrupted() && ind.getDisruptedDays() > MAX_DISRUPTION_DAYS)
             ind.setDisrupted(MAX_DISRUPTION_DAYS);
