@@ -238,7 +238,8 @@ s3: +1 small patrol, s4: +1 med patrol, s5: +1 large patrol
             patrols.append(", %s ").append(faction.getFleetTypeName(FleetTypes.PATROL_LARGE));
             counts.add("" + large);
         }
-        tooltip.addPara(patrols.toString(), opad, Misc.getHighlightColor(), counts.toArray(new String[0]));
+        if (hasPatrolBase()) tooltip.addPara(patrols.toString(), opad, Misc.getHighlightColor(), counts.toArray(new String[0]));
+        else tooltip.addPara("Extra patrols need a Patrol HQ or better", Misc.getGrayColor(), opad);
 
         Map<FleetMemberAPI, Integer> validMembersWithRefitTime = new LinkedHashMap<>();
         CargoAPI storage = MiscIE.getStorageCargo(market);
@@ -269,6 +270,12 @@ s3: +1 small patrol, s4: +1 med patrol, s5: +1 large patrol
         }
 
         tooltip.addTable("Add Destroyers to storage to have them refit.", validMembersWithRefitTime.size() - 10, 6f);
+    }
+
+    // only the patrol spawning buildings read the PATROL_NUM mods this government sets
+    private boolean hasPatrolBase() {
+        for (Industry ind : market.getIndustries()) if (ind.isFunctional() && MiscIE.isMilitary(ind)) return true;
+        return false;
     }
 
     //repeat raids in 3 months don't do anything

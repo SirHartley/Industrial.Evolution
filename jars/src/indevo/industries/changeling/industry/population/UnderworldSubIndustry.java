@@ -13,6 +13,8 @@ import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
+import indevo.config.Setting;
+import indevo.industries.changeling.conditions.GovernmentCondition;
 import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
 import indevo.utils.ModPlugin;
@@ -179,12 +181,11 @@ public class UnderworldSubIndustry extends SubIndustry {
 
         market.getIncomeMult().modifyMultAlways(modId(3), getIncomeMult(market.getPrevStability()), "Stability (Underworld)");
         market.getStability().modifyFlat("_" + modId(3) + "_ms", BASE_STABILITY_AMT, "Base value");
+    }
 
-        for (CommodityOnMarketAPI commodity : market.getCommoditiesCopy()) {
-            if (!commodity.isIllegal()) continue;
-            commodity.setDemandLegal(true);
-            commodity.setSupplyLegal(true);
-        }
+    // read by UnderworldLegalityPatch: industries here report illegal supply and demand as legal
+    public static boolean isLegalizing(MarketAPI market) {
+        return !Setting.GOVERNMENT_LARP_MODE.enabled() && GovernmentCondition.getGovernment(market) instanceof UnderworldSubIndustry;
     }
 
     //if below 5 increase by 1.2 per point, if above reduce until it's zero
