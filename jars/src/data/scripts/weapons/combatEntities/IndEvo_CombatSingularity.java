@@ -13,7 +13,7 @@ import java.awt.Color;
 import java.util.ArrayList;
 
 import static indevo.industries.artillery.projectiles.SingularityField.*;
-import static indevo.industries.artillery.vfx.ArtyDraw.sstep;
+import static indevo.industries.artillery.vfx.ArtyDraw.*;
 
 // combat side of the singularity artillery: the campaign hole with the same timeline, it drags ships, bends missiles and shots, then collapses
 public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect implements SingularityField.Host {
@@ -32,9 +32,23 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     // pull taken by hulks by hull size: fighter, frigate, destroyer, cruiser, capital
     public static final float[] PULL_MULT = {1.4f, 1f, 0.8f, 0.6f, 0.45f};
 
+    // turret draw in, real seconds: threads curl in before the link, vent after the hole opens
+    public static final float LINK_SECONDS = WARNING_SECONDS * BEAM / OPEN;
+    public static final float WINDUP_SECONDS = 1.2f, EAT_SECONDS = 0.3f, VENT_DELAY = 0.45f, VENT_SECONDS = 2.55f;
+    public static final float THREAD_REACH = 105f, VENT_REACH = 120f, THREAD_REPEAT = 130f;
+    public static final int THREADS = 6, THREAD_POINTS = 15;
+    // purple lines of the turret sprite: forward, left, half width from the pivot
+    public static final float[][] TURRET_LINES = {{73.5f, 2.5f, 11f}, {51.5f, 2.5f, 28f}};
+    // vent ports of the turret sprite: forward, left, direction off the aim in radians
+    public static final float[][] VENT_PORTS = {{-94f, 0f, (float) Math.PI}, {-14f, 44f, (float) Math.PI / 2f}, {-14f, -44f, -(float) Math.PI / 2f}};
+
+    private static final float[] THREAD = {205, 130, 255}, PIN_RIM = {235, 170, 255}, CLOSE_RING = {230, 150, 255}, LINK_POP = {235, 190, 255}, PORT_GLOW = {215, 140, 255};
+    private static final float[] LINE_HALO = {215, 90, 255}, LINE_GLOW = {255, 150, 255}, LINE = {255, 170, 255}, LINE_CORE = {255, 240, 255}, DOME_LIGHT = {190, 90, 255}, BLACK = {0, 0, 0};
+
     private final SingularityField field;
     private final WeaponAPI weapon;
     private boolean collapsed = false;
+    private final float[] xs = new float[THREAD_POINTS], ys = new float[THREAD_POINTS], ws = new float[THREAD_POINTS], as = new float[THREAD_POINTS];
 
     public IndEvo_CombatSingularity(ShipAPI source, WeaponAPI weapon, Vector2f center) {
         super(source);
@@ -67,6 +81,10 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         float t0 = field.elapsed;
         field.advance(field.elapsed < OPEN ? amount * OPEN / WARNING_SECONDS : amount, this, true);
         if (t0 < OPEN && field.elapsed >= OPEN) openRipple();
+        if (time - amount < LINK_SECONDS && time >= LINK_SECONDS && turretAlive()) {
+            Vector2f fp = weapon.getFirePoint(0);
+            field.fx().glowPop(fp.x, fp.y, 90f, LINK_POP, 0.14f, 0.9f);
+        }
 
         if (!collapsed) mines.update(COLLAPSE - field.elapsed);
         pull(amount, field.pull());
@@ -174,6 +192,94 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         return collapsed && (field.isDone() || field.elapsed > END + 5f);
     }
 
+    private boolean turretAlive() {
+        return weapon != null && weapon.getShip() != null && weapon.getShip().isAlive() && !weapon.isDisabled();
+    }
+
+    private Vector2f turretPoint(float forward, float left) {
+        float a = (float) Math.toRadians(weapon.getCurrAngle()), c = (float) Math.cos(a), s = (float) Math.sin(a);
+        Vector2f l = weapon.getLocation();
+        return new Vector2f(l.x + c * forward - s * left, l.y + s * forward + c * left);
+    }
+
+    // the purple lines charge up from the shot, burn while the link is on and cool down with the vent
+    private float lineGlow() {
+        float vent = WARNING_SECONDS + VENT_DELAY;
+        if (time < LINK_SECONDS) return 0.75f * (float) Math.pow(time / LINK_SECONDS, 1.6f);
+        if (time < WARNING_SECONDS) return 1f;
+        if (time < vent) return lerp(1f, 0.6f, (time - WARNING_SECONDS) / VENT_DELAY);
+        return 0.6f * (1f - sstep(vent, vent + VENT_SECONDS, time));
+    }
+
+    private void renderTurret(float alpha) {
+        if (!turretAlive() || time >= WARNING_SECONDS + VENT_DELAY + VENT_SECONDS) return;
+        float aim = (float) Math.toRadians(weapon.getCurrAngle());
+        renderLineGlow(aim, lineGlow() * alpha);
+
+        Vector2f fp = weapon.getFirePoint(0);
+        float start = LINK_SECONDS - WINDUP_SECONDS;
+        if (time > start && time < LINK_SECONDS + EAT_SECONDS) {
+            // threads grow inward over the wind up, the link eats them from the outside
+            float grown = sstep(0f, WINDUP_SECONDS * 0.92f, time - start), eaten = sstep(LINK_SECONDS, LINK_SECONDS + EAT_SECONDS, time);
+            for (int i = 0; i < THREADS; i++) {
+                float angle = i / (float) THREADS * TAU + 0.35f * (float) Math.sin(i * 7.1f), reach = THREAD_REACH * (1f + 0.45f * ((i * 37) % 7) / 6f), curl = ((i & 1) == 1 ? 1f : -1f) * (1.1f + 0.25f * (i % 3));
+                thread(fp.x, fp.y, aim + angle, reach, curl * 1.9f, eaten, Math.max(eaten, grown), 0.75f * alpha, 8f, 2.4f, false);
+            }
+        }
+        if (time >= LINK_SECONDS && time < LINK_SECONDS + EAT_SECONDS) {
+            float k = (time - LINK_SECONDS) / EAT_SECONDS;
+            arc(fp.x, fp.y, lerp(74f, 6f, easeOut(k)), 0f, TAU, 2.5f, CLOSE_RING, 0.85f * (1f - k * k) * alpha, 0, 0f, 1f);
+        }
+
+        float pin = 7f * sstep(start + 0.45f, LINK_SECONDS, time) * (1f - sstep(WARNING_SECONDS, WARNING_SECONDS + 0.3f, time));
+        if (pin > 0.3f) {
+            sprite(glow, fp.x, fp.y, pin * 6f, pin * 6f, 0f, BLACK, 0.95f * alpha, false);
+            arc(fp.x, fp.y, pin + 1.5f, 0f, TAU, 1.6f, PIN_RIM, (0.7f + 0.3f * (float) Math.sin(time * 40f)) * alpha, 0, 0f, 1f);
+        }
+
+        float vent = WARNING_SECONDS + VENT_DELAY;
+        if (time >= vent) {
+            float k = (time - vent) / VENT_SECONDS;
+            for (int i = 0; i < VENT_PORTS.length; i++) {
+                float[] port = VENT_PORTS[i];
+                Vector2f p = turretPoint(port[0], port[1]);
+                for (int j = 0; j < 2; j++) {
+                    thread(p.x, p.y, aim + port[2] + (j == 1 ? 0.5f : -0.5f), VENT_REACH * (1f + 0.3f * j), (j == 1 ? 1f : -1f) * (0.5f + 0.2f * i) * 1.9f,
+                            Math.max(0f, k * 1.3f - 0.45f), Math.min(1f, k * 1.7f + 0.05f), 0.7f * (1f - k) * alpha, 3f, 9f, true);
+                }
+                sprite(glow, p.x, p.y, 34f, 34f, 0f, PORT_GLOW, 0.5f * (1f - k) * alpha, true);
+            }
+        }
+    }
+
+    private void renderLineGlow(float aim, float g) {
+        if (g <= 0.01f) return;
+        float fl = 0.82f + 0.18f * (float) (Math.sin(time * 41f) * Math.sin(time * 17f)), across = aim + (float) Math.PI / 2f;
+        for (float[] l : TURRET_LINES) {
+            Vector2f a = turretPoint(l[0], l[1] - l[2]), b = turretPoint(l[0], l[1] + l[2]), m = turretPoint(l[0], l[1]);
+            sprite(glow, m.x, m.y, l[2] * 6f, 66f, across, LINE_HALO, 0.7f * g * fl, true);
+            sprite(glow, m.x, m.y, l[2] * 3.2f, 20f, across, LINE_GLOW, 0.9f * g * fl, true);
+            line(a.x, a.y, b.x, b.y, 3.2f, LINE, g);
+            line(a.x, a.y, b.x, b.y, 1.4f, LINE_CORE, g * fl);
+        }
+        Vector2f dome = turretPoint(64f, 2.5f);
+        sprite(glow, dome.x, dome.y, 150f, 150f, 0f, DOME_LIGHT, 0.4f * g * fl, true);
+    }
+
+    // one fog thread from u0 to u1: inward threads end on the centre, vent threads start there
+    private void thread(float cx, float cy, float angle, float reach, float curl, float u0, float u1, float alpha, float w0, float w1, boolean out) {
+        if (u1 - u0 < 0.04f || alpha <= 0.01f) return;
+        for (int i = 0; i < THREAD_POINTS; i++) {
+            float k = i / (THREAD_POINTS - 1f), u = lerp(u0, u1, k);
+            float r = reach * (float) (out ? Math.pow(u, 0.8f) : Math.pow(1f - u, 1.15f)), a = angle + curl * u;
+            xs[i] = cx + (float) Math.cos(a) * r;
+            ys[i] = cy + (float) Math.sin(a) * r;
+            ws[i] = lerp(w0, w1, u);
+            as[i] = (float) Math.pow(Math.sin(Math.PI * k), 0.6f);
+        }
+        strip(foggy, xs, ys, ws, as, THREAD_POINTS, THREAD, alpha, THREAD_REPEAT, (out ? 1f : -1f) * time * 2.2f);
+    }
+
     @Override
     protected void renderWarning(float alpha, float viewMult) {
         field.renderWarning(alpha, viewMult);
@@ -182,5 +288,6 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     @Override
     protected void renderEffect(float alpha, float viewMult) {
         field.render(alpha);
+        renderTurret(alpha);
     }
 }
