@@ -172,12 +172,23 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
         }
 
         for (CampaignFleetAPI fleet : primaryEntity.getContainingLocation().getFleets()) {
-            if (fleet.isStationMode() && !fleet.getFaction().isPlayerFaction() && !fleet.getTags().contains(Ids.TAG_ARTILLERY_STATION_FLEET)) {
+            if (fleet.isStationMode() && !fleet.getFaction().isPlayerFaction() && !isArtilleryFleet(fleet)) {
                 return fleet.getFaction().getId();
             }
         }
 
         return null;
+    }
+
+    // industry fleets carry the tag, derelict ones only this script as listener (no tag in older saves)
+    public static boolean isArtilleryFleet(CampaignFleetAPI fleet) {
+        if (fleet.hasTag(Ids.TAG_ARTILLERY_STATION_FLEET)) return true;
+
+        for (FleetEventListener listener : fleet.getEventListeners()) {
+            if (listener instanceof ArtilleryStationScript) return true;
+        }
+
+        return false;
     }
 
     // called on the player's jump in, so a station never turns derelict in front of the player
@@ -382,7 +393,7 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
         if (system == null) return false;
 
         for (CampaignFleetAPI fleet : system.getFleets()) {
-            if (fleet.isStationMode() && Factions.REMNANTS.equals(fleet.getFaction().getId())) return true;
+            if (fleet.isStationMode() && Factions.REMNANTS.equals(fleet.getFaction().getId()) && !isArtilleryFleet(fleet)) return true;
         }
 
         return false;
