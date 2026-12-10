@@ -38,7 +38,7 @@ public class ArtyFx {
     }
 
     private static class Rip {
-        float x, y, r1, dur, w, str, dir, half, t;
+        float x, y, r0, r1, dur, w, str, dir, half, t;
     }
 
     private static class Haze {
@@ -144,6 +144,12 @@ public class ArtyFx {
         r.dir = dir;
         r.half = half;
         rips.add(r);
+    }
+
+    // ripple that runs inward from r0 to r1
+    public void ripIn(float x, float y, float r0, float r1, float dur, float w, float str) {
+        rip(x, y, r1, dur, w, str);
+        rips.get(rips.size() - 1).r0 = r0;
     }
 
     public void haze(float x, float y, float r, float str, float life) {
@@ -327,7 +333,7 @@ public class ArtyFx {
         if (!ArtyShaders.on()) return;
         for (Rip r : rips) {
             float k = r.t / r.dur;
-            batch.ripple(r.x, r.y, lerp(0f, r.r1, easeOut(k)), r.w * (1f + k), r.str * (1f - k) * (1f - k), r.dir, r.half);
+            batch.ripple(r.x, r.y, lerp(r.r0, r.r1, easeOut(k)), r.w * (1f + k), r.str * (1f - k) * (1f - k), r.dir, r.half);
         }
         for (Haze h : hazes) {
             if (h.life < 0f) {

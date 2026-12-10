@@ -56,6 +56,8 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         field = new SingularityField(center, (long) (Math.random() * Long.MAX_VALUE), null);
         field.origin.set(weapon != null ? weapon.getFirePoint(0) : source.getLocation());
         field.innerRing = HORIZON;
+        field.blastRadius = COLLAPSE_RADIUS;
+        field.throwRadius = FLING_RANGE;
 
         // one mine on the centre: a ship inside gets one blocked arc toward the hole and every heading out stays free
         mines.add(source, center, IndEvo_DangerMines.aiRange(COLLAPSE_RADIUS));
@@ -88,7 +90,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
 
         if (!collapsed) mines.update(COLLAPSE - field.elapsed);
         pull(amount, field.pull());
-        if (!collapsed && field.elapsed >= COLLAPSE + 0.12f) collapse();
+        if (!collapsed && field.elapsed >= COLLAPSE + COLLAPSE_DELAY) collapse();
     }
 
     private void pull(float amount, float pull) {
