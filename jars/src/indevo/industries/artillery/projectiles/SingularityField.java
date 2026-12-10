@@ -23,6 +23,8 @@ public class SingularityField {
 
     public static final float LOCK_1 = 0.51f, LOCK_2 = 1.36f, BEAM = 2.55f, OPEN = 3.57f, UNSTABLE = OPEN + 7.5f, COLLAPSE = OPEN + 10.8f, END = COLLAPSE + 3.5f;
     public static final float GROW = 4.5f;
+    // hosts collapse COLLAPSE_DELAY after COLLAPSE, once the core has shrunk; the implosion starts IMPLODE_LEAD before COLLAPSE
+    public static final float COLLAPSE_DELAY = 0.12f, IMPLODE_LEAD = 0.16f;
     public static final float AIM_LEAD = OPEN + 4.5f;
     public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 2.25f, TANGENT = 0.35f;
     public static final float CORE_RADIUS = 70f;
@@ -33,6 +35,7 @@ public class SingularityField {
     private static final float[] VIOLET = {220, 150, 255}, TARGET = {230, 150, 255}, BEAM_COL = {200, 120, 255}, BEAM_GLOW = {235, 190, 255}, OPEN_GLOW = {240, 190, 255}, OPEN_SHOCK = {210, 150, 255};
     private static final float[] FLASH_SHOCK = {225, 170, 255}, ARC_OUT = {190, 130, 255}, ARC_IN = {255, 150, 230}, WHIRL_A = {200, 150, 255}, WHIRL_B = {150, 120, 255};
     private static final float[] FLASH_SPRITE = {245, 215, 255}, FLASH_GLOW = {240, 200, 255}, BOLT = {225, 170, 255}, BOLT_CORE = {235, 245, 255}, COLLAPSE_BACK = {150, 110, 255}, COLLAPSE_FLASH = {255, 235, 255};
+    private static final float[] BLAST_RING = {255, 230, 255}, THROW_RING = {170, 130, 255}, BLACK = {0, 0, 0};
     private static final float[] SPARK = {240, 200, 255}, SPARK_END = {130, 60, 255}, WARM = {215, 200, 180}, COOL = {165, 185, 215}, MOTE_HOT = {240, 195, 255}, FLOW_A = {150, 110, 255}, FLOW_B = {255, 220, 255}, ETHER_PUFF = {26, 8, 56};
 
     private static class Mote {
@@ -53,6 +56,8 @@ public class SingularityField {
     public boolean runningBeam;
     // inner warning ring, the combat hole shows its horizon there
     public float innerRing = PULL_REF;
+    // the collapse's bright ring stops at the host's damage range, the faint one at its throw range
+    public float blastRadius = 600f, throwRadius = 1500f;
 
     private final ArtyFx fx;
     private final List<Mote> motes = new ArrayList<>();
@@ -106,7 +111,7 @@ public class SingularityField {
     public float coreRadius() {
         if (elapsed < OPEN) return 0f;
         if (elapsed < COLLAPSE) return CORE_RADIUS * easeOut((elapsed - OPEN) / GROW);
-        return Math.max(0f, CORE_RADIUS * (1f - (elapsed - COLLAPSE) / 0.12f));
+        return Math.max(0f, CORE_RADIUS * (1f - (elapsed - COLLAPSE) / COLLAPSE_DELAY));
     }
 
     private float unstable() {
@@ -138,10 +143,11 @@ public class SingularityField {
         host.sound("IndEvo_singularity_collapse", 1f, 1f, center);
         ArtyFx f = fx;
         startEther();
-        f.shock(center.x, center.y, 1500f, 0.8f, FLASH_SHOCK, 1.8f, 1.5f, 0f);
-        f.shock(center.x, center.y, 1100f, 1f, COLLAPSE_BACK, 0.8f, 1f, 0.1f);
-        f.starFlash(center.x, center.y, 1500f, 0.35f, 1f, COLLAPSE_FLASH);
-        f.glowPop(center.x, center.y, 1300f, FLASH_SPRITE, 0.22f, 1f);
+        f.shock(center.x, center.y, blastRadius, 0.34f, BLAST_RING, 2.8f, 0.25f, 0f);
+        f.shock(center.x, center.y, throwRadius, 0.9f, THROW_RING, 0.6f, 1.2f, 0.08f);
+        f.ringPart(center.x, center.y, 120f, blastRadius * 2.06f, 0.34f, BLAST_RING, 1f, 0.03f, 0.5f, true);
+        f.starFlash(center.x, center.y, 800f, 0.22f, 1f, COLLAPSE_FLASH);
+        f.glowPop(center.x, center.y, 700f, FLASH_SPRITE, 0.22f, 1f);
         f.rip(center.x, center.y, 1500f, 0.8f, 90f, 70f);
         f.shakeAtLeast(3.2f);
         f.sparks(center.x, center.y, 46, SPARK, 500f, 2000f, 0.9f, 10f, SPARK_END, 1.4f);
@@ -163,6 +169,28 @@ public class SingularityField {
             m.out = 2;
             m.life = f.r(1.5f, 3f);
         }
+    }
+
+    // dark blink, streaks and a ripple running into the point before the blast goes out
+    private void implode() {
+        ArtyFx f = fx;
+        ArtyFx.Part dark = f.add(glow, center.x, center.y, 300f, 1700f, 0.42f, BLACK, 0.95f);
+        dark.add = false;
+        dark.fin = 0.05f;
+        dark.fout = 0.3f;
+        dark.ease = true;
+
+        float in = IMPLODE_LEAD + COLLAPSE_DELAY;
+        for (int i = 0; i < 46; i++) {
+            float a = f.rnd() * TAU, r = f.r(350f, 1000f), v = r / in;
+            ArtyFx.Part p = f.add(streak, center.x + (float) Math.cos(a) * r, center.y + (float) Math.sin(a) * r, f.r(8f, 14f), 4f, in * 0.95f, OPEN_GLOW, 0.9f);
+            p.vx = -(float) Math.cos(a) * v;
+            p.vy = -(float) Math.sin(a) * v;
+            p.stretch = 14f;
+            p.fin = 0.1f;
+            p.fout = 0.6f;
+        }
+        f.ripIn(center.x, center.y, 700f, 60f, in, 70f, -40f);
     }
 
     // the cloud the collapse leaves: a shader ink blot with lightning, dark puffs without shaders
@@ -210,6 +238,7 @@ public class SingularityField {
             f.rip(center.x, center.y, 400f, 0.5f, 40f, -18f);
         }
         if (pull > 0f) host.loop("IndEvo_singularity_loop", 1f, 0.6f + 0.4f * pull, center);
+        if (at(t0, COLLAPSE - IMPLODE_LEAD)) implode();
 
         float un = unstable();
         flash = Math.max(0f, flash - amount * 9f);

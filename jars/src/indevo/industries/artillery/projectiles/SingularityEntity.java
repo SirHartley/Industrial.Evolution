@@ -92,6 +92,8 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             field = new SingularityField(center, seed, entity.getContainingLocation());
             field.elapsed = elapsed;
             field.runningBeam = true;
+            field.blastRadius = COLLAPSE_DAMAGE_RANGE;
+            field.throwRadius = THROW_RANGE;
         }
         return field;
     }
@@ -130,7 +132,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
 
         f.advance(amount, this, visible());
         pullFleets(amount, f.pull());
-        if (!collapsed && elapsed >= COLLAPSE + 0.12f) collapse();
+        if (!collapsed && elapsed >= COLLAPSE + COLLAPSE_DELAY) collapse();
 
         if (elapsed > END && (!visible() || f.isDone() || elapsed > END + 5f)) Misc.fadeAndExpire(entity, 0.1f);
     }

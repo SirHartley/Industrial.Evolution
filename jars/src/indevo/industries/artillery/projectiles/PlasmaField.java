@@ -52,6 +52,10 @@ public class PlasmaField {
 
         void ignited(Vector2f at, float radius);
 
+        // a cluster shell leaves the muzzle
+        default void launched(int shell) {
+        }
+
         float newTrailId();
     }
 
@@ -218,7 +222,10 @@ public class PlasmaField {
 
         for (int i = 0; i < 3; i++) {
             float launch = launchSeconds + i * SHELL_INTERVAL;
-            if (at(t0, launch)) host.sound("IndEvo_plasma_fire", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.5f, origin);
+            if (at(t0, launch)) {
+                host.sound("IndEvo_plasma_fire", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.5f, origin);
+                host.launched(i);
+            }
             if (vis && at(t0, launch + flight * SPLIT_FRACTION)) split(host, i);
         }
 

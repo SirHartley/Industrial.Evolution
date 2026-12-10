@@ -1,6 +1,8 @@
 --------------------------- Changelog -----------------------------
 5.1.c - UNRELEASED
 Artillery
+Added - Combat Plasma Artillery: fire jet and side smoke at the muzzle for each shell
+Added - Combat Singularity Artillery: turret draws in fog, glows while it links and vents after
 Adjusted - Combat Singularity Artillery: ships outside the horizon can now escape the pull
 Adjusted - Combat Singularity Artillery: warning before the hole opens 4.2s -> 7s
 Adjusted - Plasma Artillery: burn 15% -> 7.5% hull and CR per second
@@ -9,6 +11,7 @@ Adjusted - Missile Artillery now only spawns in systems with a Remnant station (
 Adjusted - Mortar and Railgun Artillery now ignore solar shielding
 Adjusted - Plasma Artillery burn and Singularity Artillery collapse now respect solar shielding
 Adjusted - Singularity Artillery: lock on to hole opening 4.2s -> 3.57s
+Adjusted - Singularity Artillery collapse now implodes first, its bright ring shows the damage range
 Fixed - Combat Singularity Artillery collapse now properly damages ships caught in the hole
 Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
