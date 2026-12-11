@@ -21,7 +21,6 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
     public static final float MIN_LAUNCH_DELAY = 0.3f;
     public static final float MIN_WARNING = 3.5f;
     public static final float BURN_DAMAGE_PER_SECOND = 120f;
-    public static final float WARNING_ALPHA = 0.4f;
     public static final float DAMAGE_TICK = 0.5f;
     // net soft flux per second on top of the ship's own dissipation: fighter, frigate, destroyer, cruiser, capital
     public static final float[] FLUX_PER_SECOND = {0f, 150f, 250f, 400f, 600f};
@@ -177,7 +176,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
 
     @Override
     protected void renderWarning(float alpha, float viewMult) {
-        field.renderClusterWarning(WARNING_ALPHA * alpha);
+        field.renderClusterWarning(alpha, viewMult);
     }
 
     @Override
