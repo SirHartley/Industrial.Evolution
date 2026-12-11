@@ -22,6 +22,8 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     public static final float WARNING_SECONDS = 7f;
     public static final float HORIZON = 350f;
     public static final float PULL_MAX = 2f;
+    // the drift counts a ship's max speed as at least FLOW_MIN_SPEED, a share of a capital's own speed barely moves it
+    public static final float FLOW_EXP = 1f, FLOW_MIN_SPEED = 100f;
     public static final float CENTER_EASE = 60f;
     public static final float PULL_ACCEL = 260f;
     public static final float SHOT_PULL_MULT = 1.5f;
@@ -121,9 +123,9 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         }
     }
 
-    // drift speed as a share of the ship's max speed, 1 at the horizon: outside it full speed away still gets out
+    // drift speed as a share of the ship's max speed, 1 at the horizon: outside it a ship at least FLOW_MIN_SPEED fast still gets out at full speed
     public static float flowShare(float d) {
-        return Math.min(PULL_MAX, (float) Math.pow(HORIZON / Math.max(d, 1f), PULL_EXP)) * (1f - sstep(PULL_FADE, PULL_RANGE, d));
+        return Math.min(PULL_MAX, (float) Math.pow(HORIZON / Math.max(d, 1f), FLOW_EXP)) * (1f - sstep(PULL_FADE, PULL_RANGE, d));
     }
 
     // moves the ship like a current instead of adding velocity, so it never slingshots through the centre
@@ -132,7 +134,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         float dx = c.x - l.x, dy = c.y - l.y, d = (float) Math.hypot(dx, dy);
         if (d >= PULL_RANGE || d < 1f) return;
 
-        float step = flowShare(d) * pull * s.getMaxSpeedWithoutBoost() * Math.min(1f, d / CENTER_EASE) * amount;
+        float step = flowShare(d) * pull * Math.max(s.getMaxSpeedWithoutBoost(), FLOW_MIN_SPEED) * Math.min(1f, d / CENTER_EASE) * amount;
         step = Math.min(step, d * 0.5f);
         l.x += (dx / d - dy / d * TANGENT) * step;
         l.y += (dy / d + dx / d * TANGENT) * step;
