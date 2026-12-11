@@ -24,7 +24,7 @@ public class SingularityField {
     public static final float LOCK_1 = 0.51f, LOCK_2 = 1.36f, BEAM = 2.55f, OPEN = 3.57f, UNSTABLE = OPEN + 7.5f, COLLAPSE = OPEN + 10.8f, END = COLLAPSE + 3.5f;
     public static final float GROW = 4.5f;
     // hosts collapse COLLAPSE_DELAY after COLLAPSE, once the core has shrunk; the implosion starts IMPLODE_LEAD before COLLAPSE
-    public static final float COLLAPSE_DELAY = 0.12f, IMPLODE_LEAD = 0.16f;
+    public static final float COLLAPSE_DELAY = 0.12f, IMPLODE_LEAD = 0.16f, IMPLODE_LEAD_WIDE = 0.44f;
     public static final float AIM_LEAD = OPEN + 4.5f;
     public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 2.25f, TANGENT = 0.35f;
     public static final float CORE_RADIUS = 70f;
@@ -58,6 +58,8 @@ public class SingularityField {
     public float innerRing = PULL_REF;
     // the collapse's bright ring stops at the host's damage range, the faint one at its throw range
     public float blastRadius = 600f, throwRadius = 1500f;
+    // the campaign is watched zoomed out at 2x speed: the implosion starts earlier there, with more and wider streaks
+    public boolean wideImplode;
 
     private final ArtyFx fx;
     private final List<Mote> motes = new ArrayList<>();
@@ -118,6 +120,10 @@ public class SingularityField {
         return elapsed > UNSTABLE && elapsed < COLLAPSE ? (elapsed - UNSTABLE) / (COLLAPSE - UNSTABLE) : 0f;
     }
 
+    private float implodeLead() {
+        return wideImplode ? IMPLODE_LEAD_WIDE : IMPLODE_LEAD;
+    }
+
     public float pullSpeed(float d, float pull) {
         return PULL_SPEED * (float) Math.pow(PULL_REF / Math.max(d, 40f), PULL_EXP) * pull;
     }
@@ -174,19 +180,20 @@ public class SingularityField {
     // dark blink, streaks and a ripple running into the point before the blast goes out
     private void implode() {
         ArtyFx f = fx;
-        ArtyFx.Part dark = f.add(glow, center.x, center.y, 300f, 1700f, 0.42f, BLACK, 0.95f);
+        boolean wide = wideImplode;
+        float in = implodeLead() + COLLAPSE_DELAY;
+        ArtyFx.Part dark = f.add(glow, center.x, center.y, 300f, 1700f, 1.5f * in, BLACK, 0.95f);
         dark.add = false;
         dark.fin = 0.05f;
         dark.fout = 0.3f;
         dark.ease = true;
 
-        float in = IMPLODE_LEAD + COLLAPSE_DELAY;
-        for (int i = 0; i < 46; i++) {
-            float a = f.rnd() * TAU, r = f.r(350f, 1000f), v = r / in;
-            ArtyFx.Part p = f.add(streak, center.x + (float) Math.cos(a) * r, center.y + (float) Math.sin(a) * r, f.r(8f, 14f), 4f, in * 0.95f, OPEN_GLOW, 0.9f);
+        for (int i = 0, n = wide ? 90 : 46; i < n; i++) {
+            float a = f.rnd() * TAU, r = wide ? f.r(450f, 1500f) : f.r(350f, 1000f), v = r / in;
+            ArtyFx.Part p = f.add(streak, center.x + (float) Math.cos(a) * r, center.y + (float) Math.sin(a) * r, wide ? f.r(14f, 24f) : f.r(8f, 14f), wide ? 6f : 4f, in * 0.95f, OPEN_GLOW, wide ? 1f : 0.9f);
             p.vx = -(float) Math.cos(a) * v;
             p.vy = -(float) Math.sin(a) * v;
-            p.stretch = 14f;
+            p.stretch = wide ? 16f : 14f;
             p.fin = 0.1f;
             p.fout = 0.6f;
         }
@@ -238,7 +245,7 @@ public class SingularityField {
             f.rip(center.x, center.y, 400f, 0.5f, 40f, -18f);
         }
         if (pull > 0f) host.loop("IndEvo_singularity_loop", 1f, 0.6f + 0.4f * pull, center);
-        if (at(t0, COLLAPSE - IMPLODE_LEAD)) implode();
+        if (at(t0, COLLAPSE - implodeLead())) implode();
 
         float un = unstable();
         flash = Math.max(0f, flash - amount * 9f);
