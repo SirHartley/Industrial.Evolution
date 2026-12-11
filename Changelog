@@ -21,6 +21,7 @@ Fixed - Combat Singularity Artillery collapse now properly damages ships caught 
 Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
 Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
+Fixed - Combat Plasma and Singularity Artillery turrets now turn onto the shot path
 Fixed - Remnant Nexus bounties no longer target an Artillery station
 Note - Abandon a bounty that already targets an Artillery station
 Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base (again)

@@ -85,6 +85,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
 
     @Override
     protected void tick(float amount) {
+        if (field.elapsed < OPEN) aimTurret(weapon, field.center, amount);
         if (weapon != null && field.elapsed < OPEN) field.origin.set(weapon.getFirePoint(0));
         float t0 = field.elapsed;
         field.advance(field.elapsed < OPEN ? amount * OPEN / WARNING_SECONDS : amount, this, true);
