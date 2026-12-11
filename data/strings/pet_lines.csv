@@ -69,6 +69,53 @@ IndEvo_pl_amb_food_fourleg,ambient,b_fourleg,unhappy_with_food,,,%s buried its S
 IndEvo_pl_amb_sleepy,ambient,any,sleepy,,hyperspace,%s slept through the whole jump.
 IndEvo_pl_amb_sleepy_2,ambient,any,sleepy,,,%s slept through the general quarters drill and woke up in time for the next meal.
 IndEvo_pl_amb_sleepy_water,ambient,b_water,sleepy,,,%s spends most of the night resting on the bottom of its tank.
+IndEvo_pl_amb_content_4,ambient,any,content,,,The crew has started saving %s a seat at the mess table.
+IndEvo_pl_amb_content_5,ambient,any,content,,,Someone painted %s's name on the hatch of its quarters.
+IndEvo_pl_amb_content_6,ambient,any,content,,,The duty log now has a line for where %s was last seen.
+IndEvo_pl_amb_content_7,ambient,any,content,,,A deckhand has been reading the shift reports aloud to %s.
+IndEvo_pl_amb_content_8,ambient,any,content,,,%s turned up on the bridge during the officers' briefing.
+IndEvo_pl_amb_content_9,ambient,any,content,,,The engineers have named a spare coupling after %s.
+IndEvo_pl_amb_content_10,ambient,any,content,,,The comms officer plays %s the station chatter during quiet shifts.
+IndEvo_pl_amb_content_11,ambient,any,content,,old,%s has been aboard longer than half the crew.
+IndEvo_pl_amb_content_12,ambient,any,content,,hyperspace,The crew counts the jump as lucky because %s was on the bridge for it.
+IndEvo_pl_amb_happy_2,ambient,any,happy,,,%s greets everyone who comes off shift. The morale report is up again.
+IndEvo_pl_amb_happy_3,ambient,any,happy,,,"%s turned up at every duty station before the first meal. The crew christened it ""the inspection""."
+IndEvo_pl_amb_sleepy_1,ambient,any,sleepy,,,%s slept through the reactor test. The engineers took it as a compliment.
+IndEvo_pl_amb_sleepy_3,ambient,any,sleepy,,,The crew lowers its voice when passing %s during the day shift.
+IndEvo_pl_amb_sleepy_4,ambient,any,sleepy,,old,%s sleeps most of the day now. The crew keeps its corner quiet.
+IndEvo_pl_amb_hungry_1,ambient,any,hungry,,,The cook caught %s in the galley stores again.
+IndEvo_pl_amb_hungry_2,ambient,any,hungry,,,%s has been hanging around the mess hall since the last meal ran out.
+IndEvo_pl_amb_unsettled_1,ambient,any,unsettled,,,%s has not left its corner of the new ship since it came aboard.
+IndEvo_pl_amb_unsettled_2,ambient,any,unsettled,,,The crew on the new ship does not know what to make of %s yet.
+IndEvo_pl_amb_shock_1,ambient,any,shell_shocked,,,%s hides every time the point defence guns run a test cycle.
+IndEvo_pl_amb_shock_2,ambient,any,shell_shocked,,,Nobody can find %s after a battle until the alert lights go out.
+IndEvo_pl_amb_food_1,ambient,any,unhappy_with_food,,,The cook has tried three ways of serving Supplies. %s wants none of them.
+IndEvo_pl_amb_food_2,ambient,any,unhappy_with_food,,,The quartermaster logged %s's ration as returned unused again.
+IndEvo_pl_amb_sulking_3,ambient,any,sulking,,,%s stays in the farthest corner of the hold whenever the captain comes by.
+IndEvo_pl_amb_sulking_4,ambient,any,sulking,,,The crew says %s has not forgiven anyone yet.
+IndEvo_pl_amb_content_13,ambient,any,content,,,"The new recruits were told %s outranks them. This is not true in theory, but holds in practice."
+IndEvo_pl_amb_content_14,ambient,any,content,,,The crew holds a small celebration every cycle on the day %s came aboard.
+IndEvo_pl_amb_content_15,ambient,any,content,,,%s spent the shift in the gunnery control room. The gunners claim their aim improved.
+IndEvo_pl_amb_content_16,ambient,any,content,,,The marines have started calling %s their mascot.
+IndEvo_pl_amb_content_17,ambient,any,content,,,A cargo handler keeps a list of every place %s has been found asleep.
+IndEvo_pl_amb_content_18,ambient,any,content,,,The medical officer has added %s to the routine health checks.
+IndEvo_pl_amb_content_19,ambient,any,content,,,%s was in the shuttle bay to see every shuttle off this week.
+IndEvo_pl_amb_content_20,ambient,any,content,,hyperspace,%s stayed on the bridge through the storm warnings.
+IndEvo_pl_amb_happy_4,ambient,any,happy,,,%s has been seen on every deck today. The crew says it is showing off.
+IndEvo_pl_amb_happy_5,ambient,any,happy,,,The crew has never seen %s this pleased with itself.
+IndEvo_pl_amb_sleepy_5,ambient,any,sleepy,,,%s dozed off in the middle of the supply count.
+IndEvo_pl_amb_sleepy_6,ambient,any,sleepy,,,The night shift found %s asleep by the warm side of the reactor wall.
+IndEvo_pl_amb_sleepy_7,ambient,any,sleepy,,old,%s naps through most of the shift changes now.
+IndEvo_pl_amb_hungry_3,ambient,any,hungry,,,%s has been waiting outside the galley since the morning shift.
+IndEvo_pl_amb_hungry_4,ambient,any,hungry,,,The crew has started saving %s scraps from their own rations.
+IndEvo_pl_amb_unsettled_3,ambient,any,unsettled,,,%s keeps turning up at the airlock it came in through.
+IndEvo_pl_amb_unsettled_4,ambient,any,unsettled,,,%s startled at every noise on the new ship last night.
+IndEvo_pl_amb_shock_3,ambient,any,shell_shocked,,,%s has not been back to its usual spot since the last battle.
+IndEvo_pl_amb_shock_4,ambient,any,shell_shocked,,,The crew turns the alarm volume down when %s is near the bridge.
+IndEvo_pl_amb_food_3,ambient,any,unhappy_with_food,,,%s ignored its Supplies ration and waited by the galley for something better.
+IndEvo_pl_amb_food_4,ambient,any,unhappy_with_food,,,The quartermaster says %s complains about Supplies more than the crew does.
+IndEvo_pl_amb_sulking_5,ambient,any,sulking,,,%s stayed in its corner all shift and would not come out for anyone.
+IndEvo_pl_amb_sulking_6,ambient,any,sulking,,,%s ignored the captain's visit on purpose. The crew is sure of it.
 IndEvo_pl_dock_1,docking,any,,,,A dockhand asks after %s while the clamps lock on.
 IndEvo_pl_dock_2,docking,any,,,,"The customs officer adds %s to the cargo declaration, under personal effects."
 IndEvo_pl_dock_fourleg,docking,b_fourleg,,,,%s waits at the airlock for the dock crew and inspects every crate they bring aboard.
