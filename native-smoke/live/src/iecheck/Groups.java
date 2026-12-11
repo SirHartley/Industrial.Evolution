@@ -175,6 +175,8 @@ public final class Groups {
                 return ArtyCombatChecks.steps();
             case "artilleryplace":
                 return ArtilleryChecks.placement();
+            case "spysat":
+                return SpySatChecks.steps();
             case "shuttle":
                 return ShuttleChecks.steps();
             default:
