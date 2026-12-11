@@ -71,7 +71,8 @@ public final class ArtilleryStrike {
         }
     }
 
-    // hull fraction per second times solar shielding on random spots of every ship, stops at 1% hull like damage; adds the repair rate since repairs keep running, as burnCR adds recovery
+    // hull fraction per second times solar shielding on every ship, stops at 1% hull; adds the repair rate since repairs keep running, as burnCR adds recovery
+    // never applyHullFractionDamage: each call also hits armor with 2x the armor rating, so a per frame burn strips armor in a second
     public static void burnHull(CampaignFleetAPI fleet, float fractionPerSecond, float amount) {
         float days = Global.getSector().getClock().convertToDays(amount);
         for (FleetMemberAPI member : fleet.getFleetData().getMembersListCopy()) {
@@ -80,8 +81,9 @@ public final class ArtilleryStrike {
 
             float loss = fractionPerSecond * amount * shielding;
             if (member.canBeRepaired()) loss += member.getRepairTracker().getRepairRatePerDay() * days;
-            loss = Math.min(loss, member.getStatus().getHullFraction() - 0.01f);
-            if (loss > 0f) member.getStatus().applyHullFractionDamage(loss);
+            float hull = member.getStatus().getHullFraction();
+            loss = Math.min(loss, hull - 0.01f);
+            if (loss > 0f) member.getStatus().setHullFraction(hull - loss);
         }
     }
 
