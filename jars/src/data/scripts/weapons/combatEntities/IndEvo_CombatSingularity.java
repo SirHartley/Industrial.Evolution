@@ -32,6 +32,9 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     // pull taken by hulks by hull size: fighter, frigate, destroyer, cruiser, capital
     public static final float[] PULL_MULT = {1.4f, 1f, 0.8f, 0.6f, 0.45f};
 
+    // count in: one ring per real second closes from the pull reach to the horizon, the last one on the point
+    public static final float COUNT_RING_WIDTH = 3.5f;
+
     // turret draw in, real seconds: threads curl in before the link, vent after the hole opens
     public static final float LINK_SECONDS = WARNING_SECONDS * BEAM / OPEN;
     public static final float WINDUP_SECONDS = 1.2f, EAT_SECONDS = 0.3f, VENT_DELAY = 0.45f, VENT_SECONDS = 2.55f;
@@ -42,6 +45,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     // vent ports of the turret sprite: forward, left, direction off the aim in radians
     public static final float[][] VENT_PORTS = {{-94f, 0f, (float) Math.PI}, {-14f, 44f, (float) Math.PI / 2f}, {-14f, -44f, -(float) Math.PI / 2f}};
 
+    private static final float[] COUNT_RING = {215, 150, 255}, COUNT_LAST = {255, 215, 255}, COUNT_POP = {235, 180, 255};
     private static final float[] THREAD = {205, 130, 255}, PIN_RIM = {235, 170, 255}, CLOSE_RING = {230, 150, 255}, LINK_POP = {235, 190, 255}, PORT_GLOW = {215, 140, 255};
     private static final float[] LINE_HALO = {215, 90, 255}, LINE_GLOW = {255, 150, 255}, LINE = {255, 170, 255}, LINE_CORE = {255, 240, 255}, DOME_LIGHT = {190, 90, 255}, BLACK = {0, 0, 0};
 
@@ -83,6 +87,10 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
         float t0 = field.elapsed;
         field.advance(field.elapsed < OPEN ? amount * OPEN / WARNING_SECONDS : amount, this, true);
         if (t0 < OPEN && field.elapsed >= OPEN) openRipple();
+        for (int n = 0; n < (int) WARNING_SECONDS; n++) {
+            float arrive = n + 0.999f;
+            if (time - amount < arrive && time >= arrive) field.fx().glowPop(field.center.x, field.center.y, 70f + n * 12f, COUNT_POP, 0.14f, 0.5f + n * 0.07f);
+        }
         if (time - amount < LINK_SECONDS && time >= LINK_SECONDS && turretAlive()) {
             Vector2f fp = weapon.getFirePoint(0);
             field.fx().glowPop(fp.x, fp.y, 90f, LINK_POP, 0.14f, 0.9f);
@@ -285,6 +293,19 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
     @Override
     protected void renderWarning(float alpha, float viewMult) {
         field.renderWarning(alpha, viewMult);
+        renderCountIn(alpha, viewMult);
+    }
+
+    // each ring fades in and is gone just before it arrives, later rings are brighter
+    private void renderCountIn(float alpha, float viewMult) {
+        int rings = (int) WARNING_SECONDS;
+        for (int n = 0; n < rings; n++) {
+            float u = time - n;
+            if (u < 0f || u >= 1f) continue;
+            boolean last = n == rings - 1;
+            float r = lerp(PULL_RANGE, last ? 0f : HORIZON, u * u), a = (0.22f + 0.09f * n) * (float) Math.sqrt(Math.sin(Math.PI * Math.min(1f, u * 1.08f)));
+            arc(field.center.x, field.center.y, r, 0f, TAU, COUNT_RING_WIDTH, last ? COUNT_LAST : COUNT_RING, a * alpha, 0, 0f, viewMult);
+        }
     }
 
     @Override
