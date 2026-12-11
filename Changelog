@@ -6,7 +6,7 @@ Added - Combat Singularity Artillery: turret draws in fog, glows while it links 
 Added - Combat Singularity Artillery: a ring per second closes on the target while it locks
 Adjusted - Combat Singularity Artillery: ships outside the horizon can now escape the pull
 Adjusted - Combat Singularity Artillery: warning before the hole opens 4.2s -> 7s
-Adjusted - Plasma Artillery: burn 15% -> 7.5% hull and CR per second
+Adjusted - Plasma Artillery: burn 15% -> 4% hull and CR per second
 Adjusted - Singularity Artillery station: fire effect centred, missile style vent
 Adjusted - Missile Artillery now only spawns in systems with a Remnant station (new game)
 Adjusted - Mortar and Railgun Artillery now ignore solar shielding
