@@ -41,6 +41,8 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
     public static final float HORIZON_RADIUS = 175f, WIND_BURN = 10f, CR_LOSS_MULT = 25f;
     // share of the vanilla black hole wind push
     public static final float PULL_MULT = 0.85f;
+    // vanilla pushes the same at every distance; here the push grows to this multiple at the horizon
+    public static final float CENTER_PULL = 3f;
     public static final float CORE_RANGE = 150f, BURN_OUT_INTENSITY = 0.25f;
     public static final float THROW_CORE = 2400f, THROW_CORE_DECAY = 2.6f, THROW_RANGE = 1500f, THROW_NEAR = 900f;
     public static final float COLLAPSE_DAMAGE = 0.6f, COLLAPSE_DAMAGE_RANGE = 600f;
@@ -148,9 +150,9 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             float d = Misc.getDistance(center, f.getLocation());
             if (d >= PULL_RANGE) continue;
 
-            float intensity = Math.min(1f, 1f - (d - HORIZON_RADIUS) / (PULL_RANGE - HORIZON_RADIUS)) * pull;
+            float depth = Math.min(1f, 1f - (d - HORIZON_RADIUS) / (PULL_RANGE - HORIZON_RADIUS)), intensity = depth * pull;
             drainCR(f, intensity, days);
-            wind(f, intensity, pull, days);
+            wind(f, intensity, depth, pull, days);
             if (f.isPlayerFleet()) reportPlayer();
             else if (intensity > BURN_OUT_INTENSITY) burnOut(f, d);
         }
@@ -171,8 +173,8 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         }
     }
 
-    // vanilla wind: a steady inward push, harder once the fleet burns outward faster than its max burn minus the wind
-    private void wind(CampaignFleetAPI f, float intensity, float pull, float days) {
+    // vanilla wind: an inward push, harder once the fleet burns outward faster than its max burn minus the wind; depth is 0 at the rim, 1 at the horizon
+    private void wind(CampaignFleetAPI f, float intensity, float depth, float pull, float days) {
         Vector2f in = Misc.getUnitVectorAtDegreeAngle(Misc.getAngleInDegreesStrict(f.getLocation(), center));
         Vector2f vel = Misc.normalise(new Vector2f(f.getVelocity()));
         vel.scale(f.getCurrBurnLevel());
@@ -184,7 +186,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         float fleetAccelMult = f.getStats().getAccelerationMult().getModifiedValue();
         if (fleetAccelMult > 0f) accelMult /= fleetAccelMult;
 
-        in.scale(days * Global.getSector().getClock().getSecondsPerDay() * f.getAcceleration() * accelMult * pull * PULL_MULT);
+        in.scale(days * Global.getSector().getClock().getSecondsPerDay() * f.getAcceleration() * accelMult * pull * PULL_MULT * (1f + (CENTER_PULL - 1f) * depth * depth));
         f.setVelocity(f.getVelocity().x + in.x, f.getVelocity().y + in.y);
     }
 
