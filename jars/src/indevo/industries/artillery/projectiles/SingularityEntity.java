@@ -92,7 +92,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
             field = new SingularityField(center, seed, entity.getContainingLocation());
             field.elapsed = elapsed;
             field.runningBeam = true;
-            field.wideImplode = true;
+            field.slowImplode = true;
             field.blastRadius = COLLAPSE_DAMAGE_RANGE;
             field.throwRadius = THROW_RANGE;
         }
