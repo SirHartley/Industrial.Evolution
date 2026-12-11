@@ -25,7 +25,7 @@ public class SingularityField {
     public static final float GROW = 4.5f;
     // hosts collapse COLLAPSE_DELAY after COLLAPSE, once the core has shrunk; the implosion starts IMPLODE_LEAD before COLLAPSE
     public static final float COLLAPSE_DELAY = 0.12f, IMPLODE_LEAD = 0.16f, IMPLODE_LEAD_SLOW = 0.44f;
-    public static final float AIM_LEAD = OPEN + 4.5f;
+    public static final float AIM_LEAD = OPEN + 1f;
     public static final float PULL_RANGE = 1300f, PULL_FADE = 1100f, PULL_SPEED = 200f, PULL_REF = 500f, PULL_EXP = 1.6f, PULL_RAMP = 2.25f, TANGENT = 0.35f;
     public static final float CORE_RADIUS = 70f;
     public static final float ETHER_LIFE = 3.4f, ETHER_RADIUS = 430f, ETHER_QUAD = 620f, ETHER_SPIN = 0.5f, ETHER_FLASH_UNTIL = 0.62f;
