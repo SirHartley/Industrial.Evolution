@@ -13,6 +13,8 @@ public abstract class IndEvo_ArtilleryCombatEffect extends BaseCombatLayeredRend
 
     // fighter, frigate, destroyer, cruiser, capital
     public static final float[] SHOVE = {1100f, 800f, 600f, 450f, 320f};
+    // degrees per second
+    public static final float TURRET_AIM_RATE = 40f;
 
     protected final ShipAPI source;
     protected final ArtyFx fx = new ArtyFx(null, (long) (Math.random() * Long.MAX_VALUE));
@@ -53,6 +55,16 @@ public abstract class IndEvo_ArtilleryCombatEffect extends BaseCombatLayeredRend
 
     public static boolean isImmune(ShipAPI ship) {
         return ship.isStation() || ship.isStationModule() || ship.getParentStation() != null;
+    }
+
+    // the weapon's own aim leads the target for its csv projectile speed, not for the effect: turn the turret onto the shot path
+    public static void aimTurret(WeaponAPI weapon, Vector2f at, float amount) {
+        if (weapon == null || weapon.getShip() == null || !weapon.getShip().isAlive() || weapon.isDisabled()) return;
+        if (weapon.distanceFromArc(at) > 0f) return;
+        Vector2f l = weapon.getLocation();
+        float want = (float) Math.toDegrees(Math.atan2(at.y - l.y, at.x - l.x)), curr = weapon.getCurrAngle();
+        float turn = ((want - curr) % 360f + 540f) % 360f - 180f, step = TURRET_AIM_RATE * amount;
+        weapon.setCurrAngle(curr + Math.max(-step, Math.min(step, turn)));
     }
 
     public static void push(CombatEntityAPI e, Vector2f from, float dv) {

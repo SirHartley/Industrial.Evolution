@@ -20,6 +20,7 @@ public class PlasmaField {
     public static final float SPLIT_FRACTION = 0.6f;
     public static final float SUB_DELAY = 0.16f;
     public static final float SHELL_INTERVAL = 0.3f;
+    public static final float CLUSTER_RING_WIDTH = 4f, CLUSTER_MARK_RADIUS = 22f;
     public static final float COURSE_LEAD = 350f;
     public static final float CLUSTER_JITTER = 60f;
     public static final float CLUSTER_ROLL = 1.2f;
@@ -452,19 +453,21 @@ public class PlasmaField {
         }
     }
 
-    // one reticule over each cluster instead of one per pool, timed by the cluster's first pool
-    public void renderClusterWarning(float alpha) {
+    // combat: thin drawn rings per cluster instead of one reticule per pool, timed by the cluster's first pool; the sprite gets heavy at that size
+    public void renderClusterWarning(float alpha, float viewMult) {
         if (elapsed < revealSeconds) return;
         for (int i = 0; i < 3; i++) {
-            float land = Float.MAX_VALUE, reach = 0f;
+            float land = Float.MAX_VALUE, reach = 0f, cx = clusters[i][0], cy = clusters[i][1];
             for (Pool q : pools) {
                 if (q.cluster != i) continue;
                 land = Math.min(land, q.land);
-                reach = Math.max(reach, (float) Math.hypot(q.x - clusters[i][0], q.y - clusters[i][1]) + q.r);
+                reach = Math.max(reach, (float) Math.hypot(q.x - cx, q.y - cy) + q.r);
             }
             if (elapsed >= land) continue;
-            float warn = land - revealSeconds, shown = elapsed - revealSeconds, tr = 1f - Math.min(shown / warn, 1f);
-            sprite(target, clusters[i][0], clusters[i][1], reach * 2f, reach * 2f, i, new float[]{255, 200 * tr, 100 * tr}, MortarProjectileEntityPlugin.MAX_RETICULE_ALPHA * warnFade(shown, warn) * alpha, true);
+            float warn = land - revealSeconds, shown = elapsed - revealSeconds, tr = 1f - Math.min(shown / warn, 1f), a = warnFade(shown, warn) * alpha, turn = elapsed * 0.05f + i;
+            float[] col = {255, 200 * tr, 100 * tr};
+            arc(cx, cy, reach, turn, turn + TAU, CLUSTER_RING_WIDTH, col, 0.35f * a, 3, 0f, viewMult);
+            arc(cx, cy, CLUSTER_MARK_RADIUS, 0f, TAU, CLUSTER_RING_WIDTH, col, 0.45f * a, 0, 0f, viewMult);
         }
     }
 

@@ -4,6 +4,7 @@ Artillery
 Added - Combat Plasma Artillery: fire jet and side smoke at the muzzle for each shell
 Added - Combat Singularity Artillery: turret draws in fog, glows while it links and vents after
 Added - Combat Singularity Artillery: a ring per second closes on the target while it locks
+Adjusted - Combat Plasma Artillery: impact warning is now a thin ring per cluster
 Adjusted - Combat Singularity Artillery: ships outside the horizon can now escape the pull
 Adjusted - Combat Singularity Artillery: stronger pull that also drags slow ships
 Adjusted - Combat Singularity Artillery: warning before the hole opens 4.2s -> 7s
@@ -20,6 +21,7 @@ Fixed - Combat Singularity Artillery collapse now properly damages ships caught 
 Note - Shields don't block the collapse inside the horizon
 Fixed - Singularity and blast effects no longer show a cut along a line to the left
 Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
+Fixed - Combat Plasma and Singularity Artillery turrets now turn onto the shot path
 Fixed - Remnant Nexus bounties no longer target an Artillery station
 Note - Abandon a bounty that already targets an Artillery station
 Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base (again)

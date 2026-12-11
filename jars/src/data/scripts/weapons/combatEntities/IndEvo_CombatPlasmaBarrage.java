@@ -21,7 +21,6 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
     public static final float MIN_LAUNCH_DELAY = 0.3f;
     public static final float MIN_WARNING = 3.5f;
     public static final float BURN_DAMAGE_PER_SECOND = 120f;
-    public static final float WARNING_ALPHA = 0.4f;
     public static final float DAMAGE_TICK = 0.5f;
     // net soft flux per second on top of the ship's own dissipation: fighter, frigate, destroyer, cruiser, capital
     public static final float[] FLUX_PER_SECOND = {0f, 150f, 250f, 400f, 600f};
@@ -37,6 +36,8 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
 
     private final PlasmaField field;
     private final WeaponAPI weapon;
+    // middle of the three clusters, the turret points there while the shells leave
+    private final Vector2f volley = new Vector2f();
     private final IntervalUtil damageTick = new IntervalUtil(DAMAGE_TICK, DAMAGE_TICK);
     // start time and noise seed per shell, below 0 until it leaves
     private final float[] jetStart = {-1f, -1f, -1f}, jetSeed = new float[3];
@@ -53,6 +54,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
         float course = targetVel.length() > 20f ? (float) Math.atan2(targetVel.y, targetVel.x) : (float) Math.toRadians(Misc.getAngleInDegrees(from, target));
         field.setup(this, from, predicted, course, MIN_WARNING, MIN_LAUNCH_DELAY);
         field.revealSeconds = 0f;
+        for (float[] c : field.clusters) Vector2f.add(volley, new Vector2f(c[0] / 3f, c[1] / 3f), volley);
 
         for (PlasmaField.Pool q : field.pools) mines.add(source, new Vector2f(q.x, q.y), IndEvo_DangerMines.aiRange(q.r + 60f));
     }
@@ -137,6 +139,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
 
     @Override
     protected void tick(float amount) {
+        if (field.elapsed < field.launchSeconds + 2f * PlasmaField.SHELL_INTERVAL + JET_SECONDS) aimTurret(weapon, volley, amount);
         if (weapon != null && field.elapsed < field.launchSeconds) field.origin.set(weapon.getFirePoint(0));
         field.advance(amount, this, true, null);
         muzzleHeat = Math.max(0f, muzzleHeat - HEAT_FADE_PER_SECOND * amount);
@@ -177,7 +180,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
 
     @Override
     protected void renderWarning(float alpha, float viewMult) {
-        field.renderClusterWarning(WARNING_ALPHA * alpha);
+        field.renderClusterWarning(alpha, viewMult);
     }
 
     @Override
