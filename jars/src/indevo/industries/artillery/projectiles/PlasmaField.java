@@ -420,7 +420,6 @@ public class PlasmaField {
         f.glowPop(px, py, z * 2.4f, FLARE, 0.16f, 0.6f);
         f.sparks(px, py, 8, FLARE_SPARK, 220f, 560f, 0.5f, 6f, SPARK_END, 2.6f);
         f.rip(px, py, z * 1.6f, 0.3f, 18f, 7f);
-        f.shakeAtLeast(0.16f);
         float life = Math.min(4.5f, HEAT_END - 0.8f - tLand());
         if (f.rnd() < 0.4f && life > 1.6f) addGob(host, px, py, a + f.r(-0.6f, 0.6f), q.r * f.r(0.7f, 1.4f), f.r(24, 44) * scale, life * f.r(0.6f, 1f), q.cluster, true);
     }
