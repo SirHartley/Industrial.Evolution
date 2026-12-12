@@ -10,6 +10,8 @@ import java.awt.Color;
 public final class ArtyDraw {
 
     public static final float TAU = (float) (Math.PI * 2);
+    // world length of one dash step of arc, the segment length of a solid arc at zoom 1
+    public static final float DASH_UNIT = 9f;
 
     public static SpriteAPI foggy, glow, ring, line, streak, flash, puffs, smoke, burn, burnGlow, conc, whirl, whirl2, hole, target, danger, missileTarget, missile, canister, spatter;
 
@@ -70,13 +72,31 @@ public final class ArtyDraw {
         sprite(line, (x0 + x1) / 2f, (y0 + y1) / 2f, len, w, (float) Math.atan2(dy, dx), col, alpha, true);
     }
 
-    // dash: segments on and off, 0 for a solid arc
+    // dash: dash and gap length in DASH_UNIT steps, 0 for a solid arc; dash count depends on r only, so zoom never changes it
     public static void arc(float x, float y, float r, float a0, float a1, float w, float[] col, float alpha, int dash, float dashOffset, float viewMult) {
         if (alpha <= 0.002f || r <= 0f) return;
-        int n = (int) Math.max(8, Math.min(256, Math.ceil(Math.abs(a1 - a0) * r / (9f * Math.max(viewMult, 0.1f)))));
+        float step = 9f * Math.max(viewMult, 0.1f), span = a1 - a0;
+        if (dash <= 0) {
+            arcPiece(x, y, r, a0, a1, w, col, alpha, step, 8);
+            return;
+        }
+        int periods = Math.max(1, Math.round(Math.abs(span) * r / (2f * dash * DASH_UNIT)));
+        float da = span / (2f * periods), shift = dashOffset / dash * da, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+        boolean closed = Math.abs(span) >= TAU - 0.0001f;
+        for (int k = -1; k < periods; k++) {
+            float p = a0 + 2f * k * da + shift, q = p + da;
+            if (!closed) {
+                p = Math.max(lo, Math.min(hi, p));
+                q = Math.max(lo, Math.min(hi, q));
+            } else if (k < 0) continue;
+            if (Math.abs(q - p) > 0.0001f) arcPiece(x, y, r, p, q, w, col, alpha, step, 1);
+        }
+    }
+
+    private static void arcPiece(float x, float y, float r, float a0, float a1, float w, float[] col, float alpha, float step, int minSegments) {
+        int n = (int) Math.max(minSegments, Math.min(256, Math.ceil(Math.abs(a1 - a0) * r / step)));
         float da = (a1 - a0) / n;
         for (int i = 0; i < n; i++) {
-            if (dash > 0 && (((int) Math.floor((i + dashOffset) / dash)) & 1) == 1) continue;
             float p = a0 + i * da, q = p + da;
             line(x + (float) Math.cos(p) * r, y + (float) Math.sin(p) * r, x + (float) Math.cos(q) * r, y + (float) Math.sin(q) * r, w, col, alpha);
         }
