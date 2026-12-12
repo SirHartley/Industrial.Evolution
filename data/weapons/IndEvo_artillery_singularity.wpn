@@ -23,5 +23,4 @@
   "barrelMode": "ALTERNATING",
   "animationType": "GLOW",
   "glowColor": [200, 120, 255, 200],
-  "fireSoundTwo": "IndEvo_singularity_lock",
 }

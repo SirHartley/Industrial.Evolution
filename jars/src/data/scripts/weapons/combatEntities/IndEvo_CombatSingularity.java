@@ -94,9 +94,12 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
             float arrive = n + 0.999f;
             if (time - amount < arrive && time >= arrive) field.fx().glowPop(field.center.x, field.center.y, 70f + n * 12f, COUNT_POP, 0.14f, 0.5f + n * 0.07f);
         }
-        if (time - amount < LINK_SECONDS && time >= LINK_SECONDS && turretAlive()) {
-            Vector2f fp = weapon.getFirePoint(0);
-            field.fx().glowPop(fp.x, fp.y, 90f, LINK_POP, 0.14f, 0.9f);
+        if (time - amount < LINK_SECONDS && time >= LINK_SECONDS) {
+            sound("IndEvo_singularity_shot", 1f, 1f, new Vector2f(field.origin));
+            if (turretAlive()) {
+                Vector2f fp = weapon.getFirePoint(0);
+                field.fx().glowPop(fp.x, fp.y, 90f, LINK_POP, 0.14f, 0.9f);
+            }
         }
 
         if (!collapsed) mines.update(COLLAPSE - field.elapsed);
