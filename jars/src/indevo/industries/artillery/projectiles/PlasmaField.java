@@ -434,6 +434,39 @@ public class PlasmaField {
         return false;
     }
 
+    // edge point of the burning pool or splat closest to loc, null when nothing burns
+    public Vector2f nearestFirePoint(Vector2f loc) {
+        float best = Float.MAX_VALUE, bx = 0f, by = 0f, br = 0f;
+        if (heat() >= 0.4f) {
+            for (Pool q : pools) {
+                if (q.t < 0f) continue;
+                float w = poolWidth(q);
+                if (w <= 0.05f) continue;
+                float r = q.r * w, d = (float) Math.hypot(loc.x - q.x, loc.y - q.y) - r;
+                if (d < best) {
+                    best = d;
+                    bx = q.x;
+                    by = q.y;
+                    br = r;
+                }
+            }
+        }
+        for (Splat s : splats) {
+            if (s.env() <= 0.4f) continue;
+            float r = s.r * 1.5f, d = (float) Math.hypot(loc.x - s.x, loc.y - s.y) - r;
+            if (d < best) {
+                best = d;
+                bx = s.x;
+                by = s.y;
+                br = r;
+            }
+        }
+        if (best == Float.MAX_VALUE) return null;
+        float dx = loc.x - bx, dy = loc.y - by, d = (float) Math.hypot(dx, dy);
+        if (d <= br) return new Vector2f(loc);
+        return new Vector2f(bx + dx / d * br, by + dy / d * br);
+    }
+
     // the mortar reticule per pool: alpha .7, fade in over 10% with the size going 1.5 to 1, fade out from 80%
     public void renderWarning(float alpha) {
         if (elapsed < revealSeconds) return;

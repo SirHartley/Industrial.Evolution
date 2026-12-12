@@ -27,7 +27,8 @@ public class PlasmaFireTerrain extends BaseTerrain {
     // a full strength star corona: peak time halved, cr degradation x1.5, both times solar shielding
     public static final float PEAK_TIME_LOST = 0.5f, CR_DEGRADATION_ADD = 0.5f;
     public static final float BUFF_DAYS = 0.1f;
-    // loopTwo, the far loop, plays while the player fleet edge is this close; loopOne keeps the base sound radius
+    // positional loop at the nearest fire edge while the player fleet edge is this close
+    public static final String FAR_LOOP_ID = "IndEvo_plasma_far_loop";
     public static final float FAR_SOUND_RANGE = 300f;
     private static final Color NAME_COLOR = new Color(255, 150, 60);
 
@@ -69,6 +70,15 @@ public class PlasmaFireTerrain extends BaseTerrain {
             return;
         }
         super.advance(amount);
+        playFarLoop();
+    }
+
+    private void playFarLoop() {
+        CampaignFleetAPI player = Global.getSector().getPlayerFleet();
+        if (player == null || volley.field == null || !entity.isInCurrentLocation()) return;
+        if (!containsPoint(player.getLocation(), player.getRadius() + FAR_SOUND_RANGE)) return;
+        Vector2f at = volley.field.nearestFirePoint(player.getLocation());
+        if (at != null) Global.getSoundPlayer().playLoop(FAR_LOOP_ID, entity, 1f, 1f, at, Misc.ZERO);
     }
 
     // fleet centre only, as the burn always tested; the base pads by the fleet radius
@@ -80,17 +90,6 @@ public class PlasmaFireTerrain extends BaseTerrain {
     @Override
     public boolean containsPoint(Vector2f point, float radius) {
         return volley != null && volley.isBurning(point, radius);
-    }
-
-    @Override
-    protected float getExtraSoundRadius() {
-        return FAR_SOUND_RANGE;
-    }
-
-    @Override
-    protected boolean shouldPlayLoopOne() {
-        CampaignFleetAPI player = Global.getSector().getPlayerFleet();
-        return super.shouldPlayLoopOne() && containsPoint(player.getLocation(), player.getRadius() + EXTRA_SOUND_RADIUS);
     }
 
     @Override
