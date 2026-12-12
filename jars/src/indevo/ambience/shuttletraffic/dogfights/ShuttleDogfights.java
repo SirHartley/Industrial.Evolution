@@ -14,6 +14,7 @@ import com.fs.starfarer.api.util.Misc;
 import indevo.ambience.shuttletraffic.ShuttleAnchor;
 import indevo.ambience.shuttletraffic.ShuttleHull;
 import indevo.ambience.shuttletraffic.ShuttleHullPool;
+import indevo.ambience.shuttletraffic.ShuttleRoute;
 import indevo.ambience.shuttletraffic.ShuttleTraffic;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -35,6 +36,8 @@ public class ShuttleDogfights {
     private static final int SHIPS_PER_GROUP = 3;
     private static final int FALLBACK_WINGS = 4;
     private static final float REFUGE_RANGE = 1500f;
+    public static final float BASE_RANGE = 1200f;
+    public static final int MAX_BASE_GROUPS = 2;
     private static final Color LASER_COLOR = new Color(255, 120, 120);
     private static final float BLAST_MIN = 25f;
     private static final float BLAST_MAX = 45f;
@@ -49,6 +52,8 @@ public class ShuttleDogfights {
         final BattleAPI battle;
         final ShuttleDogfight fight;
         final Map<CampaignFleetAPI, DogfightFleet> fleets = new IdentityHashMap<>();
+        // markets with pickets near the battle, on the side of their faction or against the side hostile to it
+        final Map<SectorEntityToken, DogfightFleet> bases = new IdentityHashMap<>();
 
         Watch(BattleAPI battle) {
             this.battle = battle;
@@ -89,6 +94,7 @@ public class ShuttleDogfights {
                 ships[fleet.side] += entry.getKey().getNumShips();
             }
             fight.setCenter(center.x, center.y, radius);
+            addBases(center);
 
             for (int side = 0; side < 2; side++) {
                 fight.setWantedGroups(side, hasWings(side) ? Math.max(1, Math.min(MAX_GROUPS, ships[side] / SHIPS_PER_GROUP)) : 0);
@@ -128,6 +134,46 @@ public class ShuttleDogfights {
             }
         }
 
+        void addBases(Vector2f center) {
+            for (ShuttleRoute route : traffic.getNetwork().routes.values()) {
+                if (route.kind != ShuttleRoute.Kind.PICKET || route.demand <= 0) continue;
+
+                ShuttleAnchor anchor = route.a;
+                if (bases.containsKey(anchor.entity) || anchor.faction == null) continue;
+                if (Misc.getDistance(anchor.getLocation(), center) - anchor.getRadius() > BASE_RANGE) continue;
+
+                int side = pickSide(anchor.faction);
+                if (side < 0) continue;
+
+                List<WingType> wings = new ArrayList<>();
+                List<String> known = new ArrayList<>(anchor.faction.getKnownFighters());
+                Collections.shuffle(known, traffic.getRandom());
+                for (String wingId : known) {
+                    if (wings.size() >= FALLBACK_WINGS) break;
+                    WingType type = getWingType(wingId, anchor.faction);
+                    if (type != null && !wings.contains(type)) wings.add(type);
+                }
+                if (wings.isEmpty()) continue;
+
+                DogfightFleet base = new DogfightFleet(side, wings, Math.min(MAX_BASE_GROUPS, route.demand));
+                copy(anchor.entity, base);
+                bases.put(anchor.entity, base);
+                fight.addFleet(base);
+            }
+        }
+
+        int pickSide(FactionAPI faction) {
+            boolean[] own = new boolean[2];
+            boolean[] hostile = new boolean[2];
+            for (Map.Entry<CampaignFleetAPI, DogfightFleet> entry : fleets.entrySet()) {
+                FactionAPI other = entry.getKey().getFaction();
+                int side = entry.getValue().side;
+                own[side] |= other == faction;
+                hostile[side] |= faction.isHostileTo(other);
+            }
+            return ShuttleDogfights.pickSide(own[0], own[1], hostile[0], hostile[1]);
+        }
+
         boolean hasWings(int side) {
             for (DogfightFleet fleet : fleets.values()) if (fleet.side == side && !fleet.wings.isEmpty()) return true;
             return false;
@@ -140,6 +186,9 @@ public class ShuttleDogfights {
                 CampaignFleetAPI fleet = entry.getKey();
                 entry.getValue().alive = fleet.getContainingLocation() == location && (fleet.isStationMode() || fleet.isAlive())
                         && fleet.getFleetData().getNumMembers() > 0 && (!inBattle || fleet.getBattle() == battle);
+            }
+            for (Map.Entry<SectorEntityToken, DogfightFleet> entry : bases.entrySet()) {
+                entry.getValue().alive = entry.getKey().isAlive() && entry.getKey().getContainingLocation() == location;
             }
         }
 
@@ -199,13 +248,14 @@ public class ShuttleDogfights {
 
             Watch watch = new Watch(battle);
             watch.sync();
-            if (watch.hasWings(0) || watch.hasWings(1)) watches.add(watch);
+            if (watch.hasWings(0) || watch.hasWings(1) || !watch.bases.isEmpty()) watches.add(watch);
         }
     }
 
     public void advance(float amount) {
         for (Watch watch : watches) {
             for (Map.Entry<CampaignFleetAPI, DogfightFleet> entry : watch.fleets.entrySet()) copy(entry.getKey(), entry.getValue());
+            for (Map.Entry<SectorEntityToken, DogfightFleet> entry : watch.bases.entrySet()) copy(entry.getKey(), entry.getValue());
             watch.fight.advance(amount);
         }
         watches.removeIf(watch -> watch.fight.isOver());
@@ -278,7 +328,7 @@ public class ShuttleDogfights {
         return watches.isEmpty();
     }
 
-    private static void copy(CampaignFleetAPI fleet, DogfightFleet entry) {
+    private static void copy(SectorEntityToken fleet, DogfightFleet entry) {
         entry.loc.set(fleet.getLocation());
         entry.vel.set(fleet.getVelocity());
         entry.radius = fleet.getRadius();
@@ -298,6 +348,13 @@ public class ShuttleDogfights {
         for (CampaignFleetAPI fleet : battle.getSideOne()) one += fleet.getFleetPoints();
         for (CampaignFleetAPI fleet : battle.getSideTwo()) two += fleet.getFleetPoints();
         return getRoundRate(one, two, battle.isStationInvolved());
+    }
+
+    // its own side first, else against the one side it is hostile to; -1 when it has no part in the battle
+    public static int pickSide(boolean ownOne, boolean ownTwo, boolean hostileOne, boolean hostileTwo) {
+        if (ownOne != ownTwo) return ownOne ? 0 : 1;
+        if (ownOne || hostileOne == hostileTwo) return -1;
+        return hostileOne ? 1 : 0;
     }
 
     public static float getRoundRate(float one, float two, boolean station) {

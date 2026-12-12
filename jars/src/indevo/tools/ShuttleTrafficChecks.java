@@ -127,6 +127,7 @@ public final class ShuttleTrafficChecks {
             run.checkSpeedCap();
             run.checkSwarmRange();
             run.checkDogfight();
+            run.checkDogfightBase();
         } finally {
             Global.setSettings(null);
         }
@@ -411,6 +412,86 @@ public final class ShuttleTrafficChecks {
             }
             check(fight.isOver(), at + "battle end not over after 40 s, " + fight.getFighters().size() + " fighters left");
             check(exploded, at + "a fighter of the lost side outlived its 1.5 s");
+        }
+    }
+
+    // a planet 900 su from the fight sends its pickets to side 0: they launch on the side facing the fight, reach it, are never attacked at home and fly back when it ends
+    private void checkDogfightBase() {
+        check(ShuttleDogfights.pickSide(true, false, false, true) == 0 && ShuttleDogfights.pickSide(false, true, true, false) == 1, "a base did not join its own side");
+        check(ShuttleDogfights.pickSide(false, false, true, false) == 1 && ShuttleDogfights.pickSide(false, false, false, true) == 0, "a base did not join against the side it is hostile to");
+        check(ShuttleDogfights.pickSide(false, false, false, false) == -1 && ShuttleDogfights.pickSide(false, false, true, true) == -1
+                && ShuttleDogfights.pickSide(true, true, false, false) == -1, "a base with no part in the battle picked a side");
+
+        for (float rate : new float[]{30f, 60f}) {
+            String at = rate + " Hz, base: ";
+            float dt = 1f / rate;
+            for (int seed : new int[]{7, 11, 23}) {
+                List<DogfightFleet> fleets = new ArrayList<>();
+                ShuttleDogfight fight = newFight(new Random(seed), fleets);
+                DogfightFleet base = new DogfightFleet(0, List.of(wing(WingType.Role.ESCORT, true, false, false), wing(WingType.Role.SUPPORT, true, false, false)),
+                        ShuttleDogfights.MAX_BASE_GROUPS);
+                base.loc.set(-900f, 300f);
+                base.radius = 150f;
+                fight.addFleet(base);
+
+                Set<DogfightGroup> launched = Collections.newSetFromMap(new IdentityHashMap<>());
+                Set<Dogfighter> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+                int maxOut = 0;
+                int maxSide = 0;
+                float worstPad = 0f;
+                float arrived = -1f;
+                boolean attacked = false;
+                boolean support = false;
+                for (float time = 0f; time < 90f; time += dt) {
+                    fight.advance(dt);
+
+                    Set<DogfightGroup> out = Collections.newSetFromMap(new IdentityHashMap<>());
+                    int side = 0;
+                    for (Dogfighter fighter : fight.getFighters()) {
+                        if (fighter.isDone()) continue;
+                        if (fighter.side == 0) side++;
+                        if (fighter.getStrafeTarget() == base) attacked = true;
+                        if (fighter.home != base) continue;
+
+                        if (fighter.isFighting()) out.add(fighter.group);
+                        launched.add(fighter.group);
+                        if (fighter.group.role == WingType.Role.SUPPORT) support = true;
+                        if (seen.add(fighter) && fighter.group.members.get(0) == fighter) {
+                            float off = Vector2f.sub(fighter.pos, base.loc, null).length();
+                            float toFight = (-fighter.pos.x + base.loc.x) * base.loc.x + (-fighter.pos.y + base.loc.y) * base.loc.y;
+                            worstPad = Math.max(worstPad, Math.abs(off - base.radius * 0.6f));
+                            if (toFight <= 0f) worstPad = Float.MAX_VALUE;
+                        }
+                        if (arrived < 0f && fighter.pos.length() < 190f + ShuttleDogfight.LEASH) arrived = time;
+                    }
+                    maxOut = Math.max(maxOut, out.size());
+                    maxSide = Math.max(maxSide, side);
+                }
+
+                check(!launched.isEmpty(), at + "the base launched nothing in 90 s");
+                check(maxOut <= ShuttleDogfights.MAX_BASE_GROUPS, at + maxOut + " base groups out at once, cap " + ShuttleDogfights.MAX_BASE_GROUPS);
+                check(maxSide <= ShuttleDogfight.MAX_PER_SIDE, at + "the base's side flew " + maxSide + " fighters, cap " + ShuttleDogfight.MAX_PER_SIDE);
+                check(worstPad < 15f, at + "a base group launched " + worstPad + " su off the side of the base that faces the fight");
+                check(arrived >= 0f && arrived < 30f, at + "no base fighter reached the fight in 30 s (" + arrived + ")");
+                check(!attacked, at + "a fighter strafed the base");
+                check(!support, at + "a base group flew support at its planet");
+
+                fight.end(0);
+                float end = 0f;
+                boolean home = true;
+                Map<Dogfighter, Vector2f> last = new IdentityHashMap<>();
+                while (!fight.isOver() && end < 60f) {
+                    for (Dogfighter fighter : fight.getFighters()) if (fighter.home == base) last.put(fighter, new Vector2f(fighter.pos));
+                    fight.advance(dt);
+                    end += dt;
+                }
+                for (Map.Entry<Dogfighter, Vector2f> entry : last.entrySet()) {
+                    if (entry.getKey().getState() == Dogfighter.State.RETURN && Vector2f.sub(entry.getValue(), base.loc, null).length() > base.radius) home = false;
+                }
+                check(fight.isOver(), at + "battle end not over after 60 s, " + fight.getFighters().size() + " fighters left");
+                check(home, at + "a base fighter ended its flight home outside the base");
+                if (seed == 7) notes.add(String.format("base pickets at %s Hz: %d groups launched in 90 s, first reach the fight after %.1f s, all home %.1f s after the end", rate, launched.size(), arrived, end));
+            }
         }
     }
 

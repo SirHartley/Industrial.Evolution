@@ -2,6 +2,7 @@
 5.1.c - UNRELEASED
 General
 Added - Setting to adjust Shuttle Traffic trail opacity
+Added - Shuttle Traffic: picket wings of nearby markets now join battles
 Adjusted - Shuttle Traffic trails now twice as opaque
 Fixed - Shuttle Traffic no longer flies sideways between planets
 Artillery

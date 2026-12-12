@@ -175,7 +175,7 @@ public class ShuttleProjectiles {
 
     private static DogfightFleet hitFleet(List<DogfightFleet> fleets, float px, float py) {
         for (DogfightFleet fleet : fleets) {
-            if (!fleet.alive) continue;
+            if (!fleet.alive || fleet.isBase()) continue;
 
             float rx = fleet.loc.x - px;
             float ry = fleet.loc.y - py;
