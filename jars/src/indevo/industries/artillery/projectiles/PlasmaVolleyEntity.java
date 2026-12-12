@@ -206,6 +206,6 @@ public class PlasmaVolleyEntity extends BaseCustomEntityPlugin implements Plasma
         ArtyDraw.load();
 
         if (layer == CampaignEngineLayers.TERRAIN_7) field.renderWarning(alpha);
-        else field.render(alpha);
+        else field.render(alpha, viewport);
     }
 }
