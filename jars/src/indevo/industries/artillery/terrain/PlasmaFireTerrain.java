@@ -140,7 +140,7 @@ public class PlasmaFireTerrain extends BaseTerrain {
         tooltip.addPara("Burns away %s of each ship's hull and %s combat readiness per second, down to %s hull.", firstPad, h,
                 Math.round(PlasmaVolleyEntity.HULL_LOSS_PER_SECOND * 100f) + "%",
                 Math.round(PlasmaVolleyEntity.CR_LOSS_PER_SECOND * 100f) + "%", "1%");
-        tooltip.addPara("Halves the maximum burn of fleets inside. Solar shielding reduces the damage.", 10f);
+        tooltip.addPara("Halves the maximum burn of fleets inside.", 10f);
     }
 
     @Override
