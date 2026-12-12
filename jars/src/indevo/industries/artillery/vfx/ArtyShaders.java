@@ -12,12 +12,12 @@ import java.nio.FloatBuffer;
 
 public final class ArtyShaders {
 
-    public static final int BLADE = 0, SHOCK = 1, BLAST = 2, FIRE = 3, CONEDUST = 4, HOLE = 5, LAKE = 6, ETHER = 7;
+    public static final int BLADE = 0, SHOCK = 1, BLAST = 2, FIRE = 3, CONEDUST = 4, HOLE = 5, LAKE = 6, ETHER = 7, MUZZLE = 8;
     public static final int NORMAL = 0, ADDITIVE = 1, PREMULTIPLIED = 2;
     public static final int LAKE_POOLS = 9, LAKE_SPLATS = 6;
 
     private static final String DIR = "data/shaders/artillery/";
-    private static final String[] NAMES = {"blade", "shock", "blast", "fire", "conedust", "hole", "lake", "ether"};
+    private static final String[] NAMES = {"blade", "shock", "blast", "fire", "conedust", "hole", "lake", "ether", "muzzle"};
     private static final String[] UNIFORMS = {"uO", "uT", "uAlpha", "uA", "uB", "uC", "uD", "uE", "uF"};
 
     private static boolean loaded = false;
