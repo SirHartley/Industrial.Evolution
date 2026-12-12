@@ -282,7 +282,7 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
 
     @Override
     protected void renderEffect(float alpha, float viewMult) {
-        field.render(alpha);
+        field.render(alpha, Global.getCombatEngine().getViewport());
         renderMuzzle(alpha);
     }
 

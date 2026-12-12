@@ -10,15 +10,13 @@ import com.fs.starfarer.api.combat.ViewportAPI;
 import indevo.config.Setting;
 import indevo.exploration.fog.sim.FogGrid;
 import indevo.exploration.fog.sim.FogNoise;
+import indevo.utils.helper.ReducedTarget;
 import org.dark.shaders.util.ShaderLib;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GLContext;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.Color;
@@ -86,14 +84,6 @@ public final class FogRenderer {
     private static int fxPackedVersion;
     private static FogGrid sootPackedGrid;
     private static int sootPackedVersion;
-
-    // offscreen target for a reduced resolution draw, made on first use
-    private static final int TARGET_UNCHECKED = -1, TARGET_NONE = 0, TARGET_CORE = 1, TARGET_EXT = 2;
-    private static int targetApi = TARGET_UNCHECKED;
-    private static int targetBuffer = 0;
-    private static int targetTexture = 0;
-    private static int targetWidth, targetHeight;
-    private static final IntBuffer VIEWPORT = BufferUtils.createIntBuffer(16);
 
     private FogRenderer() {
     }
@@ -339,7 +329,7 @@ public final class FogRenderer {
         // shader writes premultiplied colour
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        int screenBuffer = divisor > 1 ? beginTarget(divisor) : -1;
+        int screenBuffer = ReducedTarget.begin(divisor);
         quad(x0, y0, x1, y1);
         GL20.glUseProgram(0);
         if (fx) {
@@ -357,7 +347,7 @@ public final class FogRenderer {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
-        if (screenBuffer >= 0) endTarget(screenBuffer, viewport, x0, y0, x1, y1);
+        if (screenBuffer >= 0) ReducedTarget.end(screenBuffer, viewport, x0, y0, x1, y1);
 
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -370,97 +360,6 @@ public final class FogRenderer {
         GL11.glVertex2f(x1, y1);
         GL11.glVertex2f(x0, y1);
         GL11.glEnd();
-    }
-
-    // binds the small target with the same projection and a smaller gl viewport; returns the buffer to restore, -1 to draw full size
-    private static int beginTarget(int divisor) {
-        GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT);
-        int w = Math.max(1, VIEWPORT.get(2) / divisor), h = Math.max(1, VIEWPORT.get(3) / divisor);
-        if (!ensureTarget(w, h)) return -1;
-
-        // the game or graphicslib may be drawing into a framebuffer of its own
-        int screenBuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        GL11.glPushAttrib(GL11.GL_VIEWPORT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_ENABLE_BIT | GL11.GL_SCISSOR_BIT);
-        bindBuffer(targetBuffer);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        GL11.glViewport(0, 0, w, h);
-        GL11.glClearColor(0f, 0f, 0f, 0f);
-        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-        return screenBuffer;
-    }
-
-    // stretches the small target over the drawn area, texture coordinates from the viewport since the target holds the whole view
-    private static void endTarget(int screenBuffer, ViewportAPI viewport, float x0, float y0, float x1, float y1) {
-        bindBuffer(screenBuffer);
-        GL11.glPopAttrib();
-
-        float llx = viewport.getLLX(), lly = viewport.getLLY(), vw = viewport.getVisibleWidth(), vh = viewport.getVisibleHeight();
-        boolean textured = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetTexture);
-        GL11.glColor4f(1f, 1f, 1f, 1f);
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glTexCoord2f((x0 - llx) / vw, (y0 - lly) / vh);
-        GL11.glVertex2f(x0, y0);
-        GL11.glTexCoord2f((x1 - llx) / vw, (y0 - lly) / vh);
-        GL11.glVertex2f(x1, y0);
-        GL11.glTexCoord2f((x1 - llx) / vw, (y1 - lly) / vh);
-        GL11.glVertex2f(x1, y1);
-        GL11.glTexCoord2f((x0 - llx) / vw, (y1 - lly) / vh);
-        GL11.glVertex2f(x0, y1);
-        GL11.glEnd();
-        if (!textured) GL11.glDisable(GL11.GL_TEXTURE_2D);
-    }
-
-    // false when the gpu has no framebuffers or the buffer is incomplete, the caller then draws full size
-    private static boolean ensureTarget(int w, int h) {
-        if (targetApi == TARGET_UNCHECKED) {
-            if (GLContext.getCapabilities().OpenGL30) targetApi = TARGET_CORE;
-            else if (GLContext.getCapabilities().GL_EXT_framebuffer_object) targetApi = TARGET_EXT;
-            else {
-                targetApi = TARGET_NONE;
-                Global.getLogger(FogRenderer.class).warn("IndEvo fog: no framebuffer support, drawing fog at full resolution");
-            }
-        }
-        if (targetApi == TARGET_NONE) return false;
-        if (targetBuffer != 0 && targetWidth == w && targetHeight == h) return true;
-
-        if (targetTexture == 0) targetTexture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetTexture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-
-        int screenBuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        boolean complete;
-        if (targetApi == TARGET_CORE) {
-            if (targetBuffer == 0) targetBuffer = GL30.glGenFramebuffers();
-            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, targetBuffer);
-            GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, targetTexture, 0);
-            complete = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
-        } else {
-            if (targetBuffer == 0) targetBuffer = EXTFramebufferObject.glGenFramebuffersEXT();
-            EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, targetBuffer);
-            EXTFramebufferObject.glFramebufferTexture2DEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_COLOR_ATTACHMENT0_EXT,
-                    GL11.GL_TEXTURE_2D, targetTexture, 0);
-            complete = EXTFramebufferObject.glCheckFramebufferStatusEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT) == EXTFramebufferObject.GL_FRAMEBUFFER_COMPLETE_EXT;
-        }
-        bindBuffer(screenBuffer);
-        targetWidth = w;
-        targetHeight = h;
-        if (!complete) {
-            targetApi = TARGET_NONE;
-            Global.getLogger(FogRenderer.class).warn("IndEvo fog: framebuffer incomplete, drawing fog at full resolution");
-        }
-        return complete;
-    }
-
-    private static void bindBuffer(int buffer) {
-        if (targetApi == TARGET_CORE) GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, buffer);
-        else EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, buffer);
     }
 
     // the clear rings that touch the drawn area; over the limit the widest win

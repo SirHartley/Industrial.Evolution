@@ -1,9 +1,12 @@
 package indevo.industries.artillery.projectiles;
 
+import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.util.Misc;
+import indevo.exploration.fog.FogMode;
 import indevo.industries.artillery.vfx.ArtyDraw;
 import indevo.industries.artillery.vfx.ArtyFx;
 import indevo.industries.artillery.vfx.ArtyShaders;
+import indevo.utils.helper.ReducedTarget;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -96,6 +99,8 @@ public class PlasmaField {
     transient private ArtyFx fx;
     transient private Random rng;
     transient private float[] poolU, splatU;
+    // world rectangles x0, y0, x1, y1 of the cloud quad and of everything the reduced draw covers
+    transient private float[] lakeBox, burnBox;
     transient private boolean vis;
     // the host scales the smoke plume down in fog, where soot stands in for it
     transient public float plumeMult;
@@ -112,6 +117,8 @@ public class PlasmaField {
         rng = new Random(seed ^ (long) (elapsed * 1000f));
         poolU = new float[ArtyShaders.LAKE_POOLS * 4];
         splatU = new float[ArtyShaders.LAKE_SPLATS * 4];
+        lakeBox = new float[4];
+        burnBox = new float[4];
         plumeMult = 1f;
         return this;
     }
@@ -505,32 +512,91 @@ public class PlasmaField {
         }
     }
 
-    public void render(float alpha) {
+    public void render(float alpha, ViewportAPI viewport) {
         if (pools.isEmpty()) return;
+        int buffer = beginBurn(viewport);
         renderSplats(alpha);
         renderCloud(alpha);
+        if (buffer >= 0) ReducedTarget.end(buffer, viewport, burnBox[0], burnBox[1], burnBox[2], burnBox[3]);
         renderShells(alpha);
         renderGobs(alpha);
         if (fx != null) fx.render(alpha);
     }
 
+    // splats and cloud, the per pixel noise of the fire, draw premultiplied into the reduced target at the fog weather divisor
+    private int beginBurn(ViewportAPI viewport) {
+        if (!ArtyShaders.has(ArtyShaders.FIRE) || !ArtyShaders.has(ArtyShaders.LAKE) || !burnBounds()) return -1;
+        if (burnBox[2] < viewport.getLLX() || burnBox[0] > viewport.getLLX() + viewport.getVisibleWidth()
+                || burnBox[3] < viewport.getLLY() || burnBox[1] > viewport.getLLY() + viewport.getVisibleHeight()) return -1;
+        return ReducedTarget.begin(FogMode.current().divisor);
+    }
+
+    // false when no splat and no cloud draws
+    private boolean burnBounds() {
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        boolean any = false;
+        for (Splat s : splats) {
+            if (s.env() <= 0f) continue;
+            float h = splatRadius(s) * 1.15f;
+            x0 = Math.min(x0, s.x - h);
+            y0 = Math.min(y0, s.y - h);
+            x1 = Math.max(x1, s.x + h);
+            y1 = Math.max(y1, s.y + h);
+            any = true;
+        }
+        if (cloudShown()) {
+            lakeBounds(reach());
+            x0 = Math.min(x0, lakeBox[0]);
+            y0 = Math.min(y0, lakeBox[1]);
+            x1 = Math.max(x1, lakeBox[2]);
+            y1 = Math.max(y1, lakeBox[3]);
+            any = true;
+        }
+        burnBox[0] = x0;
+        burnBox[1] = y0;
+        burnBox[2] = x1;
+        burnBox[3] = y1;
+        return any;
+    }
+
+    private static float splatRadius(Splat s) {
+        return s.r * (1.5f + 0.5f * Math.min(1f, s.t * 2f));
+    }
+
     private void renderSplats(float alpha) {
         for (Splat s : splats) {
             float e = s.env();
-            float env = e * (0.75f + 0.25f * (float) Math.sin(elapsed * 9f + s.seed * 7f)), r = s.r * (1.5f + 0.5f * Math.min(1f, s.t * 2f));
+            float env = e * (0.75f + 0.25f * (float) Math.sin(elapsed * 9f + s.seed * 7f)), r = splatRadius(s);
             if (env <= 0f) continue;
             if (ArtyShaders.has(ArtyShaders.FIRE)) {
                 float[] u = {0f, env, s.seed, 1f, r / 85f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-                ArtyShaders.draw(ArtyShaders.FIRE, s.x, s.y, r * 2.3f, r * 2.3f, 0f, elapsed, alpha, ArtyShaders.NORMAL, u);
-                u[8] = 1f;
-                ArtyShaders.draw(ArtyShaders.FIRE, s.x, s.y, r * 2.3f, r * 2.3f, 0f, elapsed, alpha, ArtyShaders.ADDITIVE, u);
+                ArtyShaders.draw(ArtyShaders.FIRE, s.x, s.y, r * 2.3f, r * 2.3f, 0f, elapsed, alpha, ArtyShaders.PREMULTIPLIED, u);
             } else sprite(burnGlow, s.x, s.y, r * 2f, r * 2f, s.seed, null, 0.8f * env * alpha, false);
         }
     }
 
+    private boolean cloudShown() {
+        return tLand() >= 0f && smokeEnvelope() > 0.01f;
+    }
+
+    private void lakeBounds(float reach) {
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        for (Pool q : pools) {
+            float m = q.r * 2.5f, mp = q.r * 1.55f * 2.5f + 300f * scale;
+            x0 = Math.min(x0, Math.min(q.x - m, q.x + WIND_X * reach - mp));
+            y0 = Math.min(y0, Math.min(q.y - m, q.y + WIND_Y * reach - mp));
+            x1 = Math.max(x1, Math.max(q.x + m, q.x + WIND_X * reach + mp));
+            y1 = Math.max(y1, Math.max(q.y + m, q.y + WIND_Y * reach + mp));
+        }
+        lakeBox[0] = x0;
+        lakeBox[1] = y0;
+        lakeBox[2] = x1;
+        lakeBox[3] = y1;
+    }
+
     private void renderCloud(float alpha) {
         float hE = heat(), sE = smokeEnvelope();
-        if (tLand() < 0f || sE <= 0.01f) return;
+        if (!cloudShown()) return;
 
         if (!ArtyShaders.has(ArtyShaders.LAKE)) {
             for (Pool q : pools) {
@@ -542,15 +608,9 @@ public class PlasmaField {
             return;
         }
 
-        float reach = reach(), x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
-        for (Pool q : pools) {
-            float m = q.r * 2.5f, mp = q.r * 1.55f * 2.5f + 300f * scale;
-            x0 = Math.min(x0, Math.min(q.x - m, q.x + WIND_X * reach - mp));
-            y0 = Math.min(y0, Math.min(q.y - m, q.y + WIND_Y * reach - mp));
-            x1 = Math.max(x1, Math.max(q.x + m, q.x + WIND_X * reach + mp));
-            y1 = Math.max(y1, Math.max(q.y + m, q.y + WIND_Y * reach + mp));
-        }
-        float ox = (x0 + x1) / 2f, oy = (y0 + y1) / 2f;
+        float reach = reach();
+        lakeBounds(reach);
+        float x0 = lakeBox[0], y0 = lakeBox[1], x1 = lakeBox[2], y1 = lakeBox[3], ox = (x0 + x1) / 2f, oy = (y0 + y1) / 2f;
 
         for (int i = 0; i < pools.size(); i++) {
             Pool q = pools.get(i);
