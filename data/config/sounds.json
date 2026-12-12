@@ -149,10 +149,6 @@
     {"file":"IndEvo/sounds/artillery/IndEvo_plasma_fire.ogg","pitch":1,"volume":1},
   ],
 
-  "IndEvo_singularity_lock":[
-    {"file":"IndEvo/sounds/artillery/IndEvo_singularity_lock.ogg","pitch":1,"volume":1},
-  ],
-
   "IndEvo_singularity_open":[
     {"file":"IndEvo/sounds/artillery/IndEvo_singularity_open.ogg","pitch":1,"volume":1},
   ],
