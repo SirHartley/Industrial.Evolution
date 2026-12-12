@@ -39,6 +39,7 @@ Fixed - Remnant Nexus bounties no longer target an Artillery station
 Note - Abandon a bounty that already targets an Artillery station
 Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base (again)
 Fixed - Plasma Artillery burn no longer strips armor in a second
+Fixed - Plasma Artillery fire no longer shakes the screen while it burns
 
 Academy
 Fixed - Academy no longer blocks retrieving officers past the active duty limit (they join inactive)
