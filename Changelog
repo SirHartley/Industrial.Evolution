@@ -1,7 +1,7 @@
 --------------------------- Changelog -----------------------------
 5.1.c - UNRELEASED
 Artillery
-Added - Combat Plasma Artillery: fire jet and side smoke at the muzzle for each shell
+Added - Combat Plasma Artillery: muzzle flash, molten spray, smoke and recoil per shell
 Added - Combat Singularity Artillery: turret draws in fog, glows while it links and vents after
 Added - Combat Singularity Artillery: a ring per second closes on the target while it locks
 Adjusted - Combat Plasma Artillery: impact warning is now a thin ring per cluster

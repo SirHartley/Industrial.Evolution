@@ -11,7 +11,7 @@ public final class ArtyDraw {
 
     public static final float TAU = (float) (Math.PI * 2);
 
-    public static SpriteAPI foggy, glow, ring, line, streak, flash, puffs, smoke, burn, burnGlow, conc, whirl, whirl2, hole, target, danger, missileTarget, missile, canister;
+    public static SpriteAPI foggy, glow, ring, line, streak, flash, puffs, smoke, burn, burnGlow, conc, whirl, whirl2, hole, target, danger, missileTarget, missile, canister, spatter;
 
     private ArtyDraw() {
     }
@@ -37,6 +37,7 @@ public final class ArtyDraw {
         missileTarget = Global.getSettings().getSprite("fx", "IndEvo_missile_target");
         missile = Global.getSettings().getSprite("fx", "IndEvo_arty_missile");
         canister = Global.getSettings().getSprite("fx", "IndEvo_plasma_canister");
+        spatter = Global.getSettings().getSprite("fx", "IndEvo_trail_spatter");
     }
 
     public static Color color(float[] c, float alpha) {

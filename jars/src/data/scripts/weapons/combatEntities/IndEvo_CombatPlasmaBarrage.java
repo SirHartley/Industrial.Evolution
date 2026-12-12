@@ -2,6 +2,7 @@ package data.scripts.weapons.combatEntities;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.combat.*;
+import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
 import indevo.industries.artillery.projectiles.PlasmaField;
@@ -25,23 +26,31 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
     // net soft flux per second on top of the ship's own dissipation: fighter, frigate, destroyer, cruiser, capital
     public static final float[] FLUX_PER_SECOND = {0f, 150f, 250f, 400f, 600f};
 
-    // pressure vent at the muzzle, one per cluster shell
-    public static final float JET_SECONDS = 0.3f, JET_LENGTH = 175f, JET_WIDTH = 40f, JET_GROW_SECONDS = 0.07f;
-    public static final float HEAT_PER_SHELL = 0.42f, HEAT_FADE_PER_SECOND = 0.3f, HEAT_GLOW_SIZE = 96f;
-    // side ports of the turret sprite: forward and to each side of the pivot
-    public static final float SIDE_PORT_FORWARD = 56f, SIDE_PORT_SIDE = 20f;
+    // muzzle blast, one per cluster shell: sizes in su, spikes run forward and to both sides
+    public static final float FLASH_SECONDS = 0.3f, FLASH_SIZE = 320f, FLASH_SPIKE = 118f, FLASH_SIDE_SPIKE = 62f;
+    public static final float RECOIL = 7f, RECOIL_IN_SECONDS = 0.03f, RECOIL_OUT_SECONDS = 0.3f;
+    public static final float RIPPLE_SIZE = 140f, RIPPLE_SECONDS = 0.2f;
+    public static final float HEAT_PER_SHELL = 0.5f, HEAT_FADE_PER_SECOND = 0.45f;
+    public static final int SMOKE_PUFFS = 12, SIDE_PUFFS = 4, SPRAY_STREAKS = 36, SPRAY_BEADS = 14, SPRAY_SHEETS = 3;
+    // smoke wisps and drips off the hot muzzle, seconds after the last shell
+    public static final float AFTER_START = 0.2f, AFTER_END = 2.6f, AFTER_INTERVAL = 0.09f, DRIP_CHANCE = 0.45f;
 
-    private static final float[] JET_POP = {255, 205, 140}, JET_STAR = {255, 230, 190}, JET_SPARK = {255, 215, 130}, PORT_SPARK = {255, 200, 120}, SPARK_END = {255, 70, 15};
-    private static final float[] PORT_SMOKE = {150, 138, 130}, MUZZLE_HEAT = {255, 125, 45}, MUZZLE_CORE = {255, 215, 150};
+    private static final float[] FLASH_GLOW = {255, 160, 80}, FLASH_SPRITE = {255, 235, 200}, MUZZLE_HEAT = {255, 95, 30}, MUZZLE_CORE = {255, 215, 150};
+    private static final float[] SMOKE_HOT = {190, 150, 120}, SMOKE = {112, 106, 103}, WISP = {128, 120, 116};
+    private static final float[] STREAK = {255, 240, 200}, STREAK_END = {255, 70, 12}, BEAD = {255, 225, 150}, BEAD_END = {200, 28, 8}, BEAD_HALO = {255, 100, 25};
+    private static final float[] SHEET = {255, 190, 100}, SHEET_END = {255, 60, 10}, DRIP = {255, 190, 100}, DRIP_END = {190, 30, 8};
 
     private final PlasmaField field;
     private final WeaponAPI weapon;
     // middle of the three clusters, the turret points there while the shells leave
     private final Vector2f volley = new Vector2f();
     private final IntervalUtil damageTick = new IntervalUtil(DAMAGE_TICK, DAMAGE_TICK);
+    // drawn under the flash and the spray, which use the base fx
+    private final ArtyFx muzzleSmoke = new ArtyFx(null, (long) (Math.random() * Long.MAX_VALUE));
     // start time and noise seed per shell, below 0 until it leaves
-    private final float[] jetStart = {-1f, -1f, -1f}, jetSeed = new float[3];
-    private float muzzleHeat = 0f;
+    private final float[] shotStart = {-1f, -1f, -1f}, shotSeed = new float[3];
+    private float lastShot = -1f, muzzleHeat = 0f, afterTick = 0f, restCenterY;
+    private boolean volleyOut = false, kicked = false;
 
     public IndEvo_CombatPlasmaBarrage(ShipAPI source, WeaponAPI weapon, Vector2f target, Vector2f targetVel) {
         super(source);
@@ -87,35 +96,57 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
     @Override
     public void launched(int shell) {
         if (!turretAlive()) return;
-        ArtyFx f = field.fx();
         Vector2f fp = weapon.getFirePoint(0);
         float aim = (float) Math.toRadians(weapon.getCurrAngle()), c = (float) Math.cos(aim), s = (float) Math.sin(aim);
 
-        jetStart[shell] = time;
-        jetSeed[shell] = f.rnd() * 30f;
+        shotStart[shell] = time;
+        shotSeed[shell] = fx.rnd() * 40f;
+        lastShot = time;
+        volleyOut = shell == 2;
         muzzleHeat = Math.min(1f, muzzleHeat + HEAT_PER_SHELL);
-        f.glowPop(fp.x, fp.y, 200f, JET_POP, 0.14f, 0.95f);
-        f.starFlash(fp.x + c * 24f, fp.y + s * 24f, 180f, 0.14f, 0.8f, JET_STAR);
-        sparks(f, fp.x, fp.y, 16, aim, 0.3f, 300f, 950f, 0.35f, 5f, JET_SPARK);
 
+        for (int i = 0; i < SMOKE_PUFFS; i++) puff(fp.x + c * 6f, fp.y + s * 6f, aim + fx.r(-0.3f, 0.3f), fx.r(160f, 560f), 3.6f, fx.r(46f, 84f), 0.22f, fx.r(1.7f, 2.9f), 0.36f, 0.5f);
         for (int side = -1; side <= 1; side += 2) {
-            float px = weapon.getLocation().x + c * SIDE_PORT_FORWARD - s * side * SIDE_PORT_SIDE, py = weapon.getLocation().y + s * SIDE_PORT_FORWARD + c * side * SIDE_PORT_SIDE;
-            for (int i = 0; i < 4; i++) {
-                float v = f.r(70f, 190f);
-                ArtyFx.Part p = f.smokePuff(px, py, f.r(50f, 84f), f.r(0.8f, 1.5f), 0.34f, -s * side * v, c * side * v, PORT_SMOKE);
-                p.s0 = 14f;
-                p.drag = 2.2f;
-                p.fin = 0.1f;
-            }
-            sparks(f, px, py, 4, aim + side * (float) Math.PI / 2f, 0.35f, 120f, 380f, 0.3f, 3.5f, PORT_SPARK);
+            for (int i = 0; i < SIDE_PUFFS; i++) puff(fp.x, fp.y, aim + side * fx.r(1.25f, 1.5f), fx.r(90f, 300f), 4.2f, fx.r(26f, 44f), 0.25f, fx.r(1.1f, 1.8f), 0.32f, 0.6f);
+        }
+
+        for (int i = 0; i < SPRAY_STREAKS; i++) {
+            float sp = fx.r(-1f, 1f), a = aim + sp * Math.abs(sp) * 0.42f, v = fx.r(350f, 1500f) * (1f - 0.45f * Math.abs(sp));
+            ArtyFx.Part p = fx.add(ArtyDraw.streak, fp.x, fp.y, fx.r(1.6f, 3f), 1.2f, fx.r(0.22f, 0.6f), STREAK, 1f);
+            p.vx = (float) Math.cos(a) * v;
+            p.vy = (float) Math.sin(a) * v;
+            p.drag = fx.r(4.5f, 7f);
+            p.stretch = fx.r(5f, 10f);
+            p.col2 = STREAK_END;
+            p.colSpeed = 1.6f;
+            p.fin = 0f;
+            p.fout = 0.45f;
+        }
+        for (int i = 0; i < SPRAY_BEADS; i++) {
+            float a = aim + fx.r(-0.5f, 0.5f), v = fx.r(200f, 800f);
+            bead(fp.x, fp.y, (float) Math.cos(a) * v, (float) Math.sin(a) * v, fx.r(3f, 4.5f), fx.r(3f, 6f), 0.45f, fx.r(0.8f, 1.7f), BEAD, BEAD_END, 1.4f, 0f, 0.5f);
+        }
+        for (int i = 0; i < SPRAY_SHEETS; i++) {
+            float v = 300f + i * 240f;
+            ArtyFx.Part p = fx.add(ArtyDraw.spatter, fp.x + c * 20f, fp.y + s * 20f, 40f, 150f + i * 40f, 0.5f + i * 0.12f, SHEET, 1f);
+            p.vx = c * v;
+            p.vy = s * v;
+            p.drag = 5f;
+            p.asp = 0.62f;
+            p.rot = aim + (float) Math.PI / 2f + fx.r(-0.15f, 0.15f);
+            p.col2 = SHEET_END;
+            p.colSpeed = 1.3f;
+            p.fin = 0f;
+            p.fout = 0.25f;
+            p.ease = true;
         }
 
         RippleDistortion r = new RippleDistortion(fp, Misc.ZERO);
-        r.setSize(200f);
+        r.setSize(RIPPLE_SIZE);
         r.setIntensity(12f);
-        r.setFrameRate(60f / JET_SECONDS);
-        r.fadeInSize(JET_SECONDS);
-        r.fadeOutIntensity(JET_SECONDS);
+        r.setFrameRate(60f / RIPPLE_SECONDS);
+        r.fadeInSize(RIPPLE_SECONDS);
+        r.fadeOutIntensity(RIPPLE_SECONDS);
         DistortionShader.addDistortion(r);
     }
 
@@ -123,26 +154,92 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
         return weapon != null && weapon.getShip() != null && weapon.getShip().isAlive();
     }
 
-    private void sparks(ArtyFx f, float x, float y, int n, float dir, float spread, float v0, float v1, float life, float size, float[] col) {
-        for (int i = 0; i < n; i++) {
-            float a = dir + f.r(-spread, spread), v = f.r(v0, v1);
-            ArtyFx.Part p = f.add(ArtyDraw.streak, x, y, size, size * 0.4f, life * f.r(0.6f, 1.2f), col, 0.9f);
-            p.vx = (float) Math.cos(a) * v;
-            p.vy = (float) Math.sin(a) * v;
-            p.drag = 1.5f;
-            p.stretch = 5f;
-            p.col2 = SPARK_END;
-            p.fin = 0f;
-            p.fout = 0.3f;
-        }
+    private void puff(float x, float y, float dir, float speed, float drag, float size, float startShare, float life, float alpha, float spin) {
+        ArtyFx.Part p = muzzleSmoke.add(ArtyDraw.smoke, x, y, size * startShare, size, life, SMOKE_HOT, alpha);
+        p.vx = (float) Math.cos(dir) * speed;
+        p.vy = (float) Math.sin(dir) * speed;
+        p.drag = drag;
+        p.delay = 0.03f;
+        p.col2 = SMOKE;
+        p.colSpeed = 5f;
+        p.add = false;
+        p.fin = 0.12f;
+        p.rot = fx.rnd() * ArtyDraw.TAU;
+        p.spin = fx.r(-spin, spin);
+        p.ease = true;
+    }
+
+    // molten bead with a soft halo of 5.5 times its size
+    private void bead(float x, float y, float vx, float vy, float drag, float size, float endShare, float life, float[] col, float[] col2, float colSpeed, float fin, float fout) {
+        ArtyFx.Part halo = fx.add(ArtyDraw.glow, x, y, size * 5.5f, size * 5.5f, life, BEAD_HALO, 0.32f);
+        halo.fin = 0f;
+        halo.fout = 0f;
+        ArtyFx.Part p = fx.add(ArtyDraw.glow, x, y, size, size * endShare, life, col, 1f);
+        p.col2 = col2;
+        p.colSpeed = colSpeed;
+        p.fin = fin;
+        p.fout = fout;
+        halo.vx = p.vx = vx;
+        halo.vy = p.vy = vy;
+        halo.drag = p.drag = drag;
+    }
+
+    private void afterVolley(float amount) {
+        float t = time - lastShot;
+        if (!volleyOut || t < AFTER_START || t > AFTER_END || !turretAlive()) return;
+        afterTick += amount;
+        if (afterTick < AFTER_INTERVAL) return;
+        afterTick = 0f;
+
+        Vector2f fp = weapon.getFirePoint(0);
+        float aim = (float) Math.toRadians(weapon.getCurrAngle()), c = (float) Math.cos(aim), s = (float) Math.sin(aim), k = 1f - t / AFTER_END;
+        float v = fx.r(10f, 30f);
+        ArtyFx.Part p = muzzleSmoke.add(ArtyDraw.smoke, fp.x + fx.r(-2f, 2f), fp.y + fx.r(-2f, 2f), 5f, fx.r(16f, 26f), fx.r(1.2f, 1.9f), WISP, 0.2f * k);
+        p.vx = c * v + fx.r(-7f, 7f);
+        p.vy = s * v + fx.r(-7f, 7f);
+        p.drag = 0.4f;
+        p.add = false;
+        p.fin = 0.15f;
+        p.fout = 0.4f;
+        p.rot = fx.rnd() * ArtyDraw.TAU;
+        p.spin = fx.r(-0.6f, 0.6f);
+        p.ease = true;
+
+        if (fx.rnd() > DRIP_CHANCE) return;
+        float off = fx.r(-5f, 5f);
+        v = fx.r(12f, 38f);
+        bead(fp.x - s * off, fp.y + c * off, c * v, s * v, 0.6f, 3f + 3f * k, 0.5f, fx.r(0.7f, 1.2f), DRIP, DRIP_END, 1f, 0.05f, 0.4f);
+    }
+
+    // the engine draws the turret sprite around its centre, a centre further up the sprite puts the turret back along its aim
+    private void recoil() {
+        SpriteAPI sprite = weapon == null ? null : weapon.getSprite();
+        if (sprite == null) return;
+        float t = time - lastShot, back = 0f;
+        if (lastShot >= 0f && t < RECOIL_IN_SECONDS) back = RECOIL * t / RECOIL_IN_SECONDS;
+        else if (lastShot >= 0f) back = RECOIL * (float) Math.pow(Math.max(0f, 1f - (t - RECOIL_IN_SECONDS) / RECOIL_OUT_SECONDS), 2);
+        if (back <= 0f && !kicked) return;
+        if (!kicked) restCenterY = sprite.getCenterY();
+        kicked = back > 0f;
+        sprite.setCenterY(restCenterY + back);
+    }
+
+    @Override
+    public void cleanup() {
+        super.cleanup();
+        if (kicked && weapon != null && weapon.getSprite() != null) weapon.getSprite().setCenterY(restCenterY);
+        kicked = false;
     }
 
     @Override
     protected void tick(float amount) {
-        if (field.elapsed < field.launchSeconds + 2f * PlasmaField.SHELL_INTERVAL + JET_SECONDS) aimTurret(weapon, volley, amount);
+        if (field.elapsed < field.launchSeconds + 2f * PlasmaField.SHELL_INTERVAL + FLASH_SECONDS) aimTurret(weapon, volley, amount);
         if (weapon != null && field.elapsed < field.launchSeconds) field.origin.set(weapon.getFirePoint(0));
         field.advance(amount, this, true, null);
+        muzzleSmoke.advance(amount);
         muzzleHeat = Math.max(0f, muzzleHeat - HEAT_FADE_PER_SECOND * amount);
+        afterVolley(amount);
+        recoil();
 
         for (int i = 0; i < mines.size(); i++) {
             PlasmaField.Pool q = field.pools.get(i);
@@ -190,31 +287,38 @@ public class IndEvo_CombatPlasmaBarrage extends IndEvo_ArtilleryCombatEffect imp
     }
 
     private void renderMuzzle(float alpha) {
+        muzzleSmoke.render(alpha);
+        fx.render(alpha);
         if (!turretAlive()) return;
         Vector2f fp = weapon.getFirePoint(0);
         float aim = (float) Math.toRadians(weapon.getCurrAngle()), c = (float) Math.cos(aim), s = (float) Math.sin(aim);
 
-        for (int i = 0; i < 3; i++) {
-            float t = time - jetStart[i], k = t / JET_SECONDS;
-            if (jetStart[i] < 0f || k >= 1f) continue;
-            float grow = Math.min(1f, t / JET_GROW_SECONDS), env = 1f - ArtyDraw.sstep(0.25f, 1f, k);
-            float cx = fp.x + c * JET_LENGTH / 2f, cy = fp.y + s * JET_LENGTH / 2f;
-            if (ArtyShaders.has(ArtyShaders.FIRE)) {
-                float[] u = {1f, env, jetSeed[i], 1f, JET_LENGTH / 95f, grow, 1f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-                ArtyShaders.draw(ArtyShaders.FIRE, cx, cy, JET_LENGTH, JET_WIDTH * 3f, weapon.getCurrAngle(), time, alpha, ArtyShaders.NORMAL, u);
-                u[8] = 1f;
-                ArtyShaders.draw(ArtyShaders.FIRE, cx, cy, JET_LENGTH, JET_WIDTH * 3f, weapon.getCurrAngle(), time, alpha, ArtyShaders.ADDITIVE, u);
-            } else {
-                for (int j = 0; j < 6 * grow; j++) {
-                    float d = JET_LENGTH * (j + 0.5f) / 6f;
-                    ArtyDraw.sprite(ArtyDraw.burnGlow, fp.x + c * d, fp.y + s * d, JET_WIDTH * 1.5f, JET_WIDTH * 1.5f, jetSeed[i] + j, null, 0.7f * env * alpha, false);
-                }
-            }
+        if (muzzleHeat > 0.01f) {
+            float flicker = 0.85f + 0.15f * (float) Math.sin(time * 23f);
+            ArtyDraw.sprite(ArtyDraw.glow, fp.x, fp.y, 38f, 38f, 0f, MUZZLE_HEAT, 0.65f * muzzleHeat * flicker * alpha, true);
+            ArtyDraw.sprite(ArtyDraw.glow, fp.x, fp.y, 12f, 12f, 0f, MUZZLE_CORE, 0.6f * muzzleHeat * muzzleHeat * alpha, true);
         }
 
-        if (muzzleHeat > 0.01f) {
-            ArtyDraw.sprite(ArtyDraw.glow, fp.x, fp.y, HEAT_GLOW_SIZE, HEAT_GLOW_SIZE, 0f, MUZZLE_HEAT, 0.75f * muzzleHeat * alpha, true);
-            ArtyDraw.sprite(ArtyDraw.glow, fp.x, fp.y, HEAT_GLOW_SIZE * 0.35f, HEAT_GLOW_SIZE * 0.35f, 0f, MUZZLE_CORE, 0.6f * muzzleHeat * alpha, true);
+        for (int i = 0; i < 3; i++) {
+            float t = time - shotStart[i];
+            if (shotStart[i] < 0f || t >= FLASH_SECONDS) continue;
+            ArtyDraw.sprite(ArtyDraw.glow, fp.x + c * 26f, fp.y + s * 26f, FLASH_SIZE, FLASH_SIZE, 0f, FLASH_GLOW, 0.32f * (float) Math.exp(-t / 0.045f) * alpha, true);
+            if (ArtyShaders.has(ArtyShaders.MUZZLE)) {
+                float[] u = {t, shotSeed[i], 0f, 1f, FLASH_SIZE / 2f, FLASH_SPIKE, FLASH_SIDE_SPIKE, 0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+                ArtyShaders.draw(ArtyShaders.MUZZLE, fp.x, fp.y, FLASH_SIZE, FLASH_SIZE, weapon.getCurrAngle(), time, alpha, ArtyShaders.ADDITIVE, u);
+            } else {
+                float env = (float) Math.exp(-t / 0.036f) * alpha;
+                spike(fp, aim, FLASH_SPIKE, 20f, env);
+                spike(fp, aim + 1.36f, FLASH_SIDE_SPIKE, 13f, env);
+                spike(fp, aim - 1.36f, FLASH_SIDE_SPIKE, 13f, env);
+                ArtyDraw.sprite(ArtyDraw.glow, fp.x, fp.y, 60f, 60f, 0f, FLASH_SPRITE, env, true);
+            }
         }
+    }
+
+    // sprite stand in for one shader spike at low fidelity, the streak's bright end sits on the muzzle
+    private void spike(Vector2f fp, float dir, float length, float width, float alpha) {
+        float x = fp.x + (float) Math.cos(dir) * length / 2f, y = fp.y + (float) Math.sin(dir) * length / 2f;
+        ArtyDraw.sprite(ArtyDraw.streak, x, y, length, width, dir + (float) Math.PI, FLASH_SPRITE, alpha, true);
     }
 }

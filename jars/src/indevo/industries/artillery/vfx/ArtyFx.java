@@ -21,6 +21,8 @@ public class ArtyFx {
     public static class Part {
         public SpriteAPI tex;
         public float x, y, vx, vy, drag, s0, s1, rot, spin, life, age, delay, a = 1f, fin = 0.1f, fout = 0.3f, stretch, asp = 1f;
+        // col reaches col2 at 1 / colSpeed of the life
+        public float colSpeed = 1f;
         public float[] col = WHITE, col2;
         public boolean add = true, ease;
         public int frame = -1;
@@ -280,7 +282,7 @@ public class ArtyFx {
         if (al <= 0.002f) return;
         float kk = p.ease ? easeOut(k) : k;
         float s = lerp(p.s0, p.s1, kk);
-        float[] col = p.col2 != null ? mix(p.col, p.col2, k) : p.col;
+        float[] col = p.col2 != null ? mix(p.col, p.col2, Math.min(1f, k * p.colSpeed)) : p.col;
         float w = s * p.asp, h = s, rot = p.rot;
         if (p.stretch > 0f) {
             h = s * p.stretch;
