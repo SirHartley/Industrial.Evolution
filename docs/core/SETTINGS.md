@@ -17,7 +17,7 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 | `data/config/LunaSettings.csv` | LunaLib fields: id, label, type, default, help text (`fieldDescription`), bounds, tab |
 | `indevo/tools/SettingsChecks.java` | Build gate checks of the CSV against `Setting` ([Settings checks](#settings-checks)); never shipped |
 | `data/config/LunaSettingsConfig.json` | LunaLib mod entry: settings menu icon `graphics/icons/IndEvo.png` |
-| `data/config/settings.json` | Non-player config, sprite keys, `ruleCommandPackages`, `designTypeColors` |
+| `data/config/settings.json` | Non-player config, sprite keys, `ruleCommandPackages`, `designTypeColors`, combat `plugins` |
 | `data/config/indEvo/*.csv` | Whitelists and blacklists, one `id` column each; `shuttle_traffic.csv` is a data table owned by [Shuttle traffic](SHUTTLE_TRAFFIC.md) |
 | `indevo/utils/helper/MiscIE.java:509` | `getCSVSetFromMemory(path)`: loads and caches a whitelist |
 | `indevo/ids/Ids.java` | Whitelist path constants (`EMBASSY_LIST` and so on) read from `settings.json` at class init |
@@ -82,6 +82,7 @@ if (!Setting.EMBASSY.enabled()) return;
 | `oldstory_csv_path` | Survey story CSV path | [Survey stories](../exploration/SURVEY_STORIES.md) |
 | `IndEvo_ToggleMagicRandomSelector` | Debug switch for hull forge random picks | `indevo/industries/derelicts/industry/HullForge.java:279` |
 | `ruleCommandPackages` | Packages the rules engine searches for IE rule commands | [Rule commands](../dialogue/RULE_COMMANDS.md) |
+| `plugins` | Every frame combat plugins created for every battle (`IndEvo_plasmaFireCombat`) | Vanilla, see [Artillery](../industries/ARTILLERY.md#plasma-fire) |
 | `designTypeColors` | Colors for IE design types (Experimental, Consumable, Cryochamber) | Vanilla |
 | `graphics` | Sprite keys under `IndEvo` and feature categories | Callers via `Global.getSettings().getSprite(category, key)` |
 

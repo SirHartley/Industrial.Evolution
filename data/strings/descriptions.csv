@@ -70,6 +70,7 @@ hartpulse,WEAPON,"""The incessant whining about the visual aspects of the autopu
 IndEvo_mine_belt,TERRAIN,"A semi-autonomous, self replicating minefield, distributed in a resource-rich asteroid belt. Spent mines get replaced automatically, allowing the field to persist hundreds of years without loss of efficiency.",,,
 IndEvo_mine_field,TERRAIN,"A semi-autonomous, self replicating minefield. Spent mines get replaced automatically, allowing the field to persist hundreds of years without loss of efficiency.",,,
 IndEvo_slowfield,TERRAIN,A field composed of charged shrapnel and strange matter particles that disrupt drive field stability and cause slowdown. Fields like this are short-lived and were commonly used by Domain strategic system defence missiles as payload.,,,
+IndEvo_plasma_fire,TERRAIN,"Superheated plasma left behind by a plasma artillery strike. It eats through hulls and drains combat readiness until it cools, which takes a few days.",,,
 IndEvo_SmokeCloud,TERRAIN,"A dense cloud made of sensor-impairing chaff. Clouds like this tend to disperse quickly as the residual force of their creation pushes them apart, but are still useful for hiding or as a makeshift obstacle.",,,
 IndEvo_fog,TERRAIN,"A slow drift of cold gas and fine dust, thick enough to drown out active sensor returns. Fleets inside see little and are hard to see, though anything that moves through it stirs the fog and leaves a trail that lingers for a while.",,,
 ,,,,,
