@@ -11,6 +11,7 @@ IndEvo_header1,General,Header,General,,,,,Quick Settings
 IndEvo_CommerceBalanceChanges,[General] Commerce Adjustments,Boolean,TRUE,,"Limit Commerce to one per faction per system, reduce its improvement bonus, and replace the player alpha core income bonus with a 25%% tariff reduction. Disable to restore vanilla Commerce; re-docking may be needed. Default on.",,,Quick Settings
 IndEvo_shipPickerRowCount,[General] Ship Picker Row Count,Int,8,,Ships per row in most ship selection dialogs. Default 8.,1,100,Quick Settings
 IndEvo_shuttleTraffic,[General] Shuttle Traffic,Int,80,,Most small craft in flight in your current system. Craft that serve fleets fly on top: up to a quarter of this. Visual only. 0 turns shuttle traffic and escape pods off. Default 80.,0,120,Quick Settings
+IndEvo_shuttleTrailAlpha,[General] Shuttle Trail Opacity,Double,2,,"Opacity of the trails behind shuttle traffic craft, as a multiplier. 0 hides them. Visual only. Default 2.",0,4,Quick Settings
 ,,,,,,,,
 IndEvo_header3,Exploration,Header,Exploration,,,,,Exploration & Items
 IndEvo_SpecialApplicationChance,[Exploration] Special Event Application Chance,Double,0.9,,Chance to attempt adding a salvage event to an eligible entity. The event roll can still yield nothing. Default 0.9. Needs a new game.,0,1,Exploration & Items

@@ -12,7 +12,7 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 
 | File | Owner / role |
 |---|---|
-| `indevo/config/Setting.java` | One constant per LunaLib field (170): `id`, `type` (`BOOLEAN`, `INT`, `DOUBLE`, `RADIO`), `fallback`, `min`, `max`, `block`, `apply` (`LIVE`, `NEW_GAME`), `choices`; `Choice` (a radio option); `sanitize`, `byId`, reads `enabled()`, `value()`, `intValue()`, `choice()` |
+| `indevo/config/Setting.java` | One constant per LunaLib field (171): `id`, `type` (`BOOLEAN`, `INT`, `DOUBLE`, `RADIO`), `fallback`, `min`, `max`, `block`, `apply` (`LIVE`, `NEW_GAME`), `choices`; `Choice` (a radio option); `sanitize`, `byId`, reads `enabled()`, `value()`, `intValue()`, `choice()` |
 | `indevo/config/PlayerSettings.java` | Cache: `install`, `reload`, LunaLib listener, write back, `set`, `applyCampaignSettings` |
 | `data/config/LunaSettings.csv` | LunaLib fields: id, label, type, default, help text (`fieldDescription`), bounds, tab |
 | `indevo/tools/SettingsChecks.java` | Build gate checks of the CSV against `Setting` ([Settings checks](#settings-checks)); never shipped |
@@ -26,7 +26,7 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 
 | Tab | Fields | Content |
 |---|---|---|
-| Quick Settings | 12 | Content: the content switches `IndEvo_block_industries`, `IndEvo_block_consumables`, `IndEvo_Enable_Derelicts`, `IndEvo_Enable_Artillery`, `IndEvo_Enable_minefields`, `IndEvo_meteor_enabled`, `IndEvo_pets`; General: commerce balance changes, ship picker rows, shuttle traffic |
+| Quick Settings | 13 | Content: the content switches `IndEvo_block_industries`, `IndEvo_block_consumables`, `IndEvo_Enable_Derelicts`, `IndEvo_Enable_Artillery`, `IndEvo_Enable_minefields`, `IndEvo_meteor_enabled`, `IndEvo_pets`; General: commerce balance changes, ship picker rows, shuttle traffic, shuttle trail opacity |
 | Exploration & Items | 18 | Salvage specials, derelict stations and their amount, automated shipyard amount, relic components, `IndEvo_consumables_*`, `IndEvo_petLineDays`, `IndEvo_petMotion`, `IndEvo_petBarks`, `IndEvo_petLongevityCycles` |
 | Fog & Meteors | 23 | Fog: `IndEvo_fog_weather` (radio: off or a fidelity), `IndEvo_fog_sensorContacts`, `IndEvo_fog_widescreen`, `IndEvo_fog_stableNoise`; Meteor Swarms: `IndEvo_meteor_*` spawn chance and tuning, rogue asteroid chance |
 | Minefields | 10 | `IndEvo_Minefield_*` |
