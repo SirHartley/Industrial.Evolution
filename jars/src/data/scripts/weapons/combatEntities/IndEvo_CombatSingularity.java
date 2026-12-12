@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.combat.*;
 import com.fs.starfarer.api.loading.DamagingExplosionSpec;
 import com.fs.starfarer.api.util.Misc;
+import indevo.industries.artillery.projectiles.SingularityEntity;
 import indevo.industries.artillery.projectiles.SingularityField;
 import org.dark.shaders.distortion.DistortionShader;
 import org.dark.shaders.distortion.RippleDistortion;
@@ -95,7 +96,7 @@ public class IndEvo_CombatSingularity extends IndEvo_ArtilleryCombatEffect imple
             if (time - amount < arrive && time >= arrive) field.fx().glowPop(field.center.x, field.center.y, 70f + n * 12f, COUNT_POP, 0.14f, 0.5f + n * 0.07f);
         }
         if (time - amount < LINK_SECONDS && time >= LINK_SECONDS) {
-            sound("IndEvo_singularity_shot", 1f, 1f, new Vector2f(field.origin));
+            sound(SingularityEntity.SHOT_SOUND_ID, 1f, 1f, SingularityEntity.shotSoundLoc(field.origin, field.center));
             if (turretAlive()) {
                 Vector2f fp = weapon.getFirePoint(0);
                 field.fx().glowPop(fp.x, fp.y, 90f, LINK_POP, 0.14f, 0.9f);

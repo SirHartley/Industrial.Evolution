@@ -49,6 +49,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
     public static final String DAMAGE_ID = "IndEvo_singularity";
     public static final String DAMAGE_DESC = "Singularity collapse";
     public static final String PULL_ID = "IndEvo_singularity_pull";
+    public static final String SHOT_SOUND_ID = "IndEvo_singularity_shot";
     public static final String PULL_DESC = "Singularity horizon";
 
     public SectorEntityToken origin;
@@ -115,6 +116,11 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         Global.getSoundPlayer().playLoop(id, entity, pitch, volume, at, Misc.ZERO);
     }
 
+    // played once per shot from the beam point nearest the listener, like the railgun, so station and target never both get one
+    public static Vector2f shotSoundLoc(Vector2f from, Vector2f to) {
+        return Misc.closestPointOnSegmentToPoint(from, to, Global.getSoundPlayer().getListenerPos());
+    }
+
     private boolean at(float t0, float time) {
         return t0 < time && elapsed >= time;
     }
@@ -133,7 +139,7 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
         if (elapsed < BEAM) ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim, BEAM - elapsed);
         if (at(t0, BEAM)) {
             ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim);
-            if (visible()) sound("IndEvo_singularity_shot", 1f, 1f, origin.getLocation());
+            if (visible()) sound(SHOT_SOUND_ID, 1f, 1f, shotSoundLoc(f.origin, center));
         }
 
         f.advance(amount, this, visible());
