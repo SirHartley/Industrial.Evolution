@@ -1,5 +1,8 @@
 --------------------------- Changelog -----------------------------
 5.1.c - UNRELEASED
+General
+Added - Setting to adjust Shuttle Traffic trail opacity
+Adjusted - Shuttle Traffic trails now twice as opaque
 Artillery
 Added - Combat Plasma Artillery: muzzle flash, molten spray, smoke and recoil per shell
 Added - Combat Singularity Artillery: turret draws in fog, glows while it links and vents after

@@ -185,7 +185,7 @@ public class ShuttleTrail {
         float r = color.getRed() / 255f;
         float g = color.getGreen() / 255f;
         float b = color.getBlue() / 255f;
-        float baseAlpha = color.getAlpha() / 255f * alphaMult;
+        float baseAlpha = Math.min(1f, color.getAlpha() / 255f * alphaMult);
 
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, additive ? GL11.GL_ONE : GL11.GL_ONE_MINUS_SRC_ALPHA);
 
