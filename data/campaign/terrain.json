@@ -41,7 +41,6 @@
 
 	"IndEvo_plasma_fire":{
 		"plugin":"indevo.industries.artillery.terrain.PlasmaFireTerrain",
-		# IndEvo_plasma_burn_loop is a placeholder copy, see ARTILLERY.md
 		"musicSuppression":0.5,
 		"loopOne":"IndEvo_plasma_burn_loop",
 	},

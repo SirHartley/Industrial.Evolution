@@ -131,7 +131,10 @@ public class SingularityEntity extends BaseCustomEntityPlugin implements Singula
 
         if (elapsed < COLLAPSE) MortarProjectileEntityPlugin.warnFleetsAround(entity.getContainingLocation(), MortarProjectileEntityPlugin.ARTILLERY_REACTION_SCRIPT_KEY + entity.getId(), center, PULL_RANGE - 100f, COLLAPSE + 0.5f - elapsed);
         if (elapsed < BEAM) ArtilleryFireRenderer.reportIncoming(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim, BEAM - elapsed);
-        if (at(t0, BEAM)) ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim);
+        if (at(t0, BEAM)) {
+            ArtilleryFireRenderer.reportShot(origin, ArtilleryStationEntityPlugin.TYPE_SINGULARITY, aim);
+            if (visible()) sound("IndEvo_singularity_shot", 1f, 1f, origin.getLocation());
+        }
 
         f.advance(amount, this, visible());
         pullFleets(amount, f.pull());
