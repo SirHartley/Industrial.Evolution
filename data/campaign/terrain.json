@@ -43,6 +43,7 @@
 		"plugin":"indevo.industries.artillery.terrain.PlasmaFireTerrain",
 		"musicSuppression":0.5,
 		"loopOne":"IndEvo_plasma_burn_loop",
+		"loopTwo":"IndEvo_plasma_far_loop",
 	},
 
 	"IndEvo_SmokeCloud":{
