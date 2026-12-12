@@ -27,6 +27,8 @@ public class PlasmaFireTerrain extends BaseTerrain {
     // a full strength star corona: peak time halved, cr degradation x1.5, both times solar shielding
     public static final float PEAK_TIME_LOST = 0.5f, CR_DEGRADATION_ADD = 0.5f;
     public static final float BUFF_DAYS = 0.1f;
+    // loopTwo, the far loop, plays while the player fleet edge is this close; loopOne keeps the base sound radius
+    public static final float FAR_SOUND_RANGE = 300f;
     private static final Color NAME_COLOR = new Color(255, 150, 60);
 
     public PlasmaVolleyEntity volley;
@@ -78,6 +80,17 @@ public class PlasmaFireTerrain extends BaseTerrain {
     @Override
     public boolean containsPoint(Vector2f point, float radius) {
         return volley != null && volley.isBurning(point, radius);
+    }
+
+    @Override
+    protected float getExtraSoundRadius() {
+        return FAR_SOUND_RANGE;
+    }
+
+    @Override
+    protected boolean shouldPlayLoopOne() {
+        CampaignFleetAPI player = Global.getSector().getPlayerFleet();
+        return super.shouldPlayLoopOne() && containsPoint(player.getLocation(), player.getRadius() + EXTRA_SOUND_RADIUS);
     }
 
     @Override
