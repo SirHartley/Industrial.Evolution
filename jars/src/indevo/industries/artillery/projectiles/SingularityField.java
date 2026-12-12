@@ -235,7 +235,6 @@ public class SingularityField {
         f.shakeY = center.y;
         etherStep(amount);
 
-        if (at(t0, LOCK_1)) host.sound("IndEvo_singularity_shot", 1f, 0.8f, center);
         if (at(t0, LOCK_1) || at(t0, LOCK_2)) f.ringPart(center.x, center.y, 60f, 460f, 0.5f, VIOLET, 0.8f, 0.05f, 0.2f, true);
         if (at(t0, OPEN)) {
             host.sound("IndEvo_singularity_open", 1f, 1f, center);
