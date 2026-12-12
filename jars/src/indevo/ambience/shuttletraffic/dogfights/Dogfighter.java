@@ -143,7 +143,7 @@ public class Dogfighter {
         float appear = Math.min(1f, age / APPEAR_TIME);
         alpha = appear;
         scale = 0.5f + 0.5f * appear;
-        if (state == State.RETURN && home != null) foldInto(home.loc, FOLD_LENGTH);
+        if (state == State.RETURN && home != null) foldInto(home.loc, home.isBase() ? home.radius : FOLD_LENGTH);
         if (state == State.REFUGE && refuge != null) foldInto(refuge.loc(), refuge.radius());
 
         trail.shift(0f, 0f);
@@ -214,6 +214,10 @@ public class Dogfighter {
 
     public State getState() {
         return state;
+    }
+
+    public DogfightFleet getStrafeTarget() {
+        return strafeTarget;
     }
 
     public float getFacing() {

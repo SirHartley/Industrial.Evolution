@@ -24,6 +24,8 @@ import com.fs.starfarer.api.util.WeightedRandomPicker;
 import indevo.exploration.meteor.MeteorSwarmManager;
 import indevo.exploration.meteor.rogue.RogueDrizzleSpawner;
 import indevo.ids.Ids;
+import indevo.ambience.shuttletraffic.movement.ShuttleCourse;
+import indevo.ambience.shuttletraffic.movement.ShuttleOrbits;
 import indevo.industries.compatibility.AotdManager;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -37,7 +39,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
-public class ShuttleNetwork {
+public class ShuttleNetwork implements ShuttleCourse.Space {
 
     public static class Body {
         public final SectorEntityToken entity;
@@ -100,6 +102,7 @@ public class ShuttleNetwork {
     public final List<ShuttleAnchor> decivAnchors = new ArrayList<>();
     public final List<ShuttleAnchor> taggedAnchors = new ArrayList<>();
     public final List<Body> bodies = new ArrayList<>();
+    private final Vector2f clearTmp = new Vector2f();
     // IE meteors in the system, refreshed with the fleet scan; meteors fly, so their positions are read live
     private final List<SectorEntityToken> meteors = new ArrayList<>();
 
@@ -215,6 +218,32 @@ public class ShuttleNetwork {
         }
 
         return best;
+    }
+
+    @Override
+    public float getClearance(SectorEntityToken body) {
+        for (Body other : bodies) {
+            if (other.entity == body) return other.radius;
+        }
+
+        return 0f;
+    }
+
+    @Override
+    public void pushClear(Vector2f point, float seconds, SectorEntityToken skipA, SectorEntityToken skipB, SectorEntityToken skipC) {
+        for (Body body : bodies) {
+            if (body.entity == skipA || body.entity == skipB || body.entity == skipC) continue;
+
+            ShuttleOrbits.predict(body.entity, seconds, clearTmp);
+            float dx = point.x - clearTmp.x;
+            float dy = point.y - clearTmp.y;
+            float dist2 = dx * dx + dy * dy;
+            if (dist2 >= body.radius * body.radius) continue;
+
+            float dist = (float) Math.sqrt(dist2);
+            if (dist < 1f) point.set(clearTmp.x + body.radius, clearTmp.y);
+            else point.set(clearTmp.x + dx / dist * body.radius, clearTmp.y + dy / dist * body.radius);
+        }
     }
 
     // nearest star between the two points that the lane could reach while its anchors orbit during the flight

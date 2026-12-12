@@ -308,7 +308,7 @@ public class ShuttlePath {
     }
 
     public abstract static class Segment {
-        private final float[] cumulative;
+        final float[] cumulative;
         private float length = 0f;
         private float speedMult = 1f;
 
@@ -348,6 +348,28 @@ public class ShuttlePath {
             return length;
         }
 
+        // called once before the first rebuild with the craft that flies the path
+        public void prepare(ShuttleCourse.Profile profile, boolean first, boolean last) {
+        }
+
+        public void enter() {
+        }
+
+        // a craft placed at fraction without flying there, returns where it sits after the segment changed for it, negative for no change
+        public float warm(float fraction) {
+            return -1f;
+        }
+
+        // the exact direction of travel at t for a segment that knows it, false leaves it to two points on the curve
+        public boolean getTangent(float t, Vector2f out) {
+            return false;
+        }
+
+        // once per frame for the segment under a cursor, returns the cursor's fraction after any change in length
+        public float advance(float fraction, float amount, float stamp) {
+            return fraction;
+        }
+
         void rebuild(Vector2f prev, Vector2f next) {
             int samples = cumulative.length - 1;
             evaluate(0f, prev);
@@ -380,6 +402,13 @@ public class ShuttlePath {
             float span = cumulative[hi] - cumulative[lo];
             float frac = span > 0f ? (distance - cumulative[lo]) / span : 0f;
             return (lo + frac) / samples;
+        }
+
+        float getDistance(float t) {
+            int samples = cumulative.length - 1;
+            float scaled = Math.max(0f, Math.min(1f, t)) * samples;
+            int i = Math.min(samples - 1, (int) scaled);
+            return cumulative[i] + (cumulative[i + 1] - cumulative[i]) * (scaled - i);
         }
     }
 
@@ -531,6 +560,29 @@ public class ShuttlePath {
         return this;
     }
 
+    public void prepare(ShuttleCourse.Profile profile) {
+        for (int i = 0; i < segments.size(); i++) segments.get(i).prepare(profile, i == 0, i == segments.size() - 1);
+    }
+
+    public void advance(Cursor cursor, float amount, float stamp) {
+        if (segments.isEmpty()) return;
+
+        Segment segment = segments.get(cursor.segment);
+        length -= segment.getLength();
+        cursor.fraction = segment.advance(cursor.fraction, amount, stamp);
+        length += segment.getLength();
+    }
+
+    public boolean warm(Cursor cursor) {
+        if (segments.isEmpty()) return false;
+
+        float fraction = segments.get(cursor.segment).warm(cursor.fraction);
+        if (fraction < 0f) return false;
+
+        cursor.fraction = fraction;
+        return true;
+    }
+
     public void rebuild() {
         length = 0f;
         for (Segment segment : segments) {
@@ -592,6 +644,9 @@ public class ShuttlePath {
             remaining -= Math.max(0f, left);
             cursor.segment++;
             cursor.fraction = 0f;
+            length -= segments.get(cursor.segment).getLength();
+            segments.get(cursor.segment).enter();
+            length += segments.get(cursor.segment).getLength();
             refresh(cursor);
         }
     }
@@ -604,6 +659,8 @@ public class ShuttlePath {
     public void getTangent(Cursor cursor, Vector2f out) {
         Segment segment = segments.get(cursor.segment);
         float t = segment.getT(cursor.fraction * segment.getLength());
+        if (segment.getTangent(t, out)) return;
+
         float a = Math.max(0f, t - 0.005f);
         float b = Math.min(1f, t + 0.005f);
         segment.evaluate(a, tmpA);
@@ -621,6 +678,11 @@ public class ShuttlePath {
     public float getEndWeight(Cursor cursor) {
         Segment segment = segments.get(cursor.segment);
         return segment.getEndWeight(segment.getT(cursor.fraction * segment.getLength()));
+    }
+
+    public SectorEntityToken getFrame(Cursor cursor) {
+        Segment segment = segments.get(cursor.segment);
+        return segment.getFrame(segment.getT(cursor.fraction * segment.getLength()));
     }
 
     public float getSpeedMult(Cursor cursor) {

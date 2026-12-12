@@ -62,11 +62,15 @@ public class PathMover {
         this.launchEnd = launchEnd;
         this.landEnd = landEnd;
         this.jitter = jitter;
-        if (path != null) path.rebuild();
+        if (path != null) {
+            path.prepare(getProfile(launchEnd, landEnd));
+            path.rebuild();
+        }
     }
 
     public void setPath(ShuttlePath newPath, Shuttle.End newLaunch, Shuttle.End newLand) {
         path = newPath;
+        path.prepare(getProfile(newLaunch, newLand));
         path.rebuild();
         rebuildTimer = 1f;
         cursor.reset();
@@ -104,6 +108,10 @@ public class PathMover {
         ShuttleTrail trail = shuttle.getTrail();
         traveled = path.getLength() * fraction;
         path.place(cursor, traveled);
+        if (path.warm(cursor)) {
+            path.rebuild();
+            traveled = path.getTraveled(cursor);
+        }
         path.getPoint(cursor, base);
         path.getTangent(cursor, tangent);
         shuttle.pos.set(base);
@@ -127,6 +135,8 @@ public class PathMover {
     }
 
     public void advance(float amount, ShuttleTraffic traffic) {
+        path.advance(cursor, amount, traffic.getTime());
+
         // the current segment is rebuilt every frame, the rest only feeds the total for easing
         rebuildTimer -= amount;
         if (rebuildTimer <= 0f) {
@@ -295,7 +305,7 @@ public class PathMover {
     private void moveFrame() {
         ShuttlePath.Segment segment = path.getSegment(cursor);
         float weight = path.getEndWeight(cursor);
-        frame = weight < 0.5f ? segment.getStartFrame() : segment.getEndFrame();
+        frame = path.getFrame(cursor);
 
         if (segment != frameSegment) {
             // a segment that starts where the last one ended keeps moving from there
@@ -316,6 +326,13 @@ public class PathMover {
         dy += (tmp.y - frameEndLoc.y) * weight;
         frameEndLoc.set(tmp);
         shuttle.getTrail().shift(dx, dy);
+    }
+
+    // what a course needs to know of the craft to find its meeting point
+    private ShuttleCourse.Profile getProfile(Shuttle.End launch, Shuttle.End land) {
+        float launchLength = launch == Shuttle.End.NONE || shuttle.getFrom() == null ? 0f : shuttle.getFrom().getLandingLength();
+        float landLength = land == Shuttle.End.NONE || shuttle.getTo() == null ? 0f : shuttle.getTo().getLandingLength();
+        return new ShuttleCourse.Profile(shuttle.getSpeed(1f), shuttle.getSpeedClass().minEase, launchLength, landLength);
     }
 
     private static float getEndLength(Shuttle.End end, ShuttleAnchor anchor, float total) {
