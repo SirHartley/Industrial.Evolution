@@ -280,7 +280,7 @@ public class PlasmaField {
         }
 
         if (!vis) return;
-        if (q.sub == 0) host.sound("IndEvo_plasma_hit", MathUtils.getRandomNumberInRange(0.9f, 1.1f), 0.8f, new Vector2f(q.x, q.y));
+        host.sound("IndEvo_plasma_hit", 1f, q.sub == 0 ? 0.8f : 0.55f, new Vector2f(q.x, q.y));
         ArtyFx f = fx;
         f.blast(q.x, q.y, r * 1.05f, 1.5f, ArtyFx.FIRE, 0f, 0.35f, 1.25f, 1f, 1.35f, 3.2f);
         f.blast(q.x, q.y, r * 0.55f, 0.9f, ArtyFx.AMBER, 0f, 0f, 1.25f, 0f, 1.5f, 3.2f);

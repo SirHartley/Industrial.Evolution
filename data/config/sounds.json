@@ -115,7 +115,13 @@
   ],
 
   "IndEvo_plasma_hit":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":0.85,"volume":0.4},
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":0.9,"volume":0.4},
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":0.95,"volume":0.4},
     {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":1,"volume":0.4},
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":1.05,"volume":0.4},
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":1.1,"volume":0.4},
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":1.15,"volume":0.4},
   ],
 
   "IndEvo_plasma_burn_loop":[
