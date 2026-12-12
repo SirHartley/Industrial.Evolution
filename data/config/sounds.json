@@ -129,7 +129,7 @@
   ],
 
   "IndEvo_plasma_far_loop":[
-    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_far_loop.ogg","pitch":1,"volume":0.7},
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_far_loop.ogg","pitch":1,"volume":1},
   ],
 
   "IndEvo_singularity_shot":[
