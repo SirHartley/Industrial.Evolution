@@ -25,7 +25,7 @@ Adjusted - Mortar and Railgun Artillery now ignore solar shielding
 Adjusted - Plasma Artillery burn and Singularity Artillery collapse now respect solar shielding
 Adjusted - Singularity Artillery: lock on to hole opening 4.2s -> 3.57s
 Adjusted - Singularity Artillery collapse now implodes first, its bright ring shows the damage range
-Adjusted - Singularity Artillery: pull now gets stronger toward the centre (up to 3x)
+Adjusted - Singularity Artillery: pull now as strong as a vanilla black hole (was 85%)
 Adjusted - Singularity Artillery: aims 8s -> 4.6s ahead of the target
 Adjusted - Plasma Artillery fire now draws at half resolution (faster)
 Note - High Fidelity Fog Weather keeps it at full resolution
