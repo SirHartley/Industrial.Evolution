@@ -41,7 +41,7 @@ abstract class BaseFlights {
         float spread = 1f + (random.nextFloat() * 2f - 1f) * profile.speedSpread();
         float civil = speed == SpeedClass.CIVIL ? profile.speed() : 1f;
         return new Shuttle(hull, route, faction, from, to, path, from.getEnd(), to.getEnd(), speed, speedMult * spread * civil,
-                paths.spread(jitter * profile.jitter()), random.nextFloat(), profile.dark() ? ShuttleLook.SMUGGLER : look, traits);
+                paths.spread(jitter * profile.jitter()), random.nextFloat(), (profile.dark() ? ShuttleLook.SMUGGLER : look).varied(random), traits);
     }
 
     protected boolean canFly(ShuttleAnchor from, ShuttleAnchor to) {
@@ -60,8 +60,10 @@ abstract class BaseFlights {
     }
 
     protected Shuttle follower(Shuttle leader, ShuttleHull hull, ShuttleLook look, float slotBack, float slotSide, float noise, boolean straggler) {
+        // a wingman of the leader's kind keeps the leader's trail, another kind rolls its own
+        ShuttleLook own = look == leader.getLook() ? look : look.varied(random);
         Shuttle follower = new Shuttle(hull, null, leader.faction, leader.getFrom(), leader.getTo(), null, leader.getLaunchEnd(), leader.getLandEnd(),
-                leader.getSpeedClass(), leader.getSpeedMult(), 0f, random.nextFloat(), look, leaderTraits(leader.getTraits(), 2));
+                leader.getSpeedClass(), leader.getSpeedMult(), 0f, random.nextFloat(), own, leaderTraits(leader.getTraits(), 2));
         follower.follow(leader, slotBack, slotSide, noise, straggler);
         return follower;
     }

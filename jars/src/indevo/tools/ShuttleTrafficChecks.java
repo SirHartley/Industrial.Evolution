@@ -128,6 +128,7 @@ public final class ShuttleTrafficChecks {
             run.checkSwarmRange();
             run.checkDogfight();
             run.checkDogfightBase();
+            run.checkLook();
         } finally {
             Global.setSettings(null);
         }
@@ -493,6 +494,32 @@ public final class ShuttleTrafficChecks {
                 if (seed == 7) notes.add(String.format("base pickets at %s Hz: %d groups launched in 90 s, first reach the fight after %.1f s, all home %.1f s after the end", rate, launched.size(), arrived, end));
             }
         }
+    }
+
+    // a craft's own trail stays inside the roll's range, keeps the rest of the look, and the rolls differ
+    private void checkLook() {
+        Random random = new Random(7);
+        float minSeconds = Float.MAX_VALUE;
+        float maxSeconds = 0f;
+        float minWidth = Float.MAX_VALUE;
+        float maxWidth = 0f;
+        for (ShuttleLook base : new ShuttleLook[]{ShuttleLook.CRAFT, ShuttleLook.SERVICE, ShuttleLook.SMUGGLER, ShuttleLook.HUNT}) {
+            for (int i = 0; i < 200; i++) {
+                ShuttleLook look = base.varied(random);
+                float seconds = look.trailSeconds() / base.trailSeconds();
+                float width = look.trailWidth() / base.trailWidth();
+                minSeconds = Math.min(minSeconds, seconds);
+                maxSeconds = Math.max(maxSeconds, seconds);
+                minWidth = Math.min(minWidth, width);
+                maxWidth = Math.max(maxWidth, width);
+                check(look.glow() == base.glow() && look.trailAlpha() == base.trailAlpha() && look.flicker() == base.flicker() && look.tumbleRate() == base.tumbleRate(),
+                        "a craft's own trail changed more of the look than time and width");
+            }
+        }
+        check(minSeconds >= ShuttleLook.TRAIL_SECONDS_MIN - 0.001f && maxSeconds <= ShuttleLook.TRAIL_SECONDS_MAX + 0.001f,
+                "trail time rolled " + minSeconds + " to " + maxSeconds + " of the look's");
+        check(minWidth >= ShuttleLook.TRAIL_WIDTH_MIN - 0.001f && maxWidth <= ShuttleLook.TRAIL_WIDTH_MAX + 0.001f, "trail width rolled " + minWidth + " to " + maxWidth + " of the look's");
+        check(maxSeconds - minSeconds > 0.5f && maxWidth - minWidth > 0.3f, "trail rolls barely differ: time " + minSeconds + " to " + maxSeconds + ", width " + minWidth + " to " + maxWidth);
     }
 
     // side 0: gun escorts and torpedo bombers, side 1: laser escorts and gun support, two fleets each 220 su apart

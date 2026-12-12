@@ -4,6 +4,7 @@ General
 Added - Setting to adjust Shuttle Traffic trail opacity
 Added - Shuttle Traffic: picket wings of nearby markets now join battles
 Adjusted - Shuttle Traffic trails now twice as opaque
+Adjusted - Shuttle Traffic: craft speeds and trails now vary more per craft
 Fixed - Shuttle Traffic no longer flies sideways between planets
 Artillery
 Added - Combat Plasma Artillery: muzzle flash, molten spray, smoke and recoil per shell
