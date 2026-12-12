@@ -265,44 +265,9 @@ Philipp, on the artillery concept Divider, 2026-12-02: "divider - awesome, ngl, 
 
 Kept here so the scene is not lost: scene `wall` ([section 4](#4-mockups)). Two pylons link into a curtain for 9 s. The rule is one line: burn 4 or less passes, anything faster bounces. It works on every fleet without special cases, and NPC fleets do not need to path round it. As a hazard the pylons would stand between two points and the curtain would cycle. No plan beyond that until Q47 is answered.
 
-### 1.13 Plasma fire (terrain for the plasma artillery burn)
+### 1.13 Plasma fire: built, part of the artillery
 
-**Status: plan (Philipp, 2026-12-12). Nothing built, not seen in game.**
-
-Philipp, 2026-12-12: "plasma effect needs terrain & terrain effect - plan". My reading: the burning cloud of a campaign plasma volley becomes a real terrain, so it shows in the player's terrain list with a tooltip that states the burn, the burn runs as that terrain's effect, and a battle fought inside it has an effect too. Unlike the items above it belongs to an existing feature, so it lives in the artillery package (`indevo/industries/artillery/terrain/`, next to `SlowFieldTerrain`) and its doc is [ARTILLERY](industries/ARTILLERY.md). Baseline: IE `dev` at `78cd7ec`.
-
-Today (confirmed, `indevo/industries/artillery/projectiles/PlasmaVolleyEntity.java`):
-
-- The volley entity draws the fire and burns fleets itself: `advance` calls `burnFleets` every frame after the first landing (`:121`, `:158`). Each fleet that is not in a battle and stands where `PlasmaField.isBurning` is true loses `CR_LOSS_PER_SECOND` and `HULL_LOSS_PER_SECOND` (4% each) through `ArtilleryStrike.burnCR` and `burnHull`, gets its max burn halved (`BURN_SPEED_MULT`) and some embers.
-- The player sees the CR event and the burn modifier, both named "Superheated plasma", and nothing in the terrain list. Two overlapping volleys burn twice.
-- NPC fleets dodge through IE's own warning, 450 su round each cluster from the reveal until the heat ends (`warnFleets`, `:149`).
-- The heat lasts 14.2 s of fire time after the first landing (`PlasmaField.HEAT_END`), which is 28.4 s at 1x because the campaign fire runs at `ANIM_SPEED` 0.5 (about 2.8 days, 14 s real at 2x). A fleet that stays in the whole time drops to the 1% hull floor (4% x 28.4 s).
-
-Engine facts (confirmed, 0.98.5a sources):
-
-- `BaseTerrain.advance` calls `applyEffect(fleet, days)` for every non-station fleet within `getRenderRange()` of the terrain entity that `containsEntity` holds, one terrain per effect category per fleet per frame (`impl/campaign/terrain/BaseTerrain.java:64-108`).
-- The terrain list lists one row per terrain id that contains the player fleet and has a non-null `getTerrainName()`, with that plugin's tooltip (obf `ui/newui` terrain panel, `advanceImpl`, translation of obfuscated code). Overlapping fires show one row.
-- Battles: vanilla only knows coronas and pulsar beams. `BattleCreationPluginImpl` adds the "reduced peak time" and "faster CR degradation" status lines when the player fleet sits in a `StarCoronaTerrainPlugin` or `PulsarBeamTerrainPlugin` (`impl/combat/BattleCreationPluginImpl.java:211-230`, `:334`). The effect itself comes from the member buffs `PeakPerformanceBuff` and `CRLossPerSecondBuff` that the corona's `applyEffect` sets for 0.1 days; IE's `RadioactiveTerrain` copies that (`indevo/exploration/meteor/terrain/RadioactiveTerrain.java`). Buffs on members carry into the battle on their own.
-- An `EveryFrameCombatPlugin` named under `settings.json` `"plugins"` is created for every battle (knowledge skill `docs/concepts/janino.md`). IE has none there yet.
-- Fleet AI flags: section 0. `CR_DRAIN` or `AVOID_VERY_CAREFULLY` steer round one circle on the terrain entity (obf `campaign/ai/TacticalModule`), which for one volley would be a disc of about 1300 su round all three clusters.
-
-Plan:
-
-- Terrain row `IndEvo_plasma_fire` in `data/campaign/terrain.json`, plugin `PlasmaFireTerrain extends BaseTerrain`, a `TERRAIN` row in `descriptions.csv`. Spawned and removed by its volley, the way `SmokeCloudEntityPlugin` handles `IndEvo_SmokeCloud`: `PlasmaVolleyEntity` adds it at the first landing (`field.tLand() >= 0`, also after a load if the field is missing), on the middle of the three clusters, and expires it when the heat ends or the volley ends.
-- Same hit area as today: `containsPoint` asks the volley's `field.isBurning(point, radius)`. `getRenderRange` covers the three clusters and their gobs (cluster spread plus the largest pool), since `BaseTerrain.advance` skips fleets beyond it. The terrain draws nothing; the volley keeps all drawing.
-- Effect: `applyEffect` turns `days` back into seconds (`CampaignClockAPI.convertToSeconds`) and calls the volley's burn for that fleet, the current loop body of `burnFleets` (CR, hull, burn halved, embers, achievement). Fleets in a battle stay skipped. `burnFleets` goes away, so the numbers and solar shielding scaling do not change.
-- Effect category `IndEvo_plasma_fire`, so a fleet in two fires burns once (Q49).
-- Terrain list row: name and colour (Q51), tooltip with the description, then Travel: the hull and CR loss per second, the 1% hull floor, the halved max burn, and the player fleet's own rate after solar shielding; Combat: the battle effect if Q48 picks one.
-- Battle effect (Q48, recommended a): while in the fire, members also get `PeakPerformanceBuff` and `CRLossPerSecondBuff` like a full corona (peak time halved, CR degradation x1.5, times solar shielding; numbers are my guess). A small combat plugin under `settings.json` `"plugins"` shows two status lines named after the terrain while the battle started inside a fire.
-- Sound: `loopOne` in the terrain row (Q52).
-- NPC fleets: no AI flag; IE's per cluster warning stays (Q50).
-
-Build notes:
-
-- Save: `PlasmaVolleyEntity` gets a saved field for its terrain and the terrain class lands in saves while a fire burns (about 28 s). Old saves load: the field is null and the volley adds the terrain on its next frame. No migration (standing rule).
-- Celestial Orbits: its blacklist lists short lived custom entities ([COMPATIBILITY](core/COMPATIBILITY.md)); a terrain is not a custom entity, so no row (inferred). The volley already has one.
-- 1.9 mine fields would get the terrain for free through the napalm mine's single pool, if `PlasmaField` can run one pool alone (not checked, 1.9).
-- Docs: ARTILLERY.md files table, registration and lifecycle, the plasma part of Flow and Contracts; COMBAT.md if the combat plugin is built; SETTINGS.md only if a setting comes with it (none planned). Player texts (name, description, tooltip) wait on Philipp's ok.
+Built as part of the plasma artillery (Philipp, 2026-12-12: "this is clearly not a classic terrain but part of the fucking artillery"). The feature doc is [ARTILLERY](industries/ARTILLERY.md#plasma-fire). The number stays so item and question numbers do not shift.
 
 ## 2. Open questions
 
@@ -355,12 +320,12 @@ Each has a recommended answer.
 45. Static charge: what the carrier takes with nothing in range. Recommended: the same 5 s interdict. Alternative: a CR hit.
 46. Hazard mockups: redo the three scenes with no station in them now, or only when a hazard is picked to be built (recommended, the looks carry over)?
 47. Curtain (1.12): take the benched divider into the plan as a hazard, or leave it parked (recommended until asked)?
-48. Plasma fire (1.13), battle inside a fire: (a) corona style, peak time and CR degradation buffs plus two status lines from an IE combat plugin (recommended); (b) extend `StarCoronaTerrainPlugin` as `RadioactiveTerrain` does, so vanilla adds the status lines and an orange battle tint, at the cost of switching off its aurora, flares and range blocker and of AI jump point code treating it as a corona (obf `TacticalModule`, `StrategicModule`); (c) burning pools on the battle map from `IndEvo_CombatPlasmaBarrage` (most work, no link between campaign and battle positions); (d) none, the burn just pauses during a battle as today.
-49. Plasma fire: overlapping fires burn once (recommended, the vanilla rule, effect category), or stack as today? A station reload can land a new volley in the last one's fire.
-50. Plasma fire, NPC fleets: keep IE's 450 su warning per cluster and no AI flag (recommended), add `CR_DRAIN` or `AVOID_VERY_CAREFULLY` (one circle of about 1300 su round the whole volley), or one terrain per cluster so the circles fit?
-51. Plasma fire, terrain list: plain name "Plasma Fire" with the numbers in the tooltip (recommended, placeholder until he names it), or name plus rate like vanilla magnetic storms ("Plasma Fire - 4%/s")? Description text is his.
-52. Plasma fire, sound inside: vanilla `terrain_corona` loop as a placeholder until he supplies a fire loop (recommended), or none?
-53. Plasma fire, smoke after the heat (about 8.6 s at 1x): no terrain (recommended), or a short smoke terrain that lowers detected range like the chaff cloud?
+48. Closed with 1.13, see [ARTILLERY](industries/ARTILLERY.md#plasma-fire).
+49. Closed with 1.13.
+50. Closed with 1.13.
+51. Closed with 1.13.
+52. Closed with 1.13.
+53. Closed with 1.13.
 
 ## 3. Suggested order
 
@@ -371,8 +336,6 @@ Each has a recommended answer.
 5. Black hole maelstroms (1.2): reuses IE meteors; comes after the rogue asteroids work (NEW_FEATURES.md 1.4), whose warning path fix makes the renderer take reports only from rocks on its own arc, so whirlpool rocks never light up a swarm's path. The orbit movement inside a whirlpool is still a new module here.
 6. Unstable fabric (1.4): own heightmap, shader and jump handling.
 
-
-Plasma fire (1.13) stands alone: it reuses the volley and needs only Q48 to Q50. It can go before everything above.
 
 Hazards, after or between the terrain above:
 

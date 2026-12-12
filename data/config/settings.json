@@ -6,6 +6,11 @@
   "adminSalaryTier2":20000,
   "adminSalaryTier3":30000,
 
+  #every frame combat plugins, created for every battle
+  "plugins":{
+    "IndEvo_plasmaFireCombat":"indevo.industries.artillery.plugins.PlasmaFireCombatPlugin",
+  },
+
   #---------------- If you touch anything below here dont come complaining when it crashes -------------------
 
   #ashes of the domain: colony items its production screen may build, appended to vok's list, cost follows base price

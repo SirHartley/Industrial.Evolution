@@ -12,6 +12,7 @@ import indevo.exploration.fog.terrain.FogTerrainPlugin;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.renderers.ArtilleryFireRenderer;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.terrain.PlasmaFireTerrain;
 import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.industries.artillery.utils.ArtilleryStrike;
 import indevo.industries.artillery.vfx.ArtyDraw;
@@ -35,10 +36,13 @@ public class PlasmaVolleyEntity extends BaseCustomEntityPlugin implements Plasma
     public static final float BURN_SPEED_MULT = 0.5f;
     public static final String BURN_ID = "IndEvo_plasma";
     public static final String BURN_DESC = "Superheated plasma";
+    // fire terrain reach past the farthest cluster centre: pools, flung gobs and their splats
+    public static final float FIRE_REACH = 1000f;
 
     public SectorEntityToken origin;
     public SectorEntityToken track;
     public PlasmaField field;
+    public SectorEntityToken fire;
     public boolean revealed = false, launched = false, burnReported = false, remote;
 
     public static class Params {
@@ -118,8 +122,22 @@ public class PlasmaVolleyEntity extends BaseCustomEntityPlugin implements Plasma
 
         field.advance(dt, this, entity.isInCurrentLocation(), entity.getContainingLocation());
         if (entity.isInCurrentLocation() && field.tLand() > 0f) field.plumeMult = 1f - FogTerrainPlugin.PLASMA_PLUME_CUT * fogDensity();
-        if (field.tLand() > 0f) burnFleets(amount);
-        if (field.isDone()) Misc.fadeAndExpire(entity, 0.1f);
+        if (fire == null && field.tLand() > 0f) addFire();
+        if (field.isDone()) {
+            if (fire != null) Misc.fadeAndExpire(fire, 0f);
+            Misc.fadeAndExpire(entity, 0.1f);
+        }
+    }
+
+    // also runs on the first frame after loading a save made before the fire existed
+    private void addFire() {
+        Vector2f mid = new Vector2f();
+        for (int i = 0; i < 3; i++) Vector2f.add(mid, field.cluster(i), mid);
+        mid.scale(1f / 3f);
+        float spread = 0f;
+        for (int i = 0; i < 3; i++) spread = Math.max(spread, Misc.getDistance(mid, field.cluster(i)));
+        fire = entity.getContainingLocation().addTerrain(PlasmaFireTerrain.TERRAIN_ID, new PlasmaFireTerrain.Params(this, spread + FIRE_REACH));
+        fire.setLocation(mid.x, mid.y);
     }
 
     private float fogDensity() {
@@ -155,21 +173,25 @@ public class PlasmaVolleyEntity extends BaseCustomEntityPlugin implements Plasma
         }
     }
 
-    private void burnFleets(float amount) {
-        boolean vis = entity.isInCurrentLocation();
-        ArtyFx fx = field.fx();
-        for (CampaignFleetAPI f : entity.getContainingLocation().getFleets()) {
-            if (f.getBattle() != null || !field.isBurning(f.getLocation(), 0f)) continue;
+    public boolean isGone() {
+        return entity == null || entity.isExpired() || !entity.isAlive();
+    }
 
-            ArtilleryStrike.burnCR(f, CR_LOSS_PER_SECOND, amount, BURN_ID, BURN_DESC);
-            ArtilleryStrike.burnHull(f, HULL_LOSS_PER_SECOND, amount);
-            f.getStats().addTemporaryModMult(0.1f, BURN_ID, BURN_DESC, BURN_SPEED_MULT, f.getStats().getFleetwideMaxBurnMod());
-            if (f.isPlayerFleet() && !burnReported) {
-                burnReported = true;
-                Achievements.artilleryHit(ArtilleryStationEntityPlugin.TYPE_PLASMA, remote);
-            }
-            if (vis && fx != null && fx.rnd() < amount * ANIM_SPEED * 16f) fx.ember(f.getLocation().x + fx.r(-30, 30), f.getLocation().y + fx.r(-30, 30), 40f, 0.9f, null);
+    public boolean isBurning(Vector2f loc, float radius) {
+        return field != null && field.tLand() > 0f && field.isBurning(loc, radius);
+    }
+
+    // called by PlasmaFireTerrain.applyEffect for each fleet in the fire, seconds of campaign time
+    public void burn(CampaignFleetAPI f, float seconds) {
+        ArtilleryStrike.burnCR(f, CR_LOSS_PER_SECOND, seconds, BURN_ID, BURN_DESC);
+        ArtilleryStrike.burnHull(f, HULL_LOSS_PER_SECOND, seconds);
+        f.getStats().addTemporaryModMult(0.1f, BURN_ID, BURN_DESC, BURN_SPEED_MULT, f.getStats().getFleetwideMaxBurnMod());
+        if (f.isPlayerFleet() && !burnReported) {
+            burnReported = true;
+            Achievements.artilleryHit(ArtilleryStationEntityPlugin.TYPE_PLASMA, remote);
         }
+        ArtyFx fx = field.fx();
+        if (entity.isInCurrentLocation() && fx != null && fx.rnd() < seconds * ANIM_SPEED * 16f) fx.ember(f.getLocation().x + fx.r(-30, 30), f.getLocation().y + fx.r(-30, 30), 40f, 0.9f, null);
     }
 
     @Override
