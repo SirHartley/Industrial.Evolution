@@ -20,7 +20,7 @@ public class PlasmaField {
     public static final float SPLIT_FRACTION = 0.6f;
     public static final float SUB_DELAY = 0.16f;
     public static final float SHELL_INTERVAL = 0.3f;
-    public static final float CLUSTER_RING_WIDTH = 4f, CLUSTER_MARK_RADIUS = 22f;
+    public static final float CLUSTER_RING_WIDTH = 4f, CLUSTER_RETICULE_SIZE = 320f;
     public static final float COURSE_LEAD = 350f;
     public static final float CLUSTER_JITTER = 60f;
     public static final float CLUSTER_ROLL = 1.2f;
@@ -453,7 +453,7 @@ public class PlasmaField {
         }
     }
 
-    // combat: thin drawn rings per cluster instead of one reticule per pool, timed by the cluster's first pool; the sprite gets heavy at that size
+    // combat: a thin drawn ring per cluster and one reticule on its centre instead of one per pool, timed by the cluster's first pool; the sprite gets heavy at pool size
     public void renderClusterWarning(float alpha, float viewMult) {
         if (elapsed < revealSeconds) return;
         for (int i = 0; i < 3; i++) {
@@ -467,7 +467,8 @@ public class PlasmaField {
             float warn = land - revealSeconds, shown = elapsed - revealSeconds, tr = 1f - Math.min(shown / warn, 1f), a = warnFade(shown, warn) * alpha, turn = elapsed * 0.05f + i;
             float[] col = {255, 200 * tr, 100 * tr};
             arc(cx, cy, reach, turn, turn + TAU, CLUSTER_RING_WIDTH, col, 0.35f * a, 3, 0f, viewMult);
-            arc(cx, cy, CLUSTER_MARK_RADIUS, 0f, TAU, CLUSTER_RING_WIDTH, col, 0.45f * a, 0, 0f, viewMult);
+            float size = CLUSTER_RETICULE_SIZE * (1.4f - 0.4f * Math.min(1f, shown / warn * 4f));
+            sprite(target, cx, cy, size, size, -elapsed * 0.6f + i, col, 0.7f * a, true);
         }
     }
 
