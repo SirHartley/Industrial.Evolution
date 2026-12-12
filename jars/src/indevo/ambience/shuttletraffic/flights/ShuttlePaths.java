@@ -7,6 +7,8 @@ import indevo.ambience.shuttletraffic.ShuttleAnchor;
 import indevo.ambience.shuttletraffic.ShuttleNetwork;
 import indevo.ambience.shuttletraffic.ShuttleRoute;
 import indevo.ambience.shuttletraffic.ShuttleTarget;
+import indevo.ambience.shuttletraffic.movement.ShuttleCourse;
+import indevo.ambience.shuttletraffic.movement.ShuttleOrbits;
 import indevo.ambience.shuttletraffic.movement.ShuttlePath;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -39,6 +41,11 @@ public class ShuttlePaths {
     private static final float SERVICE_HANDLE = 80f;
     private static final float SURVEY_LAP_EXTRA = 60f;
     private static final float SURVEY_LAP_SPEED = 0.6f;
+    // a fixed course needs this much open space between its ends, shorter hops stay live lanes
+    public static final float COURSE_MIN_GAP = 350f;
+    private static final float FAR_PAD_ANGLE = 90f;
+    // speed a cruise assumes to guess where its sight is on arrival
+    private static final float CRUISE_AIM_SPEED = 27f;
 
     private final ShuttleNetwork network;
     private final Random random;
@@ -54,6 +61,13 @@ public class ShuttlePaths {
         float chord = Misc.getDistance(p0, p3);
         float side = farSide ? 180f : 0f;
         float offset = LANE_OFFSET * Math.max(0.3f, Math.min(1f, chord / 800f));
+        if (useCourse(from, to)) {
+            // a far side pad sits on the limb, a course leaves and arrives along the body's line of travel
+            float far = farSide ? FAR_PAD_ANGLE * randomSign() : 0f;
+            return new ShuttlePath().add(new ShuttleCourse(ShuttleCourse.End.pad(from, far + spread(offset)), ShuttleCourse.End.pad(to, far + spread(offset)),
+                    network, bendFrac, spread(1f), spread(1f)));
+        }
+
         float bend = network.getBend(p0, p3, bendFrac * chord, from.entity, to.entity);
 
         return lane(from, to, from, to, new ShuttlePath.PadWaypoint(from, new ShuttlePath.EntityWaypoint(to.entity), side + spread(offset), 0f, false),
@@ -85,6 +99,11 @@ public class ShuttlePaths {
         float start = discipline * tidy + (1f - discipline) * spread(TRAFFIC_LANE_LOOSE);
         float end = discipline * tidy + (1f - discipline) * spread(TRAFFIC_LANE_LOOSE);
         float pass = TRAFFIC_LANE_PASS * discipline;
+        if (useCourse(from, to)) {
+            float loose = 0.3f + 0.7f * (1f - discipline);
+            return new ShuttlePath().add(new ShuttleCourse(ShuttleCourse.End.pad(from, -start), ShuttleCourse.End.pad(to, end), network,
+                    reverse ? -route.bendFrac : route.bendFrac, spread(loose), spread(loose)));
+        }
 
         return lane(route.a, route.b, from, to, new ShuttlePath.PadWaypoint(from, new ShuttlePath.EntityWaypoint(to.entity), -start, 0f, false),
                 new ShuttlePath.PadWaypoint(to, new ShuttlePath.EntityWaypoint(from.entity), end, 0f, true), bend, reverse ? pass : -pass);
@@ -159,6 +178,10 @@ public class ShuttlePaths {
 
     public ShuttlePath redirectPath(SectorEntityToken frame, Vector2f pos, float heading, ShuttleAnchor to) {
         float distance = Misc.getDistance(pos, to.getLocation());
+        if (useCourse(frame, pos, to)) {
+            return new ShuttlePath().add(new ShuttleCourse(ShuttleCourse.End.point(frame, pos, heading), ShuttleCourse.End.pad(to, spread(20f)), network, 0f, 0f, spread(1f)));
+        }
+
         ShuttlePath.Waypoint start = startAt(frame, pos, heading);
         ShuttlePath.Waypoint end = new ShuttlePath.PadWaypoint(to, start, 0f, 0f, true);
         return new ShuttlePath().add(new ShuttlePath.BezierSegment(start, end, Math.min(JOIN_HANDLE, distance * 0.4f), getHandle(to, distance), 0f));
@@ -175,6 +198,10 @@ public class ShuttlePaths {
         }
 
         float distance = Misc.getDistance(pos, refuge.getLocation());
+        if (useCourse(frame, pos, refuge)) {
+            return path.add(new ShuttleCourse(ShuttleCourse.End.point(frame, pos, heading), ShuttleCourse.End.pad(refuge, spread(20f)), network, 0f, 0f, spread(1f)));
+        }
+
         ShuttlePath.Waypoint end = new ShuttlePath.PadWaypoint(refuge, start, 0f, 0f, true);
         return path.add(new ShuttlePath.BezierSegment(start, end, Math.min(150f, distance * 0.35f), getHandle(refuge, distance), 0f));
     }
@@ -193,6 +220,9 @@ public class ShuttlePaths {
         Vector2f end = Misc.getUnitVectorAtDegreeAngle(away);
         end.scale(800f + random.nextFloat() * 700f);
         Vector2f.add(end, pos, end);
+        if (frame == null || ShuttleOrbits.isPredictable(frame)) {
+            return path.add(new ShuttleCourse(ShuttleCourse.End.point(frame, pos, heading), ShuttleCourse.End.point(null, end, away), network, 0f, 0f, 0f));
+        }
 
         return path.add(new ShuttlePath.BezierSegment(start, new ShuttlePath.FixedWaypoint(end, Misc.getUnitVectorAtDegreeAngle(away)), 150f, 150f, 0f));
     }
@@ -229,10 +259,12 @@ public class ShuttlePaths {
         Vector2f p0 = home.getLocation();
         Vector2f p3 = sight.getLocation();
         float chord = Misc.getDistance(p0, p3);
+        float radius = sight.getRadius() * CRUISE_RADIUS_MULT + CRUISE_RADIUS_EXTRA;
+        if (useCourse(home.entity, home.getRadius(), sight, p3, radius)) return cruiseCourse(home, sight, cruise, chord, radius);
+
         float out = network.getBend(p0, p3, cruise.bendFrac() * chord, home.entity, sight);
         float back = network.getBend(p0, p3, -cruise.bendFrac() * chord, home.entity, sight);
 
-        float radius = sight.getRadius() * CRUISE_RADIUS_MULT + CRUISE_RADIUS_EXTRA;
         ShuttlePath.CircleSegment lap = new ShuttlePath.CircleSegment(sight, 0f, 0f, radius, Misc.getAngleInDegrees(p3, p0) + cruise.entryAngle(),
                 360f * cruise.side(), 0f);
         lap.withSpeedMult(CRUISE_LAP_SPEED);
@@ -243,6 +275,30 @@ public class ShuttlePaths {
         addLane(path, home, target, home, target, new ShuttlePath.PadWaypoint(home, entry, cruise.launchOffset(), 0f, false), entry, out, 0f);
         path.add(lap);
         return addLane(path, home, target, target, home, exit, new ShuttlePath.PadWaypoint(home, exit, cruise.landOffset(), 0f, true), back, 0f);
+    }
+
+    // the lap starts and ends head on to the sight's line of travel, so the craft swings on and off it without flying sideways
+    private ShuttlePath cruiseCourse(ShuttleAnchor home, SectorEntityToken sight, Cruise cruise, float chord, float radius) {
+        SectorEntityToken frame = ShuttleOrbits.getCommonFrame(home.entity, sight);
+        float seconds = chord / CRUISE_AIM_SPEED;
+        Vector2f before = new Vector2f();
+        Vector2f after = new Vector2f();
+        ShuttleOrbits.predict(sight, frame, seconds - 0.5f, before);
+        ShuttleOrbits.predict(sight, frame, seconds + 0.5f, after);
+        float heading = Misc.getDistance(before, after) > 0.5f ? getAngle(before.x - after.x, before.y - after.y)
+                : getAngle(sight.getLocation().x - home.getLocation().x, sight.getLocation().y - home.getLocation().y) + cruise.entryAngle();
+
+        ShuttlePath.CircleSegment lap = new ShuttlePath.CircleSegment(sight, 0f, 0f, radius, heading - 90f * cruise.side(), 360f * cruise.side(), 0f);
+        lap.withSpeedMult(CRUISE_LAP_SPEED);
+        Vector2f entry = new Vector2f();
+        lap.evaluate(0f, entry);
+
+        return new ShuttlePath()
+                .add(new ShuttleCourse(ShuttleCourse.End.pad(home, cruise.launchOffset()), ShuttleCourse.End.point(sight, entry, heading), network,
+                        cruise.bendFrac(), spread(1f), 0f))
+                .add(lap)
+                .add(new ShuttleCourse(ShuttleCourse.End.point(sight, entry, heading), ShuttleCourse.End.pad(home, cruise.landOffset()), network,
+                        cruise.bendFrac(), 0f, spread(1f)));
     }
 
     // the lap turns the way the bent lane arrives, so the craft swings onto it without an s bend
@@ -320,6 +376,19 @@ public class ShuttlePaths {
         Vector2f loc = home.getLocation();
         float chord = Misc.getDistance(loc, first);
         float outHandle = Math.max(minHandle, chord * 0.35f);
+        SectorEntityToken center = entry.getFrame();
+        if (center == exit.getFrame() && useCourse(home.entity, home.getRadius(), center, first, 0f)) {
+            Vector2f last = new Vector2f();
+            Vector2f dir = new Vector2f();
+            exit.getPosition(last);
+            entry.getDirection(dir);
+            ShuttlePath course = new ShuttlePath().add(new ShuttleCourse(ShuttleCourse.End.pad(home, spread(20f)),
+                    ShuttleCourse.End.point(center, first, getAngle(dir.x, dir.y)), network, 0f, spread(1f), 0f));
+            for (ShuttlePath.Segment segment : segments) course.add(segment);
+            exit.getDirection(dir);
+            return course.add(new ShuttleCourse(ShuttleCourse.End.point(center, last, getAngle(dir.x, dir.y)),
+                    ShuttleCourse.End.pad(home, spread(20f)), network, 0f, 0f, spread(1f)));
+        }
 
         ShuttlePath path = new ShuttlePath().add(new ShuttlePath.BezierSegment(new ShuttlePath.PadWaypoint(home, entry, spread(20f), 0f, false), entry,
                 getHandle(home, chord), outHandle, network.getBend(loc, first, 0f, home.entity, null)));
@@ -344,12 +413,34 @@ public class ShuttlePaths {
         return new ShuttlePath.CircleSegment(entity, offsetX, offsetY, radius, centerAngle + 180f, 360f * side, 0f);
     }
 
+    private boolean useCourse(ShuttleAnchor from, ShuttleAnchor to) {
+        return useCourse(from.entity, from.getRadius(), to.entity, to.getLocation(), to.getRadius());
+    }
+
+    // a craft already under way: from its frame, or from a fixed point for none
+    private boolean useCourse(SectorEntityToken frame, Vector2f pos, ShuttleAnchor to) {
+        if (frame == to.entity || !ShuttleOrbits.isPredictable(to.entity)) return false;
+        if (frame != null && !ShuttleOrbits.isPredictable(frame)) return false;
+        return Misc.getDistance(pos, to.getLocation()) - to.getRadius() >= COURSE_MIN_GAP;
+    }
+
+    // both ends on bodies whose way is known, a null b is a fixed point, and room for the hand overs between them
+    private static boolean useCourse(SectorEntityToken a, float radiusA, SectorEntityToken b, Vector2f locB, float radiusB) {
+        if (a == b || !ShuttleOrbits.isPredictable(a)) return false;
+        if (b != null && !ShuttleOrbits.isPredictable(b)) return false;
+        return Misc.getDistance(a.getLocation(), locB) - radiusA - radiusB >= COURSE_MIN_GAP;
+    }
+
     // a join path starts where the craft is, moving with the frame it flies in
     private static ShuttlePath.Waypoint startAt(SectorEntityToken frame, Vector2f pos, float heading) {
         if (frame == null) return new ShuttlePath.FixedWaypoint(pos, Misc.getUnitVectorAtDegreeAngle(heading));
 
         Vector2f loc = frame.getLocation();
         return new ShuttlePath.RelativeWaypoint(frame, pos.x - loc.x, pos.y - loc.y, heading);
+    }
+
+    private static float getAngle(float x, float y) {
+        return (float) Math.toDegrees(Math.atan2(y, x));
     }
 
     public float getHandle(ShuttleAnchor anchor, float chord) {

@@ -16,6 +16,8 @@ import indevo.ambience.shuttletraffic.ShuttleTrafficTag;
 import indevo.ambience.shuttletraffic.ShuttleView;
 import indevo.ambience.shuttletraffic.flights.LaneFlights;
 import indevo.ambience.shuttletraffic.movement.PathMover;
+import indevo.ambience.shuttletraffic.movement.ShuttleCourse;
+import indevo.ambience.shuttletraffic.movement.ShuttleOrbits;
 import indevo.ambience.shuttletraffic.SpeedClass;
 import indevo.ambience.shuttletraffic.ShuttleTrail;
 import indevo.ambience.shuttletraffic.dogfights.DogfightFleet;
@@ -109,6 +111,9 @@ public final class ShuttleTrafficChecks {
             run.checkStarPass();
             run.checkStates();
             run.checkCruise();
+            run.checkOrbits();
+            run.checkCourses();
+            run.checkCourseCruise();
             run.checkSurfaceHop();
             run.checkBudget();
             run.checkDepartures();
@@ -652,6 +657,306 @@ public final class ShuttleTrafficChecks {
         }
     }
 
+    // predict matches a stepped vanilla orbit, for a planet and a moon, ahead and back in time
+    private void checkOrbits() {
+        Body star = new Body(0f, 0f, 500f);
+        Body planet = new Body(star, 230f, 7500f, 250f, 350f);
+        Body moon = new Body(planet, 110f, 1400f, 45f, 120f);
+        Body wild = new Body(0f, 0f, 100f);
+        orbit(wild, 2000f, 0f, 0f);
+        Body[] system = {star, planet, moon};
+
+        check(ShuttleOrbits.isPredictable(star.token) && ShuttleOrbits.isPredictable(planet.token) && ShuttleOrbits.isPredictable(moon.token),
+                "a body on vanilla circular orbits is not predictable");
+        check(!ShuttleOrbits.isPredictable(wild.token), "a body on an unknown orbit counts as predictable");
+        check(ShuttleOrbits.getCommonFrame(moon.token, planet.token) == planet.token, "a moon and its planet do not share the planet as frame");
+        check(ShuttleOrbits.getCommonFrame(moon.token, star.token) == star.token, "a moon and the star do not share the star as frame");
+        check(ShuttleOrbits.getCommonFrame(moon.token, wild.token) == null, "bodies without a shared focus share a frame");
+
+        Vector2f predicted = new Vector2f();
+        for (float now : new float[]{0f, 317f}) {
+            for (float ahead : new float[]{-80f, 12f, 240f, 900f}) {
+                for (Body body : system) body.step(now);
+                ShuttleOrbits.predict(moon.token, ahead, predicted);
+                Vector2f relative = new Vector2f();
+                ShuttleOrbits.predict(moon.token, planet.token, ahead, relative);
+                for (Body body : system) body.step(now + ahead);
+                float miss = Vector2f.sub(predicted, moon.loc, null).length();
+                float relativeMiss = Vector2f.sub(Vector2f.add(relative, planet.loc, null), moon.loc, null).length();
+                check(miss < 0.5f, "moon predicted " + ahead + " s ahead at " + now + " s is " + miss + " su off");
+                check(relativeMiss < 0.5f, "moon against its planet predicted " + ahead + " s ahead is " + relativeMiss + " su off");
+            }
+        }
+    }
+
+    // a fixed course: the nose follows the real movement, the craft meets the pad, also when slow, held back or placed mid flight
+    private void checkCourses() {
+        Body star = new Body(0f, 0f, 500f);
+        Body sindria = new Body(star, 0f, 2900f, 100f, 150f);
+        Body salus = new Body(star, 230f, 7500f, 250f, 350f);
+        Body cruor = new Body(salus, 45f, 700f, 25f, 80f);
+        Body volturn = new Body(salus, 110f, 1400f, 45f, 120f);
+        Body umbra = new Body(star, 280f, 11000f, 600f, 150f);
+        Body opposite = new Body(star, 185f, 3600f, 140f, 130f);
+        Body[] system = {star, sindria, salus, cruor, volturn, umbra, opposite};
+        ShuttleNetwork network = new ShuttleNetwork();
+        float clearance = star.radius * 1.5f;
+        network.bodies.add(new ShuttleNetwork.Body(star.token, clearance));
+        for (Body body : system) if (body != star) network.bodies.add(new ShuttleNetwork.Body(body.token, body.radius * 1.3f + 30f));
+
+        Body[][] pairs = {{sindria, volturn}, {volturn, sindria}, {sindria, umbra}, {umbra, sindria}, {cruor, volturn}, {volturn, cruor},
+                {sindria, opposite}, {opposite, sindria}, {salus, volturn}, {volturn, salus}, {sindria, salus}};
+        int seed = 0;
+        long planNanos = 0L;
+        int plans = 0;
+        for (Body[] pair : pairs) {
+            for (float launch : new float[]{0f, 400f, 800f}) {
+                for (float speed : new float[]{20f, 27f, 34f, 60f}) {
+                    for (Body body : system) body.step(launch);
+                    ShuttlePaths paths = new ShuttlePaths(network, new Random(seed++));
+                    ShuttlePath path = paths.lanePath(anchor(pair[0]), anchor(pair[1]), (seed % 5 - 2) * 0.1f, false);
+                    String name = "course " + names(system, pair) + " at " + launch + " s, " + speed + " su/s";
+                    if (!(path.getSegment(new ShuttlePath.Cursor()) instanceof ShuttleCourse)) {
+                        check(false, name + ": no fixed course was planned");
+                        continue;
+                    }
+
+                    flyCourse(path, pair, system, star, salus, clearance, launch, speed, speed, 0f, -1f, name);
+                    planNanos += planTime;
+                    plans++;
+                    if (launch == 400f && speed == 27f) {
+                        path = new ShuttlePaths(network, new Random(seed)).lanePath(anchor(pair[0]), anchor(pair[1]), 0.1f, false);
+                        flyCourse(path, pair, system, star, salus, clearance, launch, speed, speed * 0.95f, 0f, -1f, name + ", 5% slow");
+                        path = new ShuttlePaths(network, new Random(seed)).lanePath(anchor(pair[0]), anchor(pair[1]), 0.1f, false);
+                        flyCourse(path, pair, system, star, salus, clearance, launch, speed, speed, 6f, -1f, name + ", held 6 s");
+                        path = new ShuttlePaths(network, new Random(seed)).lanePath(anchor(pair[0]), anchor(pair[1]), 0.1f, false);
+                        flyCourse(path, pair, system, star, salus, clearance, launch, speed, speed, 0f, 0.45f, name + ", placed mid flight");
+                    }
+                }
+            }
+        }
+
+        notes.add("fixed courses, worst of " + plans + " flights and their slow, held and placed runs: " + worst[0] + " su off the pad, nose over a second "
+                + worst[1] + " degrees off in transit (" + worst[5] + " off plan), " + worst[2] + " sideways in a hand over, speed over a second "
+                + worst[3] * 100f + "% off, largest jump " + worst[4] + " su");
+        // timed once the JIT has seen the code
+        for (Body body : system) body.step(0f);
+        ShuttlePaths timed = new ShuttlePaths(network, new Random(11));
+        long planStart = System.nanoTime();
+        for (int i = 0; i < 400; i++) {
+            Body[] pair = pairs[i % pairs.length];
+            ShuttleAnchor from = anchor(pair[0]);
+            ShuttleAnchor to = anchor(pair[1]);
+            timed.lanePath(from, to, 0.1f, false).prepare(new ShuttleCourse.Profile(27f, 0.35f, from.getLandingLength(), to.getLandingLength()));
+        }
+        notes.add("fixed course plan: " + (System.nanoTime() - planStart) / 400L / 1000L + " us each over 400 plans, " + planNanos / Math.max(1, plans) / 1000L
+                + " us in the first " + plans);
+
+        // short hops and bodies on unknown orbits keep the live lane
+        for (Body body : system) body.step(0f);
+        Body near = new Body(sindria, 10f, 420f, 30f, 40f);
+        Body wild = new Body(0f, 0f, 100f);
+        orbit(wild, 5000f, 40f, 0f);
+        ShuttlePaths paths = new ShuttlePaths(network, new Random(3));
+        check(!(paths.lanePath(anchor(sindria), anchor(near), 0f, false).getSegment(new ShuttlePath.Cursor()) instanceof ShuttleCourse),
+                "a hop with under " + ShuttlePaths.COURSE_MIN_GAP + " su of open space got a fixed course");
+        check(!(paths.lanePath(anchor(sindria), anchor(wild), 0f, false).getSegment(new ShuttlePath.Cursor()) instanceof ShuttleCourse),
+                "a lane to a body on an unknown orbit got a fixed course");
+    }
+
+    private long planTime;
+    private final float[] worst = new float[6];
+
+    private void flyCourse(ShuttlePath path, Body[] pair, Body[] system, Body star, Body salus, float clearance, float launch, float planSpeed, float speed,
+                           float held, float placed, String name) {
+        ShuttleAnchor from = anchor(pair[0]);
+        ShuttleAnchor to = anchor(pair[1]);
+        float minEase = 0.35f;
+        for (Body body : system) body.step(launch);
+        long before = System.nanoTime();
+        path.prepare(new ShuttleCourse.Profile(planSpeed, minEase, from.getLandingLength(), to.getLandingLength()));
+        planTime = System.nanoTime() - before;
+        path.rebuild();
+
+        ShuttlePath.Cursor cursor = new ShuttlePath.Cursor();
+        ShuttleCourse course = (ShuttleCourse) path.getSegment(cursor);
+        boolean moons = (pair[0].focus == salus || pair[0] == salus) && (pair[1].focus == salus || pair[1] == salus);
+        check(course.getTransitFrame() == (moons ? salus.token : star.token), name + ": wrong transit frame");
+
+        float dt = 1f / 60f;
+        float time = launch;
+        for (; time < launch + held; time += dt) for (Body body : system) body.step(time);
+        if (placed > 0f) {
+            path.place(cursor, path.getLength() * placed);
+            if (path.warm(cursor)) path.rebuild();
+        }
+
+        Vector2f point = new Vector2f();
+        Vector2f last = new Vector2f();
+        Vector2f tangent = new Vector2f();
+        Vector2f frameLast = new Vector2f();
+        Vector2f fromLast = new Vector2f(pair[0].loc);
+        Vector2f toLast = new Vector2f(pair[1].loc);
+        Body frame = moons ? salus : star;
+        frameLast.set(frame.loc);
+        path.getPoint(cursor, last);
+
+        float worstHandover = 0f;
+        float worstJump = 0f;
+        float worstSecond = 0f;
+        float worstCrab = 0f;
+        float side = 0f;
+        float flown = 0f;
+        float planned = 0f;
+        int window = 0;
+        float closestStar = Float.MAX_VALUE;
+        float pathSpeed = 0f;
+        boolean done = false;
+        boolean first = true;
+        int steps = 0;
+        while (!done && steps++ < 600000) {
+            time += dt;
+            for (Body body : system) body.step(time);
+            path.advance(cursor, dt, time);
+            path.refresh(cursor);
+
+            float total = path.getLength();
+            float traveled = path.getTraveled(cursor);
+            float launchLength = Math.min(from.getLandingLength(), total * 0.4f);
+            float landLength = Math.min(to.getLandingLength(), total * 0.4f);
+            float ease = 1f;
+            if (traveled < launchLength) ease = Math.min(ease, minEase + (1f - minEase) * smooth(traveled / launchLength));
+            if (total - traveled < landLength) ease = Math.min(ease, minEase + (1f - minEase) * smooth((total - traveled) / landLength));
+            pathSpeed = speed * ease;
+            done = path.move(cursor, pathSpeed * dt);
+            path.getPoint(cursor, point);
+            path.getTangent(cursor, tangent);
+
+            if (first && placed <= 0f) {
+                float startMiss = Math.abs(Vector2f.sub(point, pair[0].loc, null).length() - pair[0].radius * from.getPadDepth());
+                check(startMiss < 2f, name + ": starts " + startMiss + " su off its pad");
+            }
+
+            float distance = path.getTraveled(cursor);
+            float shareA = course.getShareA(distance);
+            float shareB = course.getShareB(distance);
+            // the step against the nearer reference: the body above half its share, the transit frame below
+            Vector2f reference = shareA >= 0.5f ? Vector2f.sub(pair[0].loc, fromLast, null)
+                    : shareB >= 0.5f ? Vector2f.sub(pair[1].loc, toLast, null) : Vector2f.sub(frame.loc, frameLast, null);
+            float stepX = point.x - last.x - reference.x;
+            float stepY = point.y - last.y - reference.y;
+            float stepLength = (float) Math.sqrt(stepX * stepX + stepY * stepY);
+            if (!first && !done && stepLength > 0.01f) {
+                boolean transit = shareA <= 0f && shareB <= 0f;
+                boolean handover = (shareA > 0f && shareA < 1f) || (shareB > 0f && shareB < 1f);
+                if (transit) {
+                    worstJump = Math.max(worstJump, Math.abs(stepLength - pathSpeed * dt));
+                    flown += stepLength;
+                    planned += pathSpeed * dt;
+                    side += stepX * -tangent.y + stepY * tangent.x;
+                    if (++window == 60) {
+                        worstSecond = Math.max(worstSecond, Math.abs(flown - planned) / planned);
+                        worstCrab = Math.max(worstCrab, (float) Math.toDegrees(Math.atan2(Math.abs(side), flown)));
+                        window = 0;
+                        flown = 0f;
+                        planned = 0f;
+                        side = 0f;
+                    }
+                } else if (handover) {
+                    // sideways speed against the path speed: the craft can stand still against the far reference there, which leaves no direction to compare
+                    float sideways = Math.abs(stepX * -tangent.y + stepY * tangent.x) / dt;
+                    worstHandover = Math.max(worstHandover, (float) Math.toDegrees(Math.atan2(sideways, pathSpeed)));
+                }
+            }
+
+            first = false;
+            last.set(point);
+            frameLast.set(frame.loc);
+            fromLast.set(pair[0].loc);
+            toLast.set(pair[1].loc);
+            if (frame == star) closestStar = Math.min(closestStar, point.length());
+        }
+
+        float miss = Math.abs(Vector2f.sub(point, pair[1].loc, null).length() - pair[1].radius * to.getPadDepth());
+        boolean offPlan = speed != planSpeed || held > 0f || placed > 0f;
+        worst[0] = Math.max(worst[0], miss);
+        if (!offPlan) worst[1] = Math.max(worst[1], worstCrab);
+        else worst[5] = Math.max(worst[5], worstCrab);
+        worst[2] = Math.max(worst[2], worstHandover);
+        worst[3] = Math.max(worst[3], worstSecond);
+        worst[4] = Math.max(worst[4], worstJump);
+        check(done, name + ": never ended");
+        check(miss < 5f, name + ": ended " + miss + " su off the pad");
+        // over a second, one frame can hold the whole of a small course change; a craft off its plan drifts with the course at up to REAIM_SPEED
+        check(worstCrab < (offPlan ? 6f : 2f), name + ": nose " + worstCrab + " degrees off the real movement over a second of transit");
+        // a craft off its plan is also carried by the course as that moves to the new meeting point
+        float speedSlack = offPlan ? 0.2f : 0.03f;
+        check(worstSecond < speedSlack, name + ": real speed " + worstSecond * 100f + "% off the path speed over a second of transit");
+        check(worstJump < 0.3f, name + ": jumped " + worstJump + " su in one frame");
+        check(worstHandover < 8f, name + ": nose " + worstHandover + " degrees off in a hand over");
+        if (frame == star) check(closestStar >= clearance * 0.9f, name + ": came within " + closestStar + " su of the star, clearance " + clearance);
+    }
+
+    // a cruise on fixed courses: out to the sight, one lap, home again
+    private void checkCourseCruise() {
+        Body star = new Body(0f, 0f, 500f);
+        Body home = new Body(star, 20f, 2900f, 100f, 150f);
+        Body sight = new Body(star, 60f, 5200f, 190f, 200f);
+        Body[] system = {star, home, sight};
+        for (int seed = 0; seed < 10; seed++) {
+            for (Body body : system) body.step(0f);
+            ShuttlePaths paths = new ShuttlePaths(new ShuttleNetwork(), new Random(seed));
+            ShuttleAnchor anchor = anchor(home);
+            ShuttlePath path = paths.cruisePath(anchor, sight.token, paths.rollCruise((seed % 5 - 2) * 0.1f));
+            path.prepare(new ShuttleCourse.Profile(27f, 0.35f, anchor.getLandingLength(), anchor.getLandingLength()));
+            path.rebuild();
+
+            float time = 0f;
+            float dt = 1f / 60f;
+            float closestSight = Float.MAX_VALUE;
+            boolean lapped = false;
+            float worstJump = 0f;
+            ShuttlePath.Cursor cursor = new ShuttlePath.Cursor();
+            Vector2f point = new Vector2f();
+            Vector2f last = new Vector2f();
+            path.getPoint(cursor, last);
+            boolean done = false;
+            while (!done && time < 3000f) {
+                time += dt;
+                for (Body body : system) body.step(time);
+                path.advance(cursor, dt, time);
+                path.refresh(cursor);
+                done = path.move(cursor, 27f * path.getSpeedMult(cursor) * dt);
+                path.getPoint(cursor, point);
+                closestSight = Math.min(closestSight, Vector2f.sub(point, sight.loc, null).length());
+                if (path.getSegment(cursor) instanceof ShuttlePath.CircleSegment) lapped = true;
+                worstJump = Math.max(worstJump, Vector2f.sub(point, last, null).length());
+                last.set(point);
+            }
+
+            String name = "course cruise seed " + seed;
+            float end = Math.abs(Vector2f.sub(point, home.loc, null).length() - home.radius * anchor.getPadDepth());
+            check(path.getSegment(new ShuttlePath.Cursor()) instanceof ShuttleCourse, name + ": no fixed course was planned");
+            check(done && lapped, name + ": never flew the lap and home");
+            check(closestSight >= sight.radius * 1.2f, name + ": came within " + closestSight + " of the sight");
+            check(end < 5f, name + ": ended " + end + " su off the home pad");
+            // 27 su/s and the fastest body at 19 su/s make under 0.8 su a frame
+            check(worstJump < 1.5f, name + ": jumped " + worstJump + " su in one frame");
+        }
+    }
+
+    private static String names(Body[] system, Body[] pair) {
+        String[] names = {"star", "sindria", "salus", "cruor", "volturn", "umbra", "opposite"};
+        String result = "";
+        for (Body body : pair) for (int i = 0; i < system.length; i++) if (system[i] == body) result += (result.isEmpty() ? "" : " to ") + names[i];
+        return result;
+    }
+
+    private static float smooth(float x) {
+        float t = Math.max(0f, Math.min(1f, x));
+        return t * t * (3f - 2f * t);
+    }
+
     // a surface hop starts and ends on its planet, clears the limb in between and stays close
     private void checkSurfaceHop() {
         for (int seed = 0; seed < 40; seed++) {
@@ -828,6 +1133,7 @@ public final class ShuttleTrafficChecks {
 
     // one lap per 400 s, far less than real orbits, so the lane turns a lot during one flight
     private static void orbit(Body body, float radius, float startAngle, float time) {
+        body.wild = true;
         double angle = Math.toRadians(startAngle + time * 0.9f);
         body.loc.set((float) Math.cos(angle) * radius, (float) Math.sin(angle) * radius);
     }
@@ -871,19 +1177,51 @@ public final class ShuttleTrafficChecks {
         private final Vector2f loc;
         private final float radius;
         private final SectorEntityToken token;
+        private Body focus;
+        private float orbitRadius;
+        private float period;
+        private float startAngle;
+        private float angle;
+        // moved by hand in a way no orbit getter tells, so no course is planned to it
+        private boolean wild;
 
         private Body(float x, float y, float radius) {
             this.loc = new Vector2f(x, y);
             this.radius = radius;
+            Object orbit = proxy(com.fs.starfarer.api.campaign.OrbitAPI.class);
             this.token = (SectorEntityToken) Proxy.newProxyInstance(SectorEntityToken.class.getClassLoader(), new Class<?>[]{SectorEntityToken.class},
                     (self, method, args) -> switch (method.getName()) {
                         case "getLocation" -> loc;
                         case "getRadius" -> this.radius;
                         case "isAlive" -> true;
+                        case "getOrbit" -> focus != null || wild ? orbit : null;
+                        case "getOrbitFocus" -> focus != null ? focus.token : null;
+                        case "getCircularOrbitAngle" -> angle;
+                        case "getCircularOrbitRadius" -> orbitRadius;
+                        case "getCircularOrbitPeriod" -> wild ? 0f : period;
                         case "hashCode" -> System.identityHashCode(self);
                         case "equals" -> self == args[0];
                         default -> defaultValue(method.getReturnType());
                     });
+        }
+
+        // a vanilla circular orbit, period in days
+        private Body(Body focus, float startAngle, float orbitRadius, float period, float radius) {
+            this(0f, 0f, radius);
+            this.focus = focus;
+            this.startAngle = startAngle;
+            this.orbitRadius = orbitRadius;
+            this.period = period;
+            step(0f);
+        }
+
+        // CircularOrbit.advance, the focus is stepped first
+        private void step(float time) {
+            if (focus == null) return;
+
+            angle = startAngle - 360f * (time / 10f) / period;
+            double rad = Math.toRadians(angle);
+            loc.set(focus.loc.x + (float) Math.cos(rad) * orbitRadius, focus.loc.y + (float) Math.sin(rad) * orbitRadius);
         }
     }
 }
