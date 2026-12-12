@@ -110,6 +110,22 @@
     {"file":"IndEvo/sounds/IndEvo_Missile_Hit.ogg","pitch":1,"volume":0.8},
   ],
 
+  "IndEvo_plasma_split":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_split.ogg","pitch":1,"volume":1},
+  ],
+
+  "IndEvo_plasma_hit":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":1,"volume":0.4},
+  ],
+
+  "IndEvo_plasma_burn_loop":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_burn_loop.ogg","pitch":1,"volume":0.2},
+  ],
+
+  "IndEvo_singularity_shot":[
+    {"file":"IndEvo/sounds/artillery/IndEvo_singularity_shot.ogg","pitch":1,"volume":1},
+  ],
+
   # placeholder sounds, copies of other ie sounds
   "IndEvo_concussive_fire":[
     {"file":"IndEvo/sounds/artillery/IndEvo_concussive_fire.ogg","pitch":1,"volume":1},
@@ -121,18 +137,6 @@
 
   "IndEvo_plasma_fire":[
     {"file":"IndEvo/sounds/artillery/IndEvo_plasma_fire.ogg","pitch":1,"volume":1},
-  ],
-
-  "IndEvo_plasma_split":[
-    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_split.ogg","pitch":1,"volume":1},
-  ],
-
-  "IndEvo_plasma_hit":[
-    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_hit.ogg","pitch":1,"volume":1},
-  ],
-
-  "IndEvo_plasma_burn_loop":[
-    {"file":"IndEvo/sounds/artillery/IndEvo_plasma_burn_loop.ogg","pitch":1,"volume":1},
   ],
 
   "IndEvo_singularity_lock":[

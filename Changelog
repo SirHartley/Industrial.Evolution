@@ -12,6 +12,7 @@ Added - Combat Singularity Artillery: turret draws in fog, glows while it links 
 Added - Combat Singularity Artillery: a ring per second closes on the target while it locks
 Added - Plasma Artillery fire is now Plasma Fire terrain, its burn shown in the terrain tooltip
 Added - Plasma Fire: battles inside it cut peak time and speed up CR loss, like a star corona
+Added - Plasma and Singularity Artillery sounds
 Adjusted - Combat Plasma Artillery: impact warning is now a thin ring and a reticule per cluster
 Adjusted - Combat Singularity Artillery: ships outside the horizon can now escape the pull
 Adjusted - Combat Singularity Artillery: stronger pull that also drags slow ships
