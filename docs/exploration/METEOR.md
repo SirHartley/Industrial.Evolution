@@ -127,11 +127,15 @@ The tutorial shower skips `isValidMeteorLoc`, so the tutorial holds every other 
 
 `MeteorTrailRenderer`: every rogue rock that moves on its arc (`IndEvo_RogueRock`, plugin `MeteorEntity`: formations and drizzle) gets one quad strip of grainy dust behind it. Shower rocks get none. Orbiting rocks (escorts and ice splinters before their focus breaks, `getOrbit() != null`) and rocks without an arc or speed (`EmptyMovement`, `ExternalOrbitMovement`) get none.
 
-- Shape: the strip follows the rock's own arc backwards from the rock centre (`getArc()`, centre to rock distance as radius), 16 segments, the cross axis is the arc radius. Length 1.56 s of travel x 0.85..1.15 per rock (about 310 su at 200 su/s), width `size x 1.05 + 6` su, 0.7 of that at the rock widening to full at the tail (`u^0.7`).
-- Alpha 0.2 x `min(1, u / 0.05) x (1 - u)^1.15` per vertex, times the rock's sensor faders (`RogueRockDustRenderer.getAlpha`). Normal blend, colour `RogueRockDustRenderer.Kind.trail` by rock kind, `TERRAIN_4` below the rocks.
-- Texture `fx/IndEvo_dust_grain` (`graphics/fx/IndEvo_dust_grain.png`, 256 x 64, white): grain made from vanilla `graphics/fx/dust_clouds_colorless.png`, tiles along S, cross falloff `exp(-v^2 x 2.6)` baked into T. One tile spans the strip; it scrolls back at 0.22 tiles per second from a per rock phase (`GL_REPEAT` on S), so the grain drifts and nothing stays behind in space. The grain narrows with the strip at the rock, which the mockup does not do.
+- Shape: the strip follows the rock's own arc backwards from the rock centre (`getArc()`, centre to rock distance as radius), 24 segments, the cross axis is the arc radius. Base length 1.56 s of travel (about 310 su at 200 su/s), base width `size x 1.05 + 6` su, base alpha 0.2 times the rock's sensor faders (`RogueRockDustRenderer.getAlpha`). Normal blend, colour `RogueRockDustRenderer.Kind.trail` by rock kind, `TERRAIN_4` below the rocks.
+- Per rock rolls (`Trail`, seeded by the rock id, fixed for the rock's life), so no two trails match:
+  - Sizes: length x `2^(-0.8..0.8)` (0.57 to 1.74), alpha x `2^(-0.6..0.8)` (0.66 to 1.74), width x `2^(-0.45..0.45)` (0.73 to 1.37).
+  - Outline: width runs from a head share (0.5 to 0.9) to a tail share (`0.85 x 2^(-1.1..1.1)`, clamped to 0.28..2, a dart to a plume) by `u^(0.5..1.6)`; alpha `min(1, u / 0.05) x (1 - u)^(0.7..1.7)`. The centre line moves sideways by `sway x u^1.3 x sin(waves x u - speed x t)` plus `lean x u^2`, sway up to 1.1 and lean up to 1.4 half widths.
+  - Gaps: alpha x `1 - depth x smoothstep(0.5, 0.72, noise)`, depth 0.45 to 0.85, value noise with 1.3 to 3 cells per strip that travels to the tail at 0.12 to 0.4 strips per second. Alpha is raised by `1 / (1 - depth x 0.3)` to keep the dust total. Length breathes by 12% at 0.4 to 1.1 rad/s.
+- The seed is the id's hash code times a 64 bit odd constant: ids are a hex counter (obf `CampaignEngine.genUID`), and `java.util.Random` gives neighbouring seeds similar first rolls.
+- Texture `fx/IndEvo_dust_grain` (`graphics/fx/IndEvo_dust_grain.png`, 256 x 64, white): grain made from vanilla `graphics/fx/dust_clouds_colorless.png`, tiles along S, cross falloff `exp(-v^2 x 2.6)` baked into T. One tile spans the strip; it scrolls back at 0.22 tiles per second from a per rock start (`GL_REPEAT` on S). Texture, sway and gaps all travel from the rock to the tail, so nothing seems to flow forward and nothing stays behind in space.
 - Nothing is saved; a scan every 0.5 s and on a location change, as for the rogue look. A stateless strip from the arc keeps no position history per rock; `MagicCampaignTrailPlugin` ([Utils](../core/UTILS.md)) would add trail members per rock every frame.
-- Look: A4 Dust grain, short, fainter (Philipp's pick, 2026-12-08), rogue rocks only (his call, 2026-12-13), mockup project file `ie/rogue_trails/index.html`.
+- Look: A4 Dust grain, short, fainter (Philipp's pick, 2026-12-08), rogue rocks only, with the sizes, shapes and clumps variance of round 3 at "More" and without its grain rows (his calls, 2026-12-13). Mockup project file `ie/rogue_trails/index.html`; its `trailLook` holds the same numbers.
 
 ### Rogue asteroids
 
@@ -179,7 +183,7 @@ Use `;` in place of `:` on Windows. It prints `Rogue asteroids: N checks passed`
 | Item | State |
 |---|---|
 | `RelativeArcingMovement`, `RadiationTrailRenderer` | Dead code |
-| Meteor trail | Untested in game: shower rocks without a trail |
+| Meteor trail | Untested in game: shower rocks without a trail, the per rock variance |
 | Rogue asteroids | Untested in game: all of it, including the drizzle, the dodge and rocks passing over stations. Every NPC fleet in view dodges drizzle rocks too, which may make traffic in a drizzle look busy. Rocks of a rogue keep flying when the player leaves the system; off screen they move in the 60 frame steps of a far location |
 | Rogue generator sizes | Teardrop tails and Chevron arms go down to size 16 in the approved generators; the spawner raises them to 20. `angle` in `build()` of the mockup reference is the travel direction on the mockup stage, not part of the shape; the game uses the path heading |
 | Tutorial rules text | Promises a "core-fragment" swarm (`rules.csv:23`, `:37`) but the tutorial forces `ASTEROID` |
