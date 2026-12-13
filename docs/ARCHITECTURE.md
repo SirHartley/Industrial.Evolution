@@ -113,9 +113,9 @@ New game, once (`:314` to `:330`):
 
 `LocatorSystemRatingUpdater.updateAllSystems -> RuinsManager.forceCleanCoreRuins -> NewGameIndustryPlacer.run -> ArtilleryStationPlacer.placeDerelictArtilleries -> placeCoreWorldArtilleries -> GachaStationSpawner.spawn -> createAcademyMarket -> [IndEvo_Enable_Derelicts] DerelictStationPlacer.init -> IndEvo_SalvageSpecialAssigner.init -> spawnMineFields -> DerelictInfrastructurePlacer.placeRuinedInfrastructure -> RuinsManager.placeIndustrialRuins`
 
-Every load (`:174` to `:198`):
+Every load (`:179` to `:206`):
 
-`createAcademyMarket -> setListenersIfNeeded -> setScriptsIfNeeded -> IndustrySubmarkets.removeOrphans -> ResourceConditionApplicator.applyResourceConditionToAllMarkets -> loadTransientMemory -> OrbitFocus.removeUnusedOrbitFoci -> addTypePrefaceToIndustrySpecs -> LocatorSystemRatingUpdater.updateAllSystems -> resetDerelictRep -> PlayerSettings.applyCampaignSettings -> [newGame, IndEvo_pets] addLordFoogRep -> [IndEvo_pets] PetLongevity.placeSyringes`
+`createAcademyMarket -> setListenersIfNeeded -> setScriptsIfNeeded -> IndustrySubmarkets.removeOrphans -> ResourceConditionApplicator.applyResourceConditionToAllMarkets -> loadTransientMemory -> OrbitFocus.removeUnusedOrbitFoci -> addTypePrefaceToIndustrySpecs -> LocatorSystemRatingUpdater.updateAllSystems -> resetDerelictRep -> PlayerSettings.applyCampaignSettings -> [newGame, IndEvo_pets] addLordFoogRep -> [IndEvo_pets] PetLongevity.placeSyringes -> ArtilleryTypeSaveShim.run` (temporary, [ARTILLERY](industries/ARTILLERY.md#type-save-shim))
 
 ### Registration patterns
 
@@ -175,7 +175,7 @@ After a game update, check inferred targets first (any target outside `com.fs.st
 
 ## Save data
 
-IE is released and players keep saves across patch versions. 5.1.a (and the 5.0 betas) does not load 4.1.b saves (`Changelog` note), so IE carries no migration code for them. Starsector saves the sector with XStream; what persists is in the knowledge skill `docs/concepts/saves-persistence.md`.
+IE is released and players keep saves across patch versions. 5.1.a (and the 5.0 betas) does not load 4.1.b saves (`Changelog` note), so IE carries no migration code for them. The only save shim is temporary: `ArtilleryTypeSaveShim` gives older saves the new artillery station types once ([ARTILLERY](industries/ARTILLERY.md#type-save-shim)). Shims are the exception, added only on request, each in its own package behind one `ModPlugin` line. Starsector saves the sector with XStream; what persists is in the knowledge skill `docs/concepts/saves-persistence.md`.
 
 - Saved: fields of persistent listeners (`getInstanceOrRegister`), saved scripts (`TimeTracker`, feature scripts added with `addScript`), intel, industries and conditions on markets, custom entities and their plugins, memory values, tags.
 - Not saved: transient listeners (`register()`), campaign plugins, `SessionTransientMemory` (whitelist sets, VPC commodity and package tables).

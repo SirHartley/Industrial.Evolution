@@ -61,6 +61,7 @@ import indevo.industries.engineeringhub.plugins.EngineeringHubOptionProvider;
 import indevo.industries.artillery.listener.WatchtowerFactionResetListener;
 import indevo.industries.artillery.renderers.DetectionRenderer;
 import indevo.industries.artillery.scripts.EyeIndicatorScript;
+import indevo.industries.artillery.saveshim.ArtilleryTypeSaveShim;
 import indevo.industries.artillery.utils.ArtilleryStationPlacer;
 import indevo.industries.assembler.listeners.DepositMessage;
 import indevo.industries.changeling.industry.population.RuralPolitySubIndustry;
@@ -200,6 +201,9 @@ public class ModPlugin extends BaseModPlugin {
         PlayerSettings.applyCampaignSettings();
         if (newGame && Setting.PETS.enabled()) addLordFoogRep();
         if (Setting.PETS.enabled()) PetLongevity.placeSyringes();
+
+        // temporary save shim, delete with indevo.industries.artillery.saveshim
+        ArtilleryTypeSaveShim.run(newGame);
     }
 
     public void devActions(boolean active){

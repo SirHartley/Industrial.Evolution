@@ -148,27 +148,30 @@ public class ArtilleryStationPlacer {
 
         for (StarSystemAPI s : Global.getSector().getStarSystems()) {
             if (s == null || !s.hasTag(Tags.HAS_CORONAL_TAP) || s.hasTag(Ids.TAG_SYSTEM_HAS_ARTILLERY)) continue;
-
-            WeightedRandomPicker<PlanetAPI> picker = new WeightedRandomPicker<>(r);
-            for (PlanetAPI p : s.getPlanets()) {
-                if (p.isStar() || p.getMarket() == null || !p.getMarket().isPlanetConditionMarketOnly() || p.hasTag(Tags.NOT_RANDOM_MISSION_TARGET)) continue;
-                picker.add(p);
-            }
-
-            PlanetAPI p = picker.pick();
-            if (p == null) {
-                ModPlugin.log("No planet for hypershunt artillery in " + s.getName());
-                continue;
-            }
-
-            p.getMarket().getMemoryWithoutUpdate().set(TYPE_KEY, ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
-            addArtilleryToPlanet(p, false);
-
-            ModPlugin.log("Placed hypershunt artillery at " + p.getName() + " system: " + s.getName());
-            count++;
+            if (placeHypershuntArtillery(s, r)) count++;
         }
 
         return count;
+    }
+
+    public static boolean placeHypershuntArtillery(StarSystemAPI s, Random r) {
+        WeightedRandomPicker<PlanetAPI> picker = new WeightedRandomPicker<>(r);
+        for (PlanetAPI p : s.getPlanets()) {
+            if (p.isStar() || p.getMarket() == null || !p.getMarket().isPlanetConditionMarketOnly() || p.hasTag(Tags.NOT_RANDOM_MISSION_TARGET)) continue;
+            picker.add(p);
+        }
+
+        PlanetAPI p = picker.pick();
+        if (p == null) {
+            ModPlugin.log("No planet for hypershunt artillery in " + s.getName());
+            return false;
+        }
+
+        p.getMarket().getMemoryWithoutUpdate().set(TYPE_KEY, ArtilleryStationEntityPlugin.TYPE_SINGULARITY);
+        addArtilleryToPlanet(p, false);
+
+        ModPlugin.log("Placed hypershunt artillery at " + p.getName() + " system: " + s.getName());
+        return true;
     }
 
     public static void addArtilleryToPlanet(SectorEntityToken planet, boolean isDestroyed) {
