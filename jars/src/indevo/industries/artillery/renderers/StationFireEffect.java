@@ -4,6 +4,8 @@ import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import indevo.config.Setting;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
+import indevo.industries.artillery.projectiles.SingularityField;
+import indevo.industries.artillery.vfx.ArtyDraw;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -16,27 +18,47 @@ import java.util.Random;
 public class StationFireEffect {
 
     private enum Profile {
-        MORTAR(new Color(255, 150, 70), new Color(122, 110, 100), 1f, 0.5f, Setting.ARTILLERY_MORTAR_PROJECTILES_PER_SHOT),
-        RAILGUN(new Color(150, 215, 255), new Color(170, 200, 222), 1f, 0.8f, Setting.ARTILLERY_RAILGUN_PROJECTILES_PER_SHOT),
-        MISSILE(new Color(255, 200, 95), new Color(158, 158, 164), 0.6f, 0.3f, Setting.ARTILLERY_MISSILE_PROJECTILES_PER_SHOT);
+        MORTAR(new Color(255, 150, 70), new Color(122, 110, 100), 1f, 0.5f, Setting.ARTILLERY_MORTAR_PROJECTILES_PER_SHOT, null, 0f),
+        RAILGUN(new Color(150, 215, 255), new Color(170, 200, 222), 1f, 0.8f, Setting.ARTILLERY_RAILGUN_PROJECTILES_PER_SHOT, null, 0f),
+        MISSILE(new Color(255, 200, 95), new Color(158, 158, 164), 0.6f, 0.3f, Setting.ARTILLERY_MISSILE_PROJECTILES_PER_SHOT, null, 0f),
+        // concussive and plasma borrow a look, one report per volley
+        CONCUSSIVE(new Color(190, 215, 255), new Color(158, 158, 164), 0.6f, 0.3f, null, MISSILE, 0f),
+        PLASMA(new Color(255, 140, 50), new Color(110, 96, 88), 1f, 0.5f, null, MORTAR, 0f),
+        // wind-up from the first lock, the shot is the projector beam, the vent waits for the hole to open
+        SINGULARITY(new Color(200, 120, 255), new Color(170, 150, 210), 1f, SingularityField.BEAM - SingularityField.LOCK_1, null, null, SingularityField.OPEN - SingularityField.BEAM);
 
         final Color hot;
         final Color smoke;
         final float maxHeat;
         final float windup;
         final Setting shots;
+        final Profile look;
+        final float beam;
 
-        Profile(Color hot, Color smoke, float maxHeat, float windup, Setting shots) {
+        Profile(Color hot, Color smoke, float maxHeat, float windup, Setting shots, Profile look, float beam) {
             this.hot = hot;
             this.smoke = smoke;
             this.maxHeat = maxHeat;
             this.windup = windup;
             this.shots = shots;
+            this.look = look;
+            this.beam = beam;
+        }
+
+        Profile style() {
+            return look == null ? this : look;
+        }
+
+        int shots() {
+            return shots == null ? 1 : Math.max(1, shots.intValue());
         }
 
         static Profile of(String type) {
             if (ArtilleryStationEntityPlugin.TYPE_RAILGUN.equals(type)) return RAILGUN;
             if (ArtilleryStationEntityPlugin.TYPE_MISSILE.equals(type)) return MISSILE;
+            if (ArtilleryStationEntityPlugin.TYPE_CONCUSSIVE.equals(type)) return CONCUSSIVE;
+            if (ArtilleryStationEntityPlugin.TYPE_PLASMA.equals(type)) return PLASMA;
+            if (ArtilleryStationEntityPlugin.TYPE_SINGULARITY.equals(type)) return SINGULARITY;
             return MORTAR;
         }
     }
@@ -98,6 +120,13 @@ public class StationFireEffect {
     public static final float RING_SWIRL = 46f;
     public static final float MAX_EMITS_PER_FRAME = 20f;
 
+    public static final int HOLE_STRANDS = 6;
+    public static final int HOLE_STRAND_POINTS = 31;
+    public static final float HOLE_STRAND_REPEAT = 140f;
+    public static final float HOLE_HEAT_ALPHA = 0.5f;
+    public static final float HOLE_RIM_ALPHA = 0.14f;
+    public static final float HOLE_RIM_WIDTH = 3f;
+
     private static final Color STEAM = new Color(215, 226, 236);
     private static final Color JET = new Color(190, 220, 240);
     private static final Color HEAT = new Color(255, 120, 40);
@@ -106,6 +135,10 @@ public class StationFireEffect {
     private static final Color FLASH_CORE = new Color(255, 245, 225);
     private static final Color LANCE = new Color(235, 248, 255);
     private static final int RIM_SEGMENTS = 40;
+    private static final float[] HOLE_BEAM = {200, 120, 255};
+    private static final Color HOLE_HOT = new Color(245, 215, 255);
+    private static final Color HOLE_GLOW = new Color(235, 190, 255);
+    private static final Color HOLE_RING = new Color(230, 150, 255);
 
     private final SectorEntityToken station;
     private final Profile profile;
@@ -127,6 +160,11 @@ public class StationFireEffect {
     private float flow;
     private float emit;
 
+    private float time;
+    private boolean beaming;
+    private Strand[] drawIn;
+    private final float[] xs = new float[HOLE_STRAND_POINTS], ys = new float[HOLE_STRAND_POINTS], ws = new float[HOLE_STRAND_POINTS], as = new float[HOLE_STRAND_POINTS];
+
     private static class Particle {
         float x, y, vx, vy;
         float age, life;
@@ -142,9 +180,14 @@ public class StationFireEffect {
         float x, y, angle, age;
     }
 
+    private static class Strand {
+        float angle, reach, curl, phase;
+    }
+
     public StationFireEffect(SectorEntityToken station, String type) {
         this.station = station;
         this.profile = Profile.of(type);
+        this.drawIn = strands();
     }
 
     public SectorEntityToken getStation() {
@@ -167,15 +210,17 @@ public class StationFireEffect {
     }
 
     public void shot(float angle) {
-        heat = Math.min(profile.maxHeat, getHeat() + profile.maxHeat / Math.max(1, profile.shots.intValue()));
+        heat = Math.min(profile.maxHeat, getHeat() + profile.maxHeat / profile.shots());
         venting = false;
         sinceShot = 0f;
         flow = 0f;
         charge = 0f;
         direction = angle;
+        beaming = profile.beam > 0f;
+        if (beaming) return;
 
         Flash flash = new Flash();
-        Vector2f at = port(angle, profile == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
+        Vector2f at = port(angle, profile.style() == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
         flash.x = at.x;
         flash.y = at.y;
         flash.angle = angle;
@@ -183,7 +228,7 @@ public class StationFireEffect {
 
         Vector2f rear = port(angle + 180f, REAR_PORT_DIST);
 
-        switch (profile) {
+        switch (profile.style()) {
             case MORTAR:
                 burst(7, rear, angle + 180f, 29f, 50f, 175f, 1.6f, 3f, 5f, 20f, profile.smoke, 0.5f, 2.2f, 0.9f);
                 for (int side = -1; side <= 1; side += 2) {
@@ -207,6 +252,7 @@ public class StationFireEffect {
     }
 
     public void advance(float amount) {
+        time += amount;
         charge = Math.max(0f, charge - amount * CHARGE_FADE_PER_SECOND);
         pending = Math.max(0f, pending - amount);
         sincePulse += amount;
@@ -244,13 +290,15 @@ public class StationFireEffect {
         if (heat <= 0f) return;
 
         sinceShot += amount;
+        if (beaming && sinceShot >= profile.beam) beaming = false;
 
         if (!venting) {
-            if (sinceShot < VENT_DELAY || pending > 0f) return;
+            if (sinceShot < profile.beam + VENT_DELAY || pending > 0f) return;
             venting = true;
             ventTime = 0f;
             pulses = 0;
             emit = 0f;
+            if (profile.style() == Profile.SINGULARITY) drawIn = strands();
         } else ventTime += amount;
 
         float cool = getCoolSeconds();
@@ -262,7 +310,7 @@ public class StationFireEffect {
         }
 
         float rate = 0f;
-        switch (profile) {
+        switch (profile.style()) {
             case MORTAR:
                 while (pulses < PULSES && ventTime >= pulses * getPulseGap(cool)) {
                     pulse();
@@ -275,6 +323,7 @@ public class StationFireEffect {
                 rate = JETS_PER_SECOND;
                 break;
             case MISSILE:
+            case SINGULARITY:
                 float ring = ventTime / (cool - RING_TAIL_SECONDS);
                 flow = ring < 1f ? 1f - 0.6f * ring : 0f;
                 rate = RING_PER_SECOND;
@@ -286,7 +335,7 @@ public class StationFireEffect {
         emit = Math.min(MAX_EMITS_PER_FRAME, emit + rate * flow * amount);
         while (emit >= 1f) {
             emit--;
-            if (profile == Profile.RAILGUN) jets();
+            if (profile.style() == Profile.RAILGUN) jets();
             else ring();
         }
     }
@@ -311,20 +360,20 @@ public class StationFireEffect {
     }
 
     private float getHeat() {
-        if (!venting) return heat;
+        if (!venting) return beaming ? heat * Math.min(1f, sinceShot / profile.beam) : heat;
 
         float cool = getCoolSeconds();
         float share = ventTime / cool;
         float left = 1f - share;
 
-        if (profile == Profile.MORTAR) {
+        if (profile.style() == Profile.MORTAR) {
             left = 1f - SLOW_COOL_SHARE * share;
             float drop = (1f - SLOW_COOL_SHARE) / PULSES;
             for (int i = 0; i < PULSES; i++) {
                 float since = ventTime - i * getPulseGap(cool);
                 if (since > 0f) left -= drop * Math.min(1f, since / PULSE_DROP_SECONDS);
             }
-        } else if (profile == Profile.RAILGUN) {
+        } else if (profile.style() == Profile.RAILGUN) {
             left = 1f - (1f - JET_COOL_SHARE) * share - JET_COOL_SHARE * Math.min(1f, ventTime / JET_SECONDS);
         }
 
@@ -397,7 +446,16 @@ public class StationFireEffect {
         }
     }
 
+    // singularity draw in sits on the station centre under the station sprite
+    public void renderBelow(float alphaMult, SpriteAPI glow) {
+        if (profile.style() != Profile.SINGULARITY) return;
+        renderPinpoint(alphaMult);
+        glow.setAdditiveBlend();
+        renderDrawIn(alphaMult, glow);
+    }
+
     public void render(float alphaMult, SpriteAPI smoke, SpriteAPI glow, SpriteAPI line) {
+        boolean hole = profile.style() == Profile.SINGULARITY;
         renderSmoke(alphaMult, smoke);
 
         glow.setAdditiveBlend();
@@ -408,8 +466,17 @@ public class StationFireEffect {
         Vector2f loc = station.getLocation();
         float current = getHeat();
 
+        if (hole) {
+            if (current > 0f) {
+                float f = venting ? 1f : 0.75f + 0.25f * SingularityField.flicker(time);
+                glow(glow, loc.x, loc.y, HEAT_GLOW_SIZE, profile.hot, alphaMult * HOLE_HEAT_ALPHA * current * f);
+                renderCircle(loc.x, loc.y, RIM_RADIUS, HOLE_RIM_WIDTH, HOLE_RING, alphaMult * HOLE_RIM_ALPHA * current * f);
+            }
+            return;
+        }
+
         if (charge > 0f) {
-            Vector2f at = port(chargeAngle, profile == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
+            Vector2f at = port(chargeAngle, profile.style() == Profile.MISSILE ? TUBE_DIST : MUZZLE_DIST);
             float size = (4f + 9f * charge) * 3f;
             glow(glow, at.x, at.y, size, profile.hot, alphaMult * (0.35f + 0.5f * charge));
         }
@@ -419,7 +486,7 @@ public class StationFireEffect {
             renderRim(loc, alphaMult * MAX_RIM_ALPHA * current);
         }
 
-        if (profile == Profile.MORTAR && sincePulse < PULSE_GLOW_SECONDS && current > 0f) {
+        if (profile.style() == Profile.MORTAR && sincePulse < PULSE_GLOW_SECONDS && current > 0f) {
             float fade = alphaMult * 0.7f * (1f - sincePulse / PULSE_GLOW_SECONDS);
             Vector2f rear = port(direction + 180f, REAR_PORT_DIST);
             glow(glow, rear.x, rear.y, 18f, PORT_GLOW, fade);
@@ -429,7 +496,7 @@ public class StationFireEffect {
             }
         }
 
-        if (profile == Profile.RAILGUN && flow > 0f) {
+        if (profile.style() == Profile.RAILGUN && flow > 0f) {
             for (int side = -1; side <= 1; side += 2) {
                 Vector2f at = nozzle(side);
                 glow(glow, at.x, at.y, 15f, profile.hot, alphaMult * 0.7f * flow);
@@ -492,7 +559,7 @@ public class StationFireEffect {
         float done = flash.age / FLASH_SECONDS;
         float alpha = alphaMult * (1f - done);
 
-        switch (profile) {
+        switch (profile.style()) {
             case MORTAR:
                 renderStar(flash, alpha, done, glow);
                 break;
@@ -582,17 +649,111 @@ public class StationFireEffect {
     }
 
     private void renderRim(Vector2f loc, float alpha) {
+        renderCircle(loc.x, loc.y, RIM_RADIUS, 1.5f, RIM, alpha);
+    }
+
+    private void renderCircle(float x, float y, float radius, float width, Color color, float alpha) {
+        if (alpha <= 0.002f || radius <= 0f) return;
         beginShapes();
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glLineWidth(1.5f);
-        GL11.glColor4f(RIM.getRed() / 255f, RIM.getGreen() / 255f, RIM.getBlue() / 255f, Math.min(1f, alpha));
+        GL11.glLineWidth(width);
+        GL11.glColor4f(color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f, Math.min(1f, alpha));
         GL11.glBegin(GL11.GL_LINE_LOOP);
         for (int i = 0; i < RIM_SEGMENTS; i++) {
             double rad = 2f * Math.PI * i / RIM_SEGMENTS;
-            GL11.glVertex2f(loc.x + (float) Math.cos(rad) * RIM_RADIUS, loc.y + (float) Math.sin(rad) * RIM_RADIUS);
+            GL11.glVertex2f(x + (float) Math.cos(rad) * radius, y + (float) Math.sin(rad) * radius);
         }
         GL11.glEnd();
         endShapes();
+    }
+
+    private Strand[] strands() {
+        Strand[] out = new Strand[HOLE_STRANDS];
+        for (int i = 0; i < out.length; i++) {
+            Strand s = new Strand();
+            s.phase = random.nextFloat() * ArtyDraw.TAU;
+            s.angle = i / (float) out.length * ArtyDraw.TAU + random.nextFloat() * 0.7f - 0.35f;
+            s.reach = 65f + random.nextFloat() * 40f;
+            s.curl = 1f + random.nextFloat() * 0.7f;
+            out[i] = s;
+        }
+        return out;
+    }
+
+    private float beamDone() {
+        return beaming ? Math.min(1f, sinceShot / profile.beam) : 0f;
+    }
+
+    private float pinRadius() {
+        if (beaming) return 6f * (1f - ArtyDraw.sstep(0.75f, 1f, beamDone()));
+        return charge > 0f ? 1.5f + 4.5f * charge : 0f;
+    }
+
+    // u runs from the outer end of the strand (0) to the station centre (1)
+    private void drawInPoint(Strand s, Vector2f mz, float u, int i) {
+        float r = s.reach * (float) Math.pow(1f - u, 0.9f);
+        float a = s.angle + s.curl * u * 1.3f + 0.12f * (float) Math.sin(time * 1.7f + s.phase) * (1f - u);
+        xs[i] = mz.x + (float) Math.cos(a) * r;
+        ys[i] = mz.y + (float) Math.sin(a) * r;
+    }
+
+    private void renderPinpoint(float alphaMult) {
+        float r = pinRadius();
+        if (r <= 0.2f) return;
+        Vector2f mz = station.getLocation();
+
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glColor4f(0f, 0f, 0f, Math.min(1f, alphaMult));
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glVertex2f(mz.x, mz.y);
+        for (int i = 0; i <= 16; i++) {
+            double rad = 2f * Math.PI * i / 16;
+            GL11.glVertex2f(mz.x + (float) Math.cos(rad) * r, mz.y + (float) Math.sin(rad) * r);
+        }
+        GL11.glEnd();
+        GL11.glPopAttrib();
+    }
+
+    // draw in: strands curl into a dark pinpoint under the station, the beam eats them from the outside
+    private void renderDrawIn(float alphaMult, SpriteAPI glow) {
+        ArtyDraw.load();
+        float f = SingularityField.flicker(time);
+
+        if (charge > 0f || beaming) {
+            Vector2f mz = station.getLocation();
+            float wu = beaming ? 1f : charge, kb = beamDone();
+            float lo = beaming ? Math.min(1f, kb * 1.5f) : 1f - ArtyDraw.easeOut(wu * 1.4f);
+            float base = 0.5f * (float) Math.pow(wu, 0.6f) * (0.75f + 0.25f * f) * (1f - kb * 0.5f);
+            float flowed = (beaming ? profile.windup + sinceShot : wu * profile.windup) * 1.1f + 2.2f * wu * wu + kb * 3.5f;
+
+            for (Strand s : drawIn) {
+                for (int j = 0; j < HOLE_STRAND_POINTS; j++) {
+                    float u = j / (HOLE_STRAND_POINTS - 1f);
+                    drawInPoint(s, mz, u, j);
+                    ws[j] = 2.5f + 3f * u;
+                    as[j] = base * ArtyDraw.sstep(lo, lo + 0.25f, u) * (0.35f + 0.65f * u);
+                }
+                ArtyDraw.strip(ArtyDraw.foggy, xs, ys, ws, as, HOLE_STRAND_POINTS, HOLE_BEAM, alphaMult, HOLE_STRAND_REPEAT, -flowed + s.phase);
+
+                for (int j = 0; j < 2; j++) {
+                    float u = flowed * 0.45f + j / 2f + s.phase;
+                    u -= (float) Math.floor(u);
+                    drawInPoint(s, mz, u, 0);
+                    glow(glow, xs[0], ys[0], 8f, HOLE_HOT, alphaMult * 1.3f * base * ArtyDraw.sstep(lo, lo + 0.25f, u) * (0.35f + 0.65f * u));
+                }
+            }
+
+            if (beaming) {
+                glow(glow, mz.x, mz.y, 32f + 20f * kb, HOLE_GLOW, alphaMult * (0.3f + 0.35f * f));
+                renderCircle(mz.x, mz.y, 70f * (1f - kb) + 7f, 1.5f, HOLE_RING, alphaMult * 0.5f * kb);
+            } else glow(glow, mz.x, mz.y, 20f + 40f * wu, profile.hot, alphaMult * 0.4f * wu * (0.7f + 0.3f * f));
+
+            float r = pinRadius();
+            if (r > 0.2f) renderCircle(mz.x, mz.y, r + 0.8f, 1.2f, HOLE_HOT, alphaMult * 0.85f * Math.min(1f, wu * 2f) * (0.6f + 0.4f * f));
+        }
     }
 
     private void beginShapes() {

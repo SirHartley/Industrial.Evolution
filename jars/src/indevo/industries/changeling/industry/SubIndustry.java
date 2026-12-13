@@ -117,6 +117,11 @@ public abstract class SubIndustry implements SubIndustryAPI {
     }
 
     @Override
+    public void applyAfterIncome() {
+
+    }
+
+    @Override
     public void preApplyToOther(Industry ind) {
 
     }

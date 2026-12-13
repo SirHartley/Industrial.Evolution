@@ -1,0 +1,19 @@
+{
+    "baseHullId":"IndEvo_artilleryStation_base",
+    "skinHullId":"IndEvo_artilleryStation_plasma",
+    "hullName":"Plasma Artillery",
+    "descriptionId":"IndEvo_artilleryStation_base",
+    "descriptionPrefix":"The artillery station is armed with a massive plasma launcher, raining fire and death upon any unfortunate enough to be seen by the spotter drones. Their presence alone tends to deter would-be invaders, for the promise of being cooked to death in roiling flame is naught but a minor navigational error away.",
+    "tags":["IndEvo_Artillery"],
+    "tech":"DSD",
+    "spriteName":"graphics/ships/artillery_base_module.png",
+    "baseValueMult":1.0,
+    "removeWeaponSlots":[],         # ids
+    "removeEngineSlots":[],         # indices, as engine slots have no id in the .ship file
+    "removeBuiltInMods":[],         # hullmod ids
+    "removeBuiltInWeapons":["WS0005"],      # weapon slot ids
+    "builtInMods":["solar_shielding"],
+    "builtInWeapons":{
+        "WS0005": "IndEvo_artillery_plasma"
+    },
+}

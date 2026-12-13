@@ -53,9 +53,7 @@ public class MeteorEntity extends BaseCustomEntityPlugin {
             this.loc = loc;
             this.timestamp = timestamp;
 
-            entities.addAll(loc.getEntitiesWithTag(Tags.STATION));
-            entities.addAll(loc.getFleets());
-            entities.removeAll(loc.getEntitiesWithTag(Tags.SALVAGEABLE));
+            for (CampaignFleetAPI fleet : loc.getFleets()) if (!fleet.isStationMode()) entities.add(fleet);
         }
     }
 
@@ -132,7 +130,7 @@ public class MeteorEntity extends BaseCustomEntityPlugin {
         if (movement.isMovementFinished()) Misc.fadeAndExpire(entity, 1f);
     }
 
-    //a tag lookup walks every entity in the location, swarms have thousands
+    //built once per frame and location, swarms have thousands of rocks
     private static List<SectorEntityToken> getCollisionRelevantEntities(LocationAPI loc) {
         long timestamp = Global.getSector().getClock().getTimestamp();
         CollisionTargets targets = collisionTargets.get();

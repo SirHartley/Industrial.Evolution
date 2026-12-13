@@ -27,8 +27,13 @@ public class AmbassadorEffect extends BaseInstallableItemEffect {
     @Override
     protected void addItemDescriptionImpl(Industry industry, TooltipMakerAPI text, SpecialItemData data,
                                           InstallableItemDescriptionMode mode, String pre, float pad) {
+        if (AmbassadorItemHelper.isPreview(data)) {
+            text.addPara("An official faction representative.", pad);
+            return;
+        }
+
         if (AmbassadorItemHelper.isPersonMissing(data)) {
-            text.addPara("Invalid item: the person %s is missing. Please report this.", pad, Misc.getNegativeHighlightColor(), String.valueOf(data == null ? null : data.getData()));
+            text.addPara("Invalid item: the person %s is missing. Please report this.", pad, Misc.getNegativeHighlightColor(), data.getData());
             return;
         }
 

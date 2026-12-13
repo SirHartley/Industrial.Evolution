@@ -10,6 +10,7 @@ import com.fs.starfarer.api.util.Misc;
 import indevo.config.Setting;
 import indevo.ids.Ids;
 import indevo.industries.ruinfra.conditions.DerelictInfrastructureCondition;
+import indevo.utils.helper.MiscIE;
 
 import static indevo.industries.ruinfra.conditions.DerelictInfrastructureCondition.RUINED_INFRA_UPGRADE_ID_KEY;
 
@@ -105,7 +106,7 @@ public class RuinedInfrastructure extends BaseIndustry {
                 && Misc.getFactionMarkets(market.getFaction()).size() > 2) {
 
             Industry target = market.instantiateIndustry(Ids.CHAMELION);
-            boolean slotFree = !target.isIndustry() || Misc.getNumIndustries(market) < Misc.getMaxIndustries(market);
+            boolean slotFree = MiscIE.hasIndustrySlotFor(market, Ids.CHAMELION);
 
             if (slotFree && target.isAvailableToBuild()) startUpgrading();
         }

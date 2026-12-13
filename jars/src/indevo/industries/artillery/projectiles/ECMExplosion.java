@@ -20,6 +20,7 @@ import indevo.achievements.Achievements;
 import indevo.industries.artillery.entities.ArtilleryStationEntityPlugin;
 import indevo.industries.artillery.entities.VariableExplosionEntityPlugin;
 import indevo.industries.artillery.scripts.DroneNetScript;
+import indevo.industries.artillery.utils.ArtilleryMeteors;
 import indevo.utils.helper.MiscIE;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
@@ -122,6 +123,7 @@ public class ECMExplosion extends BaseCustomEntityPlugin {
             spawnExplosion(EXPLOSION_SIZE);
             explosion = false;
             DroneNetScript.reportBlast(entity.getContainingLocation(), entity.getLocation(), rad);
+            ArtilleryMeteors.breakRocks(entity.getContainingLocation(), entity.getLocation(), rad);
 
             for (CampaignFleetAPI f : Misc.getNearbyFleets(entity, rad)) {
                 if (f.isPlayerFleet()) Achievements.artilleryHit(ArtilleryStationEntityPlugin.TYPE_MISSILE, remote);

@@ -80,6 +80,7 @@ public class Ids {
     public static final String ARTILLERY_MORTAR = "IndEvo_Artillery_mortar";
     public static final String ARTILLERY_MISSILE = "IndEvo_Artillery_missile";
     public static final String ARTILLERY_RAILGUN = "IndEvo_Artillery_railgun";
+    public static final String ARTILLERY_PLASMA = "IndEvo_Artillery_plasma";
     public static final String PET_STORE = "IndEvo_PetStore";
     public static final String MUSEUM = "IndEvo_Museum";
     public static final String WAREHOUSES = "IndEvo_Warehouse";
@@ -191,6 +192,7 @@ public class Ids {
     public static final String PROJ_MJOLNIR = "indevo_proj_mjolnir";
     public static final String PROJ_REFORGE = "indevo_proj_reforge";
     public static final String PROJ_LONGEVITY = "indevo_proj_longevity";
+    public static final String PROJ_SINGULARITY = "indevo_proj_singularity";
     public static final String PROJ_PATTERN_PREFIX = "indevo_proj_pattern_";
 
     //id

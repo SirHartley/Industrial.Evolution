@@ -24,19 +24,21 @@ import java.util.*;
 public class RogueRockDustRenderer implements LunaCampaignRenderingPlugin {
 
     public enum Kind {
-        ASTEROID(new Color(172, 154, 132), new Color(150, 138, 122), null, 0f),
-        ICE(new Color(186, 220, 240), new Color(178, 208, 226), new Color(232, 246, 255), 1.2f),
-        IRRADIATED(new Color(150, 206, 92), new Color(140, 160, 110), null, 0f),
-        TREASURE(new Color(236, 190, 96), new Color(200, 170, 100), new Color(255, 224, 150), 4f);
+        ASTEROID(new Color(172, 154, 132), new Color(150, 138, 122), new Color(190, 178, 160), null, 0f),
+        ICE(new Color(186, 220, 240), new Color(178, 208, 226), new Color(196, 226, 244), new Color(232, 246, 255), 1.2f),
+        IRRADIATED(new Color(150, 206, 92), new Color(140, 160, 110), new Color(166, 214, 118), null, 0f),
+        TREASURE(new Color(236, 190, 96), new Color(200, 170, 100), new Color(236, 200, 128), new Color(255, 224, 150), 4f);
 
         public final Color dust;
         public final Color chip;
+        public final Color trail;
         public final Color glint;
         public final float glintsPerSecond;
 
-        Kind(Color dust, Color chip, Color glint, float glintsPerSecond) {
+        Kind(Color dust, Color chip, Color trail, Color glint, float glintsPerSecond) {
             this.dust = dust;
             this.chip = chip;
+            this.trail = trail;
             this.glint = glint;
             this.glintsPerSecond = glintsPerSecond;
         }
@@ -242,7 +244,7 @@ public class RogueRockDustRenderer implements LunaCampaignRenderingPlugin {
         dustSprite.setTexHeight(0.25f);
 
         for (RockLook look : looks.values()) {
-            float alpha = getAlpha(look, viewport);
+            float alpha = getAlpha(look.rock, viewport);
             if (alpha <= 0f || !isNearView(look, viewport)) continue;
 
             float x0 = look.rock.getLocation().x;
@@ -273,7 +275,7 @@ public class RogueRockDustRenderer implements LunaCampaignRenderingPlugin {
 
         float minRadius = 0.7f * viewport.getViewMult();
         for (RockLook look : looks.values()) {
-            float alpha = getAlpha(look, viewport);
+            float alpha = getAlpha(look.rock, viewport);
             if (alpha <= 0f || !isNearView(look, viewport)) continue;
 
             float x0 = look.rock.getLocation().x;
@@ -316,7 +318,7 @@ public class RogueRockDustRenderer implements LunaCampaignRenderingPlugin {
 
         for (RockLook look : looks.values()) {
             if (look.glints.isEmpty()) continue;
-            float alpha = getAlpha(look, viewport);
+            float alpha = getAlpha(look.rock, viewport);
             if (alpha <= 0f) continue;
 
             float x0 = look.rock.getLocation().x;
@@ -333,10 +335,10 @@ public class RogueRockDustRenderer implements LunaCampaignRenderingPlugin {
         }
     }
 
-    // matches the alpha the engine gives the rock sprite, so dust fades with a breaking rock
-    private static float getAlpha(RockLook look, ViewportAPI viewport) {
-        if (!look.rock.isAlive()) return 0f;
-        return viewport.getAlphaMult() * look.rock.getSensorFaderBrightness() * look.rock.getSensorContactFaderBrightness();
+    // matches the alpha the engine gives the rock sprite, so dust and trail fade with a breaking rock
+    public static float getAlpha(SectorEntityToken rock, ViewportAPI viewport) {
+        if (!rock.isAlive()) return 0f;
+        return viewport.getAlphaMult() * rock.getSensorFaderBrightness() * rock.getSensorContactFaderBrightness();
     }
 
     private static boolean isNearView(RockLook look, ViewportAPI viewport) {

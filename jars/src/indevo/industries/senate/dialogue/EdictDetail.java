@@ -85,7 +85,7 @@ class EdictDetail {
         float actionH;
         if (!isActive) actionH = BUTTON_H;
         else if (active.getRemainingDays() > 0) actionH = Ui.HEADING_H + GAP + END_TABLE_H + GAP
-                + UiButtons.guardHeight(Math.round((w - 6f) / 2f), BUTTON_H, RelicHelper.getAvailable(colony) >= active.getRelicRemovalCost() ? null : "Not enough " + RelicHelper.getName() + ".");
+                + UiButtons.guardHeight(Math.round((w - 6f) / 2f), BUTTON_H, RelicHelper.getBlockedReason(colony, active.getRelicRemovalCost()));
         else actionH = BUTTON_H + 4f + LINE;
         pinned = null;
         column = UiScroll.list(p, x, y, width, h - actionH - SECTION_GAP, view.scroll, EdictView.DETAIL);
@@ -304,12 +304,12 @@ class EdictDetail {
         unrestCell(t, y, bribeUnrest, false);
 
         float half = Math.round((w - 6f) / 2f);
-        String reason = affordable ? null : "Not enough " + RelicHelper.getName() + ".";
+        String reason = RelicHelper.getBlockedReason(colony, cost);
         CustomPanelAPI b = block(UiButtons.guardHeight(half, BUTTON_H, reason), GAP);
         UiButtons.button(b, 0f, 0f, half, BUTTON_H, "Remove", UiButtons.Kind.RED, CutStyle.TL_BR, () -> createRemoveConfirm(active, condition).show(panel::refresh));
 
         ButtonAPI bribe = UiButtons.relic(b, w - half, 0f, half, BUTTON_H, "Bribe senators", cost, affordable, CutStyle.TL_BR,
-                affordable ? () -> createBribeConfirm(active, condition).show(panel::refresh) : null);
+                reason == null ? () -> createBribeConfirm(active, condition).show(panel::refresh) : null);
         if (reason != null) Ui.wrap(b, w - half, BUTTON_H + UiButtons.REASON_GAP, half, reason, Ui.neg());
 
         Ui.tooltip(b, bribe, Ui.TOOLTIP_W, TooltipMakerAPI.TooltipLocation.ABOVE, tooltip -> tooltip.addPara(RELIC_LORE, Misc.getGrayColor(), 0f));

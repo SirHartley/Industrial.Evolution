@@ -408,7 +408,7 @@ class AssemblyTab {
         String id = "accelerate" + System.identityHashCode(order);
         Runnable apply = () -> RelicSpeedUpDialog.apply(order);
         int cost = order.getSpeedUpCost();
-        boolean afford = RelicHelper.canAfford(panel.getMarket(), cost);
+        boolean afford = RelicHelper.hasEnough(panel.getMarket(), cost);
 
         ButtonAPI button;
         if (reason != null) {
@@ -434,8 +434,7 @@ class AssemblyTab {
         }
 
         if (!order.canSpeedUp()) return "Too few days left.";
-        if (!RelicHelper.canAfford(panel.getMarket(), order.getSpeedUpCost())) return "Not enough " + RelicHelper.getName() + ".";
-        return null;
+        return RelicHelper.getBlockedReason(panel.getMarket(), order.getSpeedUpCost());
     }
 
     private void addContract(CustomPanelAPI p, float x, float w, float h) {

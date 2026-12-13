@@ -51,7 +51,7 @@ Update chain: `TimeTracker -> RelayNetworkBrain.onNewDay -> updateNetworks -> Re
 - Military present: only `applyIncomeAndUpkeep(3)`. `BaseIndustry.apply` is not called, so AI core, improve and item effects are not applied through the base class in this mode (AI cores still work, `getFleetSizeTransferFraction` reads `aiCoreId` directly).
 - Build cost and time of `IndEvo_ComArray` without military: patrol HQ build time and cost x1.2 (`getBuildTime`, `getBuildCost`).
 
-`isFunctional()` additionally requires `isFunctionAllowed()`: military base or high command of the faction in the system (`MiscIE.systemHasIndustry`), or `$IndEvo_RelayUnlocked`. Without it the card goes dark and the tooltip shows the `unavailableReason` string ("Requires a Military Base or High Command in the star system.") from `addRightAfterDescriptionSection` (`MilitaryRelay.java:354`, `NORMAL` mode, not while building), with vanilla's "Currently under construction" line below it.
+`isFunctional()` additionally requires `isFunctionAllowed()`: military base or high command of the faction in the system (`MiscIE.systemHasIndustry`), or `$IndEvo_RelayUnlocked`. Without it the card goes dark and the tooltip shows the `unavailableReason` string ("Requires a Military Base or High Command in the star system.") from `addRightAfterDescriptionSection` (`MilitaryRelay.java:359`, `NORMAL` mode, not while building), with vanilla's "Currently under construction" line below it.
 
 ### Networks
 
@@ -80,13 +80,14 @@ Update chain: `TimeTracker -> RelayNetworkBrain.onNewDay -> updateNetworks -> Re
 - `MilitaryRelay.unapply` unmodifies `COMBAT_FLEET_SIZE_MULT` under the industry mod id, not the condition id; the condition removes its own mod.
 - A market that loses its relay keeps a stale `NetworkEntry` in its condition; `RelayConditionPlugin.apply` ignores it because no functional relay is found.
 - Colony factor tooltip: `RelayFactor` names the nearest player military base or high command with a special item.
+- `apply` and `unapply` also run on a market without a primary entity (Vaults of Knowledge research previews, [AOTD](../core/COMPATIBILITY.md#ashes-of-the-domain)): `createCommRelayStation` and `removeCommRelayStation` return when the market has no star system or location (`MilitaryRelay.java:231`, `:266`).
 
 ## Known issues and dormant code
 
 | Item | State |
 |---|---|
 | Changelog_todo | `Changelog_todo:30` "Military relay bonus calculation is still unreliable" and `:106` "relay increase spiral". The percent mod error is fixed; no other cause found: the relay excludes its own mods by source id and no vanilla fleet size mod depends on fleet size |
-| `removeCommRelayStation` script check (`MilitaryRelay.java:274`) | compares `getClass().getName()` to `"EntityRemovalScript"`; never true, dead check |
+| `removeCommRelayStation` script check (`MilitaryRelay.java:279`) | compares `getClass().getName()` to `"EntityRemovalScript"`; never true, dead check |
 
 ## Maintenance
 

@@ -79,9 +79,12 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
     }
 
     private static boolean isPickable(FleetMemberAPI member) {
+        PersonAPI captain = member.getCaptain();
         return !member.isFighterWing()
                 && !member.isStation()
-                && !member.getVariant().hasHullMod(RelicLattice.ID);
+                && !member.getVariant().hasHullMod(RelicLattice.ID)
+                && !MiscIE.isNexMercShip(member)
+                && !(captain != null && Misc.isUnremovable(captain) && !captain.isAICore());
     }
 
     @Override
@@ -176,7 +179,7 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
                 cost + "",
                 OrbitalWorksSlotManager.DAYS_REQUIRED + " days"
         };
-        Color[] colors = {text, text, text, text, pos, RelicHelper.canAfford(market, cost) ? text : Misc.getNegativeHighlightColor(), text};
+        Color[] colors = {text, text, text, text, pos, RelicHelper.hasEnough(market, cost) ? text : Misc.getNegativeHighlightColor(), text};
 
         float x = 6f;
         for (int i = 0; i < values.length; i++) {
@@ -207,7 +210,8 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
         } else {
             int cost = getCost(selected);
             canAfford = RelicHelper.canAfford(market, cost);
-            RelicHelper.addCostLine(footer, market, cost, 0f).setAlignment(Alignment.RMID);
+            if (RelicHelper.isPresent(market)) RelicHelper.addCostLine(footer, market, cost, 0f).setAlignment(Alignment.RMID);
+            else footer.addPara(RelicHelper.REMOTE_REASON, Misc.getNegativeHighlightColor(), 0f).setAlignment(Alignment.RMID);
         }
 
         panel.addUIElement(footer).inTL(0f, h - FOOTER_H);
@@ -237,7 +241,8 @@ public class OrbitalWorksSlotPanelDelegate extends ButtonReportingDialogueDelega
         CampaignFleetAPI fleet = Global.getSector().getPlayerFleet();
         if (fleet.getFleetData().getMembersListCopy().contains(member)) {
             PersonAPI captain = member.getCaptain();
-            if (captain != null && !captain.isDefault() && !captain.isPlayer()) member.setCaptain(null);
+            // ai captains are not in the officer list, they stay on the ship
+            if (captain != null && !captain.isDefault() && !captain.isPlayer() && !captain.isAICore()) member.setCaptain(null);
             fleet.getFleetData().removeFleetMember(member);
         } else {
             MiscIE.getStorageCargo(market).getMothballedShips().removeFleetMember(member);

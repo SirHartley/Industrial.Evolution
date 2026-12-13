@@ -70,20 +70,21 @@ public class ShuttleTrafficRenderer implements LunaCampaignRenderingPlugin {
         float zoom = viewport.getViewMult();
         float sizeMult = Math.max(1f, zoom / HOLD_SIZE_ZOOM);
         float minTrail = MIN_TRAIL_PX * zoom;
-        render(traffic.getShuttles(), viewport, alphaMult, minTrail, sizeMult);
-        render(traffic.getPods(), viewport, alphaMult, minTrail, sizeMult);
-        for (ShuttleDogfight fight : traffic.getDogfights().getFights()) render(fight, viewport, alphaMult, minTrail, sizeMult);
+        float trailAlpha = alphaMult * Setting.SHUTTLE_TRAIL_ALPHA.value();
+        render(traffic.getShuttles(), viewport, alphaMult, trailAlpha, minTrail, sizeMult);
+        render(traffic.getPods(), viewport, alphaMult, trailAlpha, minTrail, sizeMult);
+        for (ShuttleDogfight fight : traffic.getDogfights().getFights()) render(fight, viewport, alphaMult, trailAlpha, minTrail, sizeMult);
     }
 
     public ShuttleTraffic getTraffic() {
         return traffic;
     }
 
-    private void render(ShuttleDogfight fight, ViewportAPI viewport, float alphaMult, float minTrail, float sizeMult) {
+    private void render(ShuttleDogfight fight, ViewportAPI viewport, float alphaMult, float trailAlpha, float minTrail, float sizeMult) {
         List<Dogfighter> fighters = fight.getFighters();
         ShuttleTrail.beginRender();
         for (Dogfighter fighter : fighters) {
-            if (viewport.isNearViewport(fighter.pos, VIEWPORT_MARGIN)) fighter.renderTrail(alphaMult, minTrail, sizeMult);
+            if (viewport.isNearViewport(fighter.pos, VIEWPORT_MARGIN)) fighter.renderTrail(trailAlpha, minTrail, sizeMult);
         }
         ShuttleTrail.endRender();
 
@@ -94,10 +95,10 @@ public class ShuttleTrafficRenderer implements LunaCampaignRenderingPlugin {
         fight.getProjectiles().render(alphaMult);
     }
 
-    private void render(List<Shuttle> list, ViewportAPI viewport, float alphaMult, float minTrail, float sizeMult) {
+    private void render(List<Shuttle> list, ViewportAPI viewport, float alphaMult, float trailAlpha, float minTrail, float sizeMult) {
         ShuttleTrail.beginRender();
         for (Shuttle shuttle : list) {
-            if (viewport.isNearViewport(shuttle.pos, VIEWPORT_MARGIN)) shuttle.renderTrail(alphaMult, minTrail, sizeMult);
+            if (viewport.isNearViewport(shuttle.pos, VIEWPORT_MARGIN)) shuttle.renderTrail(trailAlpha, minTrail, sizeMult);
         }
         ShuttleTrail.endRender();
 

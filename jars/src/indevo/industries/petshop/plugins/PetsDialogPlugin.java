@@ -125,7 +125,7 @@ public class PetsDialogPlugin implements InteractionDialogPlugin, EscapeBlocking
         PetStatusManager.getInstance().checkUnlocks();
         dialog.setPromptText("");
         dialog.getOptionPanel().clearOptions();
-        dialog.hideVisualPanel();
+        dialog.getVisualPanel().fadeVisualOut();
         dialog.hideTextPanel();
         dialog.showCustomDialog(PetsPanel.getWidth(), PetsPanel.getHeight(), panel);
     }

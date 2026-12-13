@@ -132,7 +132,7 @@ class AcademyDetail {
             panel.refresh();
         });
 
-        if (stored) guarded("Retrieve", UiButtons.Kind.STD, STORE_H, Academy.getOfficerSlotBlocker(), GAP, null, () -> {
+        if (stored) guarded("Retrieve", UiButtons.Kind.STD, STORE_H, null, GAP, null, () -> {
             academy.returnOfficer(person);
             panel.refresh();
         });
@@ -348,12 +348,11 @@ class AcademyDetail {
             int days = (int) Math.ceil(cooldown);
             reason = "Unavailable for another " + days + " " + getDayOrDays(days) + ".";
         } else if (!target.canSpeedUp()) reason = "Too few days left.";
-        else if (!RelicHelper.canAfford(market, cost)) reason = "Not enough " + RelicHelper.getName() + ".";
-        else reason = null;
+        else reason = RelicHelper.getBlockedReason(market, cost);
 
         boolean blocked = reason != null;
         add(UiButtons.guardHeight(w, TRAIN_H, reason), GAP, row -> {
-            ButtonAPI button = UiButtons.relic(row, 0f, 0f, w, TRAIN_H, target.getSpeedUpLabel(), cost, RelicHelper.canAfford(market, cost), CutStyle.ALL, blocked ? null : () -> {
+            ButtonAPI button = UiButtons.relic(row, 0f, 0f, w, TRAIN_H, target.getSpeedUpLabel(), cost, RelicHelper.hasEnough(market, cost), CutStyle.ALL, blocked ? null : () -> {
                 RelicSpeedUpDialog.apply(target);
                 panel.refresh();
             });
@@ -363,7 +362,7 @@ class AcademyDetail {
     }
 
     private void addAbort() {
-        String blocker = view.admins ? Academy.getAdminSlotBlocker() : Academy.getOfficerSlotBlocker();
+        String blocker = view.admins ? Academy.getAdminSlotBlocker() : null;
         heading("Abort", SECTION_GAP);
 
         String lost = "The fee and the progress are lost.";

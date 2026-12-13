@@ -22,6 +22,9 @@ import com.fs.starfarer.api.impl.campaign.terrain.AsteroidSource;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import com.fs.starfarer.api.util.Misc;
 import data.scripts.weapons.ai.IndEvo_missileProjectileAI;
+import data.scripts.weapons.ai.IndEvo_concussiveProjectileAI;
+import data.scripts.weapons.ai.IndEvo_dangerMineAI;
+import data.scripts.weapons.combatEntities.IndEvo_DangerMines;
 import data.scripts.weapons.ai.IndEvo_mortarProjectileAI;
 import indevo.abilities.skills.scripts.AdminGovernTimeTracker;
 import indevo.abilities.splitfleet.OrbitFocus;
@@ -30,6 +33,7 @@ import indevo.abilities.splitfleet.listeners.DetachmentAbilityAdder;
 import indevo.abilities.splitfleet.listeners.DetachmentPayroll;
 import indevo.achievements.listeners.AchievementCampaignListener;
 import indevo.ambience.shuttletraffic.renderers.ShuttleTrafficRenderer;
+import indevo.exploration.meteor.renderers.MeteorTrailRenderer;
 import indevo.exploration.meteor.renderers.RogueRockDustRenderer;
 import indevo.config.PlayerSettings;
 import indevo.config.Setting;
@@ -57,6 +61,7 @@ import indevo.industries.engineeringhub.plugins.EngineeringHubOptionProvider;
 import indevo.industries.artillery.listener.WatchtowerFactionResetListener;
 import indevo.industries.artillery.renderers.DetectionRenderer;
 import indevo.industries.artillery.scripts.EyeIndicatorScript;
+import indevo.industries.artillery.saveshim.ArtilleryTypeSaveShim;
 import indevo.industries.artillery.utils.ArtilleryStationPlacer;
 import indevo.industries.assembler.listeners.DepositMessage;
 import indevo.industries.changeling.industry.population.RuralPolitySubIndustry;
@@ -78,15 +83,19 @@ import indevo.industries.embassy.listeners.AmbassadorPersonManager;
 import indevo.industries.embassy.scripts.HostileActivityEventSubRegisterListener;
 import indevo.industries.relay.listener.RelayNetworkBrain;
 import indevo.industries.warehouses.plugin.WarehouseAddSubmarketOptionProvider;
+import indevo.industries.memorial.memory.MemorialRecords;
+import indevo.industries.memorial.plugins.DedicateMemorialOptionProvider;
 import indevo.industries.museum.plugins.MuseumManageParadeOptionProvider;
 import indevo.industries.orbitalworks.plugins.OrbitalWorksSlotOptionProvider;
 import indevo.industries.orbitalworks.scripts.OrbitalWorksSlotManager;
 import indevo.industries.warehouses.plugin.WarehouseRemoveSubmarketOptionProvider;
 import indevo.industries.petshop.PetLongevity;
+import indevo.industries.petshop.codex.PetCodex;
 import indevo.industries.petshop.memory.PetData;
 import indevo.industries.petshop.memory.PetDataRepo;
 import indevo.industries.petshop.plugins.PetCampaignPlugin;
 import indevo.industries.petshop.plugins.PetCenterOptionProvider;
+import indevo.industries.petshop.renderers.WakeRiderRenderer;
 import indevo.industries.relay.industry.MilitaryRelay;
 import indevo.industries.ruinfra.listener.RuinfraOnDecivListener;
 import indevo.industries.ruinfra.utils.DerelictInfrastructurePlacer;
@@ -160,6 +169,12 @@ public class ModPlugin extends BaseModPlugin {
     }
 
     @Override
+    public void onCodexDataGenerated() {
+        super.onCodexDataGenerated();
+        PetCodex.install();
+    }
+
+    @Override
     public void onGameLoad(boolean newGame) {
         PlayerSettings.install();
 
@@ -186,6 +201,9 @@ public class ModPlugin extends BaseModPlugin {
         PlayerSettings.applyCampaignSettings();
         if (newGame && Setting.PETS.enabled()) addLordFoogRep();
         if (Setting.PETS.enabled()) PetLongevity.placeSyringes();
+
+        // temporary save shim, delete with indevo.industries.artillery.saveshim
+        ArtilleryTypeSaveShim.run(newGame);
     }
 
     public void devActions(boolean active){
@@ -390,6 +408,10 @@ public class ModPlugin extends BaseModPlugin {
             return new PluginPick<>(new IndEvo_mortarProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
         if (missile.getProjectileSpecId().equals("IndEvo_missile_projectile"))
             return new PluginPick<>(new IndEvo_missileProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+        if (missile.getProjectileSpecId().equals("IndEvo_concussive_projectile"))
+            return new PluginPick<>(new IndEvo_concussiveProjectileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+        if (missile.getProjectileSpecId().equals(IndEvo_DangerMines.PROJECTILE_ID))
+            return new PluginPick<>(new IndEvo_dangerMineAI(), CampaignPlugin.PickPriority.MOD_SPECIFIC);
 
         return super.pickMissileAI(missile, launchingShip);
     }
@@ -466,6 +488,8 @@ public class ModPlugin extends BaseModPlugin {
         InterdictionPulseAbilityListener.register();
         WorldWonderAltImageOptionProvider.register();
         WorldWonderTexChangeOptionProvider.register();
+        MemorialRecords.getInstanceOrRegister();
+        DedicateMemorialOptionProvider.register();
         ChangelingApplyListener.register();
         ChangelingPopulationOptionProvider.register();
         ChangelingMiningOptionProvider.register();
@@ -473,6 +497,7 @@ public class ModPlugin extends BaseModPlugin {
         AncientLabCommoditySwitchOptionProvider.register();
         AncientLabRelicOptionProvider.register();
         PetCenterOptionProvider.register();
+        PetCodex.register();
         RuralPolitySubIndustry.RuralPolityTooltipAdder.register();
         RuralPolitySubIndustry.RuralPolityImageChanger.register();
         RuinfraOnDecivListener.register();
@@ -486,6 +511,7 @@ public class ModPlugin extends BaseModPlugin {
         CamouflageRefitListener.register();
         HasUniqueShipChecker.register();
         CorruptedNanoforgeChecker.register();
+        SingularityProjectChecker.register();
         ItemPatternChecker.register();
         SalvageYardsOptionProvider.register();
         SalvageDronesBattleListener.register();
@@ -501,9 +527,11 @@ public class ModPlugin extends BaseModPlugin {
         ShieldVisualsOptionProvider.register();
         MilitaryRelay.RelayItemRemovalButtonListener.register();
         MeteorSwarmManager.register();
+        MeteorTrailRenderer.register();
         RogueRockDustRenderer.register();
         FogWeatherManager.register();
         ShuttleTrafficRenderer.register();
+        WakeRiderRenderer.register();
         DetectionRenderer.register();
         AchievementCampaignListener.register();
         RemoveIndustryOptionWarningProvider.register();

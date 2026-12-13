@@ -187,7 +187,7 @@ Rural Polity
 
     @Override
     public void preApplyToOther(Industry ind) {
-        if (ind instanceof Farming) ind.getSupplyBonusFromOther().modifyFlat(getId(), FARMING_BASE_BONUS, getName());
+        if (isFarming(ind)) ind.getSupplyBonusFromOther().modifyFlat(getId(), FARMING_BASE_BONUS, getName());
     }
 
     // runs after the industry applied, so farming and light industry output is the current one
@@ -199,17 +199,26 @@ Rural Polity
             ind.getUpkeep().modifyMult(getId(), RURAL_UPKEEP_DECREASE, getName());
         }
 
-        if (ind instanceof Farming) {
+        if (isFarming(ind)) {
             float food = getFoodWithoutToolbox(ind);
             ind.supply(getId(), Commodities.ORGANICS, (int) Math.ceil(food * FARMING_ORGANICS_PER_FOOD), getName());
             if (market.isFreePort()) ind.supply(getId(), Commodities.DRUGS, (int) Math.ceil(food * FARMING_DRUGS_PER_FOOD), getName());
             else clearSupply(ind, Commodities.DRUGS);
         }
 
-        if (ind instanceof LightIndustry) {
+        if (isLightIndustry(ind)) {
             ind.supply(getId(), Commodities.HAND_WEAPONS, (int) Math.ceil(ind.getSupply(Commodities.LUXURY_GOODS).getQuantity().getModifiedValue() * LI_WEAPONS_PER_LUX_GOODS), getName());
             ind.supply(getId(), Commodities.SUPPLIES, (int) Math.ceil(ind.getSupply(Commodities.LUXURY_GOODS).getQuantity().getModifiedValue() * LI_SUPPLIES_PER_LUX_GOODS), getName());
         }
+    }
+
+    // vok's farming and light industry tiers extend BaseIndustry and only share the vanilla tags
+    private static boolean isFarming(Industry ind) {
+        return ind instanceof Farming || ind.getSpec().hasTag(Industries.FARMING) || ind.getSpec().hasTag(Industries.AQUACULTURE);
+    }
+
+    private static boolean isLightIndustry(Industry ind) {
+        return ind instanceof LightIndustry || ind.getSpec().hasTag(Industries.LIGHTINDUSTRY);
     }
 
     // tot's toolbox food bonus sits on its own flat key and must not feed the organics and drugs bonus
@@ -223,13 +232,13 @@ Rural Polity
     public void unapplyFromOther(Industry ind) {
         ind.getUpkeep().unmodify(getId());
 
-        if (ind instanceof Farming) {
+        if (isFarming(ind)) {
             ind.getSupplyBonusFromOther().unmodify(getId());
             clearSupply(ind, Commodities.ORGANICS);
             clearSupply(ind, Commodities.DRUGS);
         }
 
-        if (ind instanceof LightIndustry) {
+        if (isLightIndustry(ind)) {
             ind.supply(getId(), Commodities.HAND_WEAPONS, 0, getName());
             ind.supply(getId(), Commodities.SUPPLIES, 0, getName());
         }

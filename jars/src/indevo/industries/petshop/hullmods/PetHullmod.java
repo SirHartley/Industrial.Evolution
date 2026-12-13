@@ -51,6 +51,7 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
     // one system charge per 3 grades of +10% regen, so the talent mult counts for charges too
     public static final float OVERCHARGE_STEP = 30f;
     public static final String CAPTAIN = PetDataRepo.TRAIT_PREFIX + "captain";
+    public static final String WAKE_RIDER = PetDataRepo.TRAIT_PREFIX + "wake_rider";
     public static final String SCAVENGER = PetDataRepo.TRAIT_PREFIX + "scavenger";
     private static final String FLAW_ID = "_flaw";
 
@@ -160,6 +161,8 @@ public class PetHullmod extends SelfRepairingBuiltInHullmod {
             case "smods" -> stats.getDynamic().getMod(Stats.MAX_PERMANENT_HULLMODS_MOD).modifyFlat(id, value, source);
             // the pet commands the ship as a person, Pet.updateCaptain seats it
             case "captain" -> {}
+            // visual only, WakeRiderRenderer draws the swimmer
+            case "swim" -> {}
             case "recovery" -> {
                 stats.getDynamic().getMod(Stats.INDIVIDUAL_SHIP_RECOVERY_MOD).modifyFlat(id, value * 0.01f, source);
                 stats.getDynamic().getMod(Stats.DMOD_ACQUIRE_PROB_MOD).modifyMult(id, 1f - Math.min(DMOD_CAP, value) * 0.01f, source);

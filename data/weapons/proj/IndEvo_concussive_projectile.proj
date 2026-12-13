@@ -1,0 +1,43 @@
+{
+	"id":"IndEvo_concussive_projectile",
+	"specClass":"missile",
+	"missileType":"MISSILE",
+	"sprite":"graphics/missiles/IndEvo_artillery_missile.png",
+	"onFireEffect":"data.scripts.weapons.IndEvo_mortarProjectileOnFireEffect",
+	"size":[26,93],
+	"center":[13,46],
+	"collisionRadius":40,
+	"collisionClass":"NONE",
+	"explosionColor":[190,215,255,255],
+	"explosionRadius":300,
+	"maxFlightTime":10,
+	"engineSpec":{
+		"turnAcc":0,
+		"turnRate":0,
+		"acc":0,
+		"dec":0
+	},
+	"flameoutTime":0.1,
+	"fadeTime":0.1,
+	"noEngineGlowTime":0.05,
+	"engineSlots":[{
+		"id":"ES1",
+		"loc":[-45, 0],
+		"style":"CUSTOM",
+		"styleSpec":{
+			"mode":"QUAD_STRIP",
+			"engineColor":[170,195,255,255],
+			"contrailDuration":2,
+			"contrailWidthMult":1,
+			"contrailWidthAddedFractionAtEnd":-0.5f,
+			"contrailMinSeg":15,
+			"contrailMaxSpeedMult":0.5f,
+			"contrailAngularVelocityMult":0.5f,
+			"contrailSpawnDistMult":1,
+			"contrailColor":[170,195,255,120],
+			"type":"GLOW"
+		},
+		"width":12.0,
+		"length":40.0,
+		"angle":180.0}],
+}

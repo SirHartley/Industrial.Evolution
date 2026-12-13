@@ -17,6 +17,8 @@ import java.awt.*;
  **/
 public class IndEvo_mortarProjectileAI implements MissileAIPlugin, GuidedMissileAI {
 
+    public static final float EXPLOSION_MAX_DAMAGE = 3500f, EXPLOSION_MIN_DAMAGE = 750f;
+
     private CombatEngineAPI engine;
     private boolean runOnce = false;
     private final MissileAPI missile;
@@ -48,8 +50,8 @@ public class IndEvo_mortarProjectileAI implements MissileAIPlugin, GuidedMissile
                     0.5f,
                     1000,
                     200,
-                    3500,
-                    750,
+                    EXPLOSION_MAX_DAMAGE,
+                    EXPLOSION_MIN_DAMAGE,
                     CollisionClass.MISSILE_FF,
                     CollisionClass.MISSILE_FF,
                     2,

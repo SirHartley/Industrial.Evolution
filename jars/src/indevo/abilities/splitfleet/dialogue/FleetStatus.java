@@ -122,6 +122,8 @@ public class FleetStatus {
             case COMBAT -> "in combat";
             case DORMANT -> "dormant, out of supplies";
             case STRANDED -> "stranded, out of fuel";
+            case NO_ROUTE -> "no route, meet it to merge";
+            case JUMP_ROUTE -> "heading to a jump point";
             case HEAD_TO_PLAYER_ON_TARGET -> "moving to the main force";
             case RETURN_TO_PLAYER_AND_MERGE -> "returning to the main force";
             case ATTACK_TARGET -> "attacking";

@@ -20,6 +20,7 @@ import indevo.industries.changeling.conditions.GovernmentCondition;
 import indevo.industries.changeling.industry.EffectLine;
 import indevo.industries.changeling.industry.SubIndustry;
 import indevo.industries.changeling.industry.SubIndustryData;
+import indevo.utils.helper.MiscIE;
 import indevo.utils.helper.StringHelper;
 
 import static com.fs.starfarer.api.impl.campaign.econ.impl.PopulationAndInfrastructure.*;
@@ -76,7 +77,7 @@ x•	increase military upkeep by x3
             if (isUnsuitable(ind, true)) return;
             float opad = 10f;
 
-            boolean military = ind.getSpec().getTags().contains("military");
+            boolean military = MiscIE.isMilitary(ind);
 
             tooltip.addSectionHeading("Governance Effects: Corporate Governance", Alignment.MID, opad);
 
@@ -117,8 +118,6 @@ x•	increase military upkeep by x3
             market.getStats().getDynamic().getMod(Stats.MAX_INDUSTRIES).modifyFlat(getId(), extraSlots(market.getSize()), null);
         }
 
-        modifyStability2(industry, market, modId(3)); //overmax industry stability, after the max industries bonus
-
         market.getMemoryWithoutUpdate().set(MemFlags.MARKET_CAN_ALWAYS_INCENTIVIZE_GROWTH, true);
 
         int maxSize = Misc.getMaxMarketSize(market);
@@ -128,6 +127,15 @@ x•	increase military upkeep by x3
             market.addTag(MAX_GROWTH_TAG);
             //market.getStats().getDynamic().getMod(Stats.MAX_MARKET_SIZE).modifyFlat(getId(), maxSize + 1, getName());
         }
+    }
+
+    // net income holds the pop's own income, which only has the x1.3 after the host copied the mult again
+    @Override
+    public void applyAfterIncome() {
+        float income = market.getNetIncome();
+        double stab = income > 0 ? Math.min(Math.floor(income / INCOME_PER_STAB), MAX_STAB_BONUS) : 0;
+
+        market.getStability().modifyFlat(modId(3), (float) stab, "Stability (Corporate Governance)");
     }
 
     @Override
@@ -148,9 +156,7 @@ x•	increase military upkeep by x3
 
     @Override
     public void applyToOther(Industry ind) {
-        if (ind.getSpec().getTags().contains("military")) {
-            ind.getUpkeep().modifyMult(getId(), MIL_UPKEEP_INCREASE, getName());
-        }
+        if (MiscIE.isMilitary(ind)) ind.getUpkeep().modifyMult(getId(), MIL_UPKEEP_INCREASE, getName());
 
         if (ind.isDisrupted() && ind.getDisruptedDays() > MAX_DISRUPTION_DAYS)
             ind.setDisrupted(MAX_DISRUPTION_DAYS);
@@ -197,11 +203,6 @@ x•	increase military upkeep by x3
         market.getIncomeMult().unmodifyMult(modId); //clear the default stability mult
 
         market.getIncomeMult().modifyMultAlways(modId(2), BASE_INCOME_MULT, "Base (Corporate Governance)");
-
-        float income = market.getNetIncome();
-        double stab = income > 0 ? Math.min(Math.floor(income / INCOME_PER_STAB), MAX_STAB_BONUS) : 0;
-
-        market.getStability().modifyFlat(modId, (float) stab, "Stability (Corporate Governance)");
         market.getIncomeMult().modifyMultAlways(modId, getIncomeStabilityMult(market.getPrevStability()), "Stability (Corporate Governance)");
 
         //set it again so it _remains_ 0

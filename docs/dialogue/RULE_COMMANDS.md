@@ -44,7 +44,7 @@ All classes that extend `BaseCommandPlugin` in `jars/src/` (grep `extends BaseCo
 | `IndEvo_marketIsPlayerOwned` | `indevo.dialogue.rules` | 16 | `IndEvo_ambassadorGreeting:571` | this doc |
 | `IndEvo_notAtWar` | `indevo.dialogue.rules` | 2 | `IndEvo_ambassadorGreeting:571` | this doc |
 | `IndEvo_AddSpacerFineMenuPoint` | `indevo.dialogue.rules` | 1 | `IndEvo_ImpoverishedSpacerGreeting:474` | this doc |
-| `IndEvo_CPCExpress` | `indevo.dialogue.rules` | 3 | `IndEvo_cpcExpressOffer:861` | [Economy](../core/ECONOMY.md) |
+| `IndEvo_CPCExpress` | `indevo.dialogue.rules` | 3 | `IndEvo_cpcAccept:877` | [Economy](../core/ECONOMY.md) |
 | `IndEvo_DeductSpacerCreditsAndSetNeutral` | `indevo.dialogue.rules` | 1 | `IndEvo_PaySpacerFine:493` | this doc |
 | `IndEvo_RemoveCurrentInteractionTarget` | `indevo.dialogue.beacons.dialogue` | 1 | `IndEvo_beacon_destroyLeave:263` | [Beacons](BEACONS.md) |
 | `IndEvo_IsInHyperspace` | `indevo.dialogue.beacons.dialogue` | 0 | | [Beacons](BEACONS.md) |
@@ -112,7 +112,7 @@ All classes that extend `BaseCommandPlugin` in `jars/src/` (grep `extends BaseCo
 | 831 to 838 | `# Ambassador Murdered` | `IndEvo_bountyHunter` | [Embassy](../industries/EMBASSY.md) |
 | 840 to 851 | (no header) survey stories | `oldstory_` | [Survey stories](../exploration/SURVEY_STORIES.md) |
 | 853 to 859 | `# Ghost ship interaction rules` | `indevo_ghostShip` | [Distress](../exploration/DISTRESS.md) |
-| 860 to 884 | `# Custom production express delivery` | `IndEvo_cpc` | [Economy](../core/ECONOMY.md#custom-production-express-delivery) |
+| 864 to 888 | `# Custom production express delivery` | `IndEvo_cpc` | [Economy](../core/ECONOMY.md#custom-production-express-delivery) |
 | 899 to 900 | `# Pets` | `IndEvo_petDockingLine` | [Pets](../industries/PETS.md#lines) |
 
 ### Colony options menu

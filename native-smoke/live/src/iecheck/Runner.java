@@ -56,6 +56,8 @@ public class Runner implements EveryFrameScript {
             reloadStep(sector);
             return;
         }
+        // a shot set in the same step as an until is taken before the until unpauses the game
+        if (System.currentTimeMillis() < ctx.waitUntil) return;
         if (ctx.until != null) {
             sector.setPaused(false);
             Time.fast(true);

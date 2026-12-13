@@ -44,7 +44,8 @@ public final class PetGenetics {
     private PetGenetics() {
     }
 
-    // bought, found and offered pets: a disposition, 1 or 2 talents at the start grade by the species lean, a rare species 2 and maybe a signature
+    // bought, found and offered pets: a disposition, 1 or 2 talents at the start grade by the species lean, a rare species 2 and maybe a signature,
+    // then every talent bound to its species
     public static PetSheet rollSheet(PetData data, Map<String, Trait> traits, Random random) {
         PetSheet sheet = new PetSheet(DISPOSITIONS.get(random.nextInt(DISPOSITIONS.size())));
 
@@ -52,7 +53,7 @@ public final class PetGenetics {
         List<Trait> signatures = new ArrayList<>();
         for (Trait trait : traits.values()) {
             // a talent with nothing at grade 1 (Pathfinder) only comes from raising
-            if (!trait.isTalent() || trait.weight() <= 0f || trait.value(1, 1f) <= 0f) continue;
+            if (!trait.isTalent() || trait.isInnate() || trait.weight() <= 0f || trait.value(1, 1f) <= 0f) continue;
             (trait.isSignature() ? signatures : pool).add(trait);
         }
 
@@ -66,6 +67,10 @@ public final class PetGenetics {
 
         if (data.isRare() && !signatures.isEmpty() && random.nextFloat() < PetConstants.SIGNATURE_CHANCE) {
             sheet.traits.put(pick(signatures, data, random).id(), grade);
+        }
+
+        for (Trait trait : traits.values()) {
+            if (trait.isTalent() && trait.isInnate() && trait.fits(data.id)) sheet.traits.put(trait.id(), trait.hasLevels() ? grade : 1);
         }
 
         return sheet;
@@ -99,7 +104,7 @@ public final class PetGenetics {
         ids.addAll(b.traits.keySet());
         for (String id : ids) {
             Trait trait = traits.get(id);
-            if (trait == null) continue;
+            if (trait == null || !trait.fits(data.id)) continue;
 
             int la = a.getGrade(id);
             int lb = b.getGrade(id);
@@ -296,7 +301,9 @@ public final class PetGenetics {
     private static void addTalent(PetSheet young, PetData data, Map<String, Trait> traits, Random random) {
         boolean signature = random.nextFloat() < PetConstants.NEW_SIGNATURE_CHANCE;
         List<Trait> pool = new ArrayList<>();
-        for (Trait trait : traits.values()) if (trait.isTalent() && trait.isSignature() == signature && isNew(young, trait)) pool.add(trait);
+        for (Trait trait : traits.values()) {
+            if (trait.isTalent() && trait.isSignature() == signature && trait.fits(data.id) && isNew(young, trait)) pool.add(trait);
+        }
         if (!pool.isEmpty()) addNew(young, pool, data, random);
     }
 

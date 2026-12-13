@@ -234,7 +234,7 @@ public class PetPlaceDialog extends BaseCustomDialogDelegate {
                 GridRow.of("Life span", lifeSpan(data), Ui.text())));
     }
 
-    static String lifeSpan(PetData data) {
+    public static String lifeSpan(PetData data) {
         return about(data.maxLife);
     }
 

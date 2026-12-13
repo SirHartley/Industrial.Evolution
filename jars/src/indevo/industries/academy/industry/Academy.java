@@ -1,7 +1,6 @@
 package indevo.industries.academy.industry;
 
 import com.fs.starfarer.api.Global;
-import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.FleetDataAPI;
 import com.fs.starfarer.api.campaign.comm.CommMessageAPI;
@@ -507,10 +506,6 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         return null;
     }
 
-    public static String getOfficerSlotBlocker() {
-        return playerHasOfficerCapacity() ? null : "No free officer slots.";
-    }
-
     public static String getAdminSlotBlocker() {
         return playerHasAdminCapacity() || Global.getSettings().isDevMode() ? null : "No free administrator slots.";
     }
@@ -582,11 +577,6 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     //Officer training
-
-    public static boolean playerHasOfficerCapacity() {
-        CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-        return Misc.getNumNonMercOfficers(playerFleet) < Misc.getMaxOfficers(playerFleet);
-    }
 
     public static boolean personHasSkill(PersonAPI person, SkillSpecAPI skill) {
         for (MutableCharacterStatsAPI.SkillLevelAPI skillLevelAPI : person.getStats().getSkillsCopy()) {
@@ -745,7 +735,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     public void abortOfficerTraining(boolean moveToStorage_InsteadOfFleet) {
         if (officerInTraining != null) {
-            if (!moveToStorage_InsteadOfFleet && playerHasOfficerCapacity()) {
+            if (!moveToStorage_InsteadOfFleet) {
                 Global.getSector().getPlayerFleet().getFleetData().addOfficer(officerInTraining);
             } else {
                 officerStorage.add(officerInTraining);
@@ -817,14 +807,10 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public void returnOfficer(PersonAPI person) {
-        CampaignFleetAPI playerFleet = Global.getSector().getPlayerFleet();
-
-        if (playerHasOfficerCapacity()
-                && person != null) {
-
-            playerFleet.getFleetData().addOfficer(person);
-            officerStorage.remove(person);
-        }
+        if (person == null) return;
+        // no officer total cap since 0.98.5a, addOfficer sets them inactive past the active cap
+        Global.getSector().getPlayerFleet().getFleetData().addOfficer(person);
+        officerStorage.remove(person);
     }
 
     public ArrayList<PersonAPI> getOfficerStorage() {

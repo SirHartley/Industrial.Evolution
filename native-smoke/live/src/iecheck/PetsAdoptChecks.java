@@ -108,7 +108,7 @@ public final class PetsAdoptChecks {
                 java.util.Map<String, indevo.industries.petshop.memory.PetDataRepo.Trait> traits = indevo.industries.petshop.memory.PetDataRepo.getTraits();
                 int chocolate = 0, wildType = 0, odd = 0;
                 for (int i = 0; i < 2000; i++) {
-                    indevo.industries.petshop.memory.PetSheet y = indevo.industries.petshop.PetGenetics.rollYoung(other.getData(), other.sheet, wild.sheet, 40f, 0, 0f, 0f, traits, rnd);
+                    indevo.industries.petshop.memory.PetSheet y = indevo.industries.petshop.PetGenetics.rollYoung(other.getData(), other.sheet, wild.sheet, 40f, 0, 0f, 0f, 0f, traits, rnd);
                     if ("doge_4".equals(y.look)) chocolate++;
                     else if (y.look == null) wildType++;
                     else odd++;
@@ -117,7 +117,7 @@ public final class PetsAdoptChecks {
                 c.expect(odd == 0 && chocolate > 800 && wildType > 800, "a young of one Chocolate parent is Chocolate or Wild type, about half each");
                 int newLook = 0, fromMutation = 0, bad = 0;
                 for (int i = 0; i < 3000; i++) {
-                    indevo.industries.petshop.memory.PetSheet y = indevo.industries.petshop.PetGenetics.rollYoung(wild.getData(), wild.sheet, wild.sheet, 40f, 0, 1f, 0f, traits, rnd);
+                    indevo.industries.petshop.memory.PetSheet y = indevo.industries.petshop.PetGenetics.rollYoung(wild.getData(), wild.sheet, wild.sheet, 40f, 0, 1f, 0f, 0f, traits, rnd);
                     if (y.look != null) {
                         newLook++;
                         if (wild.getData().getLook(y.look) == null) bad++;

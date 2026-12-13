@@ -1,10 +1,9 @@
 package indevo.dialogue.rules;
 
-import com.fs.starfarer.api.Global;
-import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.campaign.InteractionDialogAPI;
 import com.fs.starfarer.api.campaign.OptionPanelAPI;
 import com.fs.starfarer.api.campaign.TextPanelAPI;
+import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.impl.campaign.missions.CustomProductionContract;
 import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
@@ -12,8 +11,8 @@ import com.fs.starfarer.api.impl.campaign.rulecmd.BaseCommandPlugin;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import indevo.ids.ItemIds;
+import indevo.utils.helper.RelicHelper;
 
-import java.awt.Color;
 import java.util.List;
 import java.util.Map;
 
@@ -50,33 +49,30 @@ public class IndEvo_CPCExpress extends BaseCommandPlugin {
     }
 
     private static void setupOptions(InteractionDialogAPI dialog) {
+        final MarketAPI market = getMarket(dialog);
         final int cost = getCost();
-        final int available = getAvailable();
-        final boolean canPay = available >= cost;
-        final String relicName = Global.getSettings().getCommoditySpec(ItemIds.RARE_PARTS).getName();
+        final boolean canPay = RelicHelper.canAfford(market, cost);
         final int days = Math.round(CustomProductionContract.PROD_DAYS);
         final int expressDays = Math.round(CustomProductionContract.PROD_DAYS - getExpressElapsed());
 
         OptionPanelAPI options = dialog.getOptionPanel();
-        options.setOptionText("Express Delivery (" + cost + " " + relicName + ")", OPTION_EXPRESS);
+        options.setOptionText("Express Delivery (" + cost + " " + RelicHelper.getName() + ")", OPTION_EXPRESS);
         options.setEnabled(OPTION_EXPRESS, canPay);
         options.addOptionTooltipAppender(OPTION_EXPRESS, new OptionPanelAPI.OptionTooltipCreator() {
             @Override
             public void createTooltip(TooltipMakerAPI tooltip, boolean hadOtherText) {
-                Color hl = Misc.getHighlightColor();
-                Color costColor = canPay ? Misc.getPositiveHighlightColor() : Misc.getNegativeHighlightColor();
-                tooltip.addPara("Halves the delivery time from %s to %s days.", 0f, hl, days + "", expressDays + "");
-                tooltip.addPara("Cost: %s (Available: " + available + ")", 3f, costColor, cost + " " + relicName);
+                tooltip.addPara("Halves the delivery time from %s to %s days.", 0f, Misc.getHighlightColor(), days + "", expressDays + "");
+                RelicHelper.addCostLine(tooltip, market, cost, 3f);
             }
         });
     }
 
     private static void apply(InteractionDialogAPI dialog, CustomProductionContract contract) {
+        MarketAPI market = getMarket(dialog);
         int cost = getCost();
-        CargoAPI cargo = Global.getSector().getPlayerFleet().getCargo();
-        if (cargo.getCommodityQuantity(ItemIds.RARE_PARTS) < cost) return;
+        if (!RelicHelper.canAfford(market, cost)) return;
 
-        cargo.removeCommodity(ItemIds.RARE_PARTS, cost);
+        RelicHelper.take(market, cost);
         // accept resets the stage timer, so this has to run after it
         contract.getData(CustomProductionContract.Stage.WAITING).elapsed = getExpressElapsed();
 
@@ -94,7 +90,7 @@ public class IndEvo_CPCExpress extends BaseCommandPlugin {
         return Math.round(CustomProductionContract.PROD_DAYS * RELICS_PER_DAY);
     }
 
-    private static int getAvailable() {
-        return Math.round(Global.getSector().getPlayerFleet().getCargo().getCommodityQuantity(ItemIds.RARE_PARTS));
+    private static MarketAPI getMarket(InteractionDialogAPI dialog) {
+        return dialog.getInteractionTarget() != null ? dialog.getInteractionTarget().getMarket() : null;
     }
 }

@@ -51,7 +51,7 @@ public class AnnexDialogPlugin implements InteractionDialogPlugin, EscapeBlockin
 
         dialog.setPromptText("");
         dialog.getOptionPanel().clearOptions();
-        dialog.hideVisualPanel();
+        dialog.getVisualPanel().fadeVisualOut();
         dialog.hideTextPanel();
         showPanel();
     }

@@ -39,6 +39,12 @@
 		"musicSuppression":0.50,
 	},
 
+	"IndEvo_plasma_fire":{
+		"plugin":"indevo.industries.artillery.terrain.PlasmaFireTerrain",
+		"musicSuppression":0.5,
+		"loopOne":"IndEvo_plasma_burn_loop",
+	},
+
 	"IndEvo_SmokeCloud":{
 	"plugin":"indevo.items.consumables.terrain.SmokeCloudTerrain",
 	"musicSuppression":0.60,

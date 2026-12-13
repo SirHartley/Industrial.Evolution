@@ -67,7 +67,7 @@ public class TechMiningRelicOptionProvider extends BaseSimpleBaseIndustryOptionP
 
     @Override
     public boolean optionEnabled(IndustryOptionData opt) {
-        return !isBoosted(opt.ind.getMarket());
+        return !isBoosted(opt.ind.getMarket()) && RelicHelper.isPresent(opt.ind.getMarket());
     }
 
     @Override
@@ -82,7 +82,10 @@ public class TechMiningRelicOptionProvider extends BaseSimpleBaseIndustryOptionP
         tooltip.addPara("Doubles next month's finds.", 0f);
 
         if (isBoosted(market)) tooltip.addPara("Boost already active.", Misc.getNegativeHighlightColor(), 10f);
-        else RelicHelper.addCostLine(tooltip, market, getCost(market), 10f);
+        else {
+            RelicHelper.addCostLine(tooltip, market, getCost(market), 10f);
+            if (!RelicHelper.isPresent(market)) tooltip.addPara(RelicHelper.REMOTE_REASON, Misc.getNegativeHighlightColor(), 10f);
+        }
 
         tooltip.addPara(LORE, Misc.getGrayColor(), 10f);
     }

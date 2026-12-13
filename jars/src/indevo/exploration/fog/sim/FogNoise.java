@@ -1,5 +1,7 @@
 package indevo.exploration.fog.sim;
 
+import java.nio.ByteBuffer;
+
 public final class FogNoise {
 
     private FogNoise() {
@@ -29,6 +31,26 @@ public final class FogNoise {
             f *= 2;
         }
         return s / n;
+    }
+
+    // rgba per texel: lattice value at (x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1), wrapping at size
+    public static void packLattice(ByteBuffer out, int size, int seed) {
+        out.clear();
+        for (int y = 0; y < size; y++) {
+            int y1 = (y + 1) % size;
+            for (int x = 0; x < size; x++) {
+                int x1 = (x + 1) % size;
+                out.put(latticeByte(x, y, seed));
+                out.put(latticeByte(x1, y, seed));
+                out.put(latticeByte(x, y1, seed));
+                out.put(latticeByte(x1, y1, seed));
+            }
+        }
+        out.flip();
+    }
+
+    private static byte latticeByte(int x, int y, int seed) {
+        return (byte) (int) (hash(x, y, seed) * 256.0);
     }
 
     public static double smooth(double e0, double e1, double x) {

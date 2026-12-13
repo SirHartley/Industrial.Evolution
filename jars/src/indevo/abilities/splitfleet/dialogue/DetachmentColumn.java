@@ -171,7 +171,7 @@ class DetachmentColumn {
         Color color;
         if (override != null) {
             state = Misc.ucFirst(override);
-            color = effective == FleetBehaviour.DORMANT || effective == FleetBehaviour.STRANDED ? Ui.neg() : Ui.hl();
+            color = effective == FleetBehaviour.DORMANT || effective == FleetBehaviour.STRANDED || effective == FleetBehaviour.NO_ROUTE ? Ui.neg() : Ui.hl();
         } else {
             FleetBehaviour base = Behaviour.getFleetBehaviour(fleet, true);
             state = getBaseStateName(base);

@@ -48,7 +48,7 @@ public class PetBestiary {
     // the portrait grows with the food row under the four facts
     static final float IDENT = PetCard.IDENT + UiData.GRID_ROW_H;
     static final float GRID_X = IDENT + 12f;
-    static final float LOOKS_W = 240f;
+    public static final float LOOKS_W = 240f;
     static final float LOOK_PITCH = 54f;
     static final float LOOK_PORTRAIT = 48f;
 
@@ -220,11 +220,10 @@ public class PetBestiary {
 
         int found = 1;
         for (PetDataRepo.Look look : data.looks) if (knownLooks.contains(look.id())) found++;
-        boolean broods = !data.isNoSell();
         UiData.grid(p, GRID_X, IDENT_Y, w - GRID_X, UiData.GRID_ROW_H, List.of(
                 GridRow.of("Class", className(data), Ui.text()),
                 GridRow.of("Life span", PetPlaceDialog.lifeSpan(data), Ui.text()),
-                GridRow.of("Incubation time", broods ? Math.round(PetGenetics.baseBroodDays(data)) + " days" : "None", broods ? Ui.text() : Ui.gray()),
+                incubation(data),
                 GridRow.of("Looks", found + " / " + (1 + data.looks.size()), Ui.hl())));
 
         PetCard.eats(Ui.panel(p, GRID_X, IDENT_Y + 4f * UiData.GRID_ROW_H, w - GRID_X, UiData.GRID_ROW_H), 0f, w - GRID_X, data, data.foodPerMonth, true);
@@ -250,8 +249,13 @@ public class PetBestiary {
         Ui.textIn(p, 4f, 0f, w - 8f, PetCard.NAME_H, Ui.fit(name, Ui.ORB20, w - 8f), Ui.ORB20, c, Ui.CENTER, new String[0], new Color[0]);
     }
 
-    static String className(PetData data) {
+    public static String className(PetData data) {
         return Misc.ucFirst(data.getClassTag().substring(PetData.TAG_SPECIES_PREFIX.length()));
+    }
+
+    public static GridRow incubation(PetData data) {
+        boolean broods = !data.isNoSell();
+        return GridRow.of("Incubation time", broods ? Math.round(PetGenetics.baseBroodDays(data)) + " days" : "None", broods ? Ui.text() : Ui.gray());
     }
 
     // a living pet first, so the tree opens on a family that is still there
@@ -309,8 +313,8 @@ public class PetBestiary {
         PetPlanner.arrivesWith(t, trait);
     }
 
-    // Wild type, then each look: raised in this game, seen on offer, known from an earlier game only (grey), never found (?)
-    private static void looksTip(TooltipMakerAPI t, PetData data, boolean old, List<Pet> pets, Set<String> knownLooks) {
+    // Wild type, then each look: raised in this game, seen on offer, known from an earlier game only (grey), never found (?); pets null in the codex: known in any game, names only
+    public static void looksTip(TooltipMakerAPI t, PetData data, boolean old, List<Pet> pets, Set<String> knownLooks) {
         // the default 0.85 lets the page text show through the portraits, the vanilla ship tooltip uses 1 too
         t.setBgAlpha(1f);
         float tw = t.getWidthSoFar();
@@ -318,27 +322,33 @@ public class PetBestiary {
 
         int rows = 1 + data.looks.size();
         CustomPanelAPI list = Global.getSettings().createCustom(tw, rows * LOOK_PITCH - (LOOK_PITCH - LOOK_PORTRAIT), new UiCanvas());
+        boolean codex = pets == null;
         int wild = 0;
-        for (Pet pet : pets) if (pet.getLook() == null) wild++;
-        lookRow(list, 0f, tw, data.icon, PetDataRepo.WILD_TYPE, old ? -1 : wild, true);
+        if (!codex) for (Pet pet : pets) if (pet.getLook() == null) wild++;
+        lookRow(list, 0f, tw, data.icon, PetDataRepo.WILD_TYPE, codex ? null : old ? -1 : wild, true);
 
         for (int i = 0; i < data.looks.size(); i++) {
             PetDataRepo.Look look = data.looks.get(i);
             int raised = 0;
-            for (Pet pet : pets) if (pet.sheet != null && look.id().equals(pet.sheet.look)) raised++;
+            if (!codex) for (Pet pet : pets) if (pet.sheet != null && look.id().equals(pet.sheet.look)) raised++;
             float y = (i + 1) * LOOK_PITCH;
             if (raised == 0 && !knownLooks.contains(look.id())) {
                 unknown(list, 0f, y, LOOK_PORTRAIT);
                 Ui.textIn(list, LOOK_PORTRAIT + 10f, y, tw - LOOK_PORTRAIT - 10f, LOOK_PORTRAIT, "Unknown", Ui.INS15, Ui.gray(), Ui.LEFT, new String[0], new Color[0]);
-            } else lookRow(list, y, tw, look.icon(), look.name(), raised > 0 ? raised : -1, false);
+            } else lookRow(list, y, tw, look.icon(), look.name(), codex ? null : raised > 0 ? raised : -1, false);
         }
         t.addCustom(list, 10f);
     }
 
-    // raised -1: known from an earlier game only; 0 with seen: seen on offer in this game
-    private static void lookRow(CustomPanelAPI p, float y, float w, String sprite, String name, int raised, boolean seen) {
+    // raised null: the name alone (codex); -1: known from an earlier game only; 0 with seen: seen on offer in this game
+    private static void lookRow(CustomPanelAPI p, float y, float w, String sprite, String name, Integer raised, boolean seen) {
         float tx = LOOK_PORTRAIT + 10f;
         float tw = w - tx;
+        if (raised == null) {
+            portrait(p, 0f, y, LOOK_PORTRAIT, sprite, false);
+            Ui.textIn(p, tx, y, tw, LOOK_PORTRAIT, Ui.fit(name, Ui.INS15, tw), Ui.INS15, Ui.text(), Ui.LEFT, new String[0], new Color[0]);
+            return;
+        }
         boolean grey = raised < 0;
         portrait(p, 0f, y, LOOK_PORTRAIT, sprite, grey);
         Ui.text(p, tx, y + 6f, tw, Ui.fit(name, Ui.INS15, tw), grey ? Ui.gray() : Ui.text());

@@ -20,7 +20,7 @@ Every market in the economy gets the hidden condition `IndEvo_ressCond` (`Resour
 | `indevo/economy/plugins/RelicConfirmDialog.java` | Shared relic confirm dialog (`CustomDialogDelegate`), laid out like the vanilla story point dialog: requirement line, description, relic counter left of the buttons; static `addRequirement`, `addCounter` |
 | `indevo/economy/plugins/RelicSpeedUpDialog.java` | `RelicConfirmDialog` for every relic speed up, plus static `addBody`, `addTooltip` (cost and blocked reason included, for options and intel), `addPanelTooltip` (without both, for panel buttons that show them), `isAvailable`, `apply` |
 | `indevo/dialogue/rules/IndEvo_CPCExpress.java` | Rule command for Express Delivery: `valid`, `options`, `apply` |
-| `data/campaign/rules.csv` block `# Custom production express delivery` | Express Delivery offer and the two accept paths |
+| `data/campaign/rules.csv` block `# Custom production express delivery` | IE accept rows, the delivery choice and the outro |
 | `indevo/economy/patches/RelicBuildInPatch.java` | PatchLib patch on `ModPickerDialogV3`: adds the toggle, redirects the story point check, message and payment; nested `Toggle` holds the state and pays |
 | `indevo/economy/listeners/TechMiningRelicOptionProvider.java` | `BaseSimpleBaseIndustryOptionProvider` and `EconomyTickListener`: Boost Extraction option, dialog, industry tooltip line, removal at month end |
 | `indevo/economy/patches/RelicBuildInCounterPatch.java` | PatchLib patch on `ModPickerDialogV3$PermaModInfoWidget`: counter and bonus experience readout while the toggle is on |
@@ -35,7 +35,7 @@ Every market in the economy gets the hidden condition `IndEvo_ressCond` (`Resour
 | Setting | `IndEvo_ScrapYard` (parts on/off) | `data/config/LunaSettings.csv:109` |
 | Memory key | `$IndEvo_reduceBuildTimeCooldown` (market memory, expires after `COOLDOWN_DAYS` 60) | `RelicBuildTimeReductionButtonAdder` |
 | Option ids | `IndEvo_cpcExpress` (`IndEvo_CPCExpress.OPTION_EXPRESS`), `IndEvo_cpcStandard` | rules, `IndEvo_CPCExpress` |
-| Rules | `IndEvo_cpcExpressOffer` (trigger `CPCBlueprintsPicked`, score 100), `IndEvo_cpcStandard`, `IndEvo_cpcStandardBar`, `IndEvo_cpcExpress`, `IndEvo_cpcExpressBar` | `data/campaign/rules.csv:856` |
+| Rules | `IndEvo_cpcAccept`, `IndEvo_cpcAcceptBar` (trigger `CPCBlueprintsPicked`, score 100), `IndEvo_cpcExpressOffer` (private trigger `IndEvo_CPCDeliveryOffer`), `IndEvo_cpcExpress`, `IndEvo_cpcStandard`, `IndEvo_cpcStandardBar` | `data/campaign/rules.csv:864` |
 | Memory key | `$IndEvo_relicSpeedUp_<getSpeedUpId()>` (market memory, expires after `COOLDOWN_DAYS` 60): industry id, `<academy id>_officer`, `<academy id>_admin` | `RelicSpeedUpTarget` |
 | Memory key | `$IndEvo_relicTechMining` (market memory, `true` while a Tech Mining boost is pending) | `TechMiningRelicOptionProvider.MEM_BOOST` |
 | Modifier id | `IndEvo_relicTechMining`, mult `FIND_MULT` 2 on `Stats.TECH_MINING_MULT` | `TechMiningRelicOptionProvider.MOD_ID` |
@@ -83,7 +83,7 @@ Shared by construction and the IE timers. Constants on `RelicSpeedUpTarget`: `RE
 | Salvage Yards order delivery | Accelerate Construction | `YardsCustomProductionIntel` | Intel button with a confirm prompt and an option in the ship assembly dialog, see [Salvage Yards](../industries/SALVAGE_YARDS.md) |
 
 - Halving: days after `left - left / 2`, cost `left * RELICS_PER_DAY`. Instant (Rift Generator): days after 0, cost `left * RELICS_PER_DAY_INSTANT`.
-- `canSpeedUp()` needs more than 1 day left; the industry option only shows then. `RelicSpeedUpDialog.isAvailable` adds the cooldown check, the option or button is disabled while it runs.
+- `canSpeedUp()` needs more than 1 day left; the industry option only shows then. `RelicSpeedUpDialog.isAvailable` adds the cooldown check, the option or button is disabled while it runs. Options and buttons are also disabled while `RelicHelper.isPresent` is false (remote colony screen, [Utils](UTILS.md#helper)); the tooltip then shows `REMOTE_REASON`.
 - `RelicSpeedUpDialog.apply` checks availability and relics again, takes the cost through `RelicHelper.take(getMarket(), cost)` (colony storage, then fleet cargo, [Utils](UTILS.md#helper)), calls `speedUp(left - after)` and starts the cooldown.
 - Cooldowns: market memory per timer by default (`getSpeedUpCooldownLeft`, `startSpeedUpCooldown`). Construction keeps `$IndEvo_reduceBuildTimeCooldown` (per colony, "on this colony"). Salvage Yards orders keep a clock timestamp on the intel (`relicSpeedUpTimestamp`, "on this order"). Default scope text "here".
 - Dialog: `RelicConfirmDialog` sizes itself to its text (`getHeight`) and draws the counter "Relic Components: N" below its own panel, left of the dialog buttons. The engine right aligns the 150 px buttons (`O0oo`), so `getWidth` widens the dialog past `WIDTH` when the measured counter would reach them. Without enough relics the only button is Return; Confirm checks the relics again before `apply()`. Subclasses pay in `apply()`.
@@ -92,11 +92,12 @@ Shared by construction and the IE timers. Constants on `RelicSpeedUpTarget`: `RE
 
 ### Custom production Express Delivery
 
-Vanilla `CustomProductionContract` fires `CPCBlueprintsPicked` after the production picker; vanilla `cpcBPPicked` / `cpcBPPickedBar` accept the order at once. `IndEvo_cpcExpressOffer` wins with `score:100` when `IndEvo_CPCExpress valid $cpc_ref` resolves the contract, shows the contact's line and two options:
+Vanilla `CustomProductionContract` fires `CPCBlueprintsPicked` after the production picker's Confirm; vanilla `cpcBPPicked` / `cpcBPPickedBar` accept the order and return at once. When `IndEvo_CPCExpress valid $cpc_ref` resolves the contract, IE's rows win with `score:100` and split it: accept, delivery choice, outro.
 
-- `IndEvo_CPCExpress options` relabels Express Delivery with the cost (`round(PROD_DAYS * RELICS_PER_DAY)`, 60 at vanilla `PROD_DAYS`), disables it when fleet cargo has too few Relic Components and adds a tooltip with the new delivery time and the cost line.
-- Standard Delivery (`IndEvo_cpcStandard`, `...Bar` on `$cpc_barEvent`) runs the vanilla row's script unchanged.
-- Express Delivery (`IndEvo_cpcExpress`, `...Bar`) runs the same script with `IndEvo_CPCExpress apply $cpc_ref` right after the accept: takes the relics from fleet cargo and sets `getData(Stage.WAITING).elapsed = PROD_DAYS / 2`. The stage connection (`connectWithDaysElapsed`) and the intel both read that value, so delivery and the shown days follow. No save data of its own.
+- Accept: `IndEvo_cpcAccept` (`Call $mHub accept $missionId`) or `IndEvo_cpcAcceptBar` (`BarCMD accept $missionId`, on `$cpc_barEvent`), then `FireBest ContactPostAccept`, `Call $cpc_ref repSuccess`, `Call $cpc_ref addContacts`. Credits are paid and the contract intel is added here. No return yet, so the contact's memory (and `$cpc_ref`) stays in the dialog.
+- Delivery choice: `FireBest IndEvo_CPCDeliveryOffer` -> `IndEvo_cpcExpressOffer` shows the contact's line and Express Delivery / Standard Delivery. `IndEvo_CPCExpress options` relabels Express Delivery with the cost (`round(PROD_DAYS * RELICS_PER_DAY)`, 60 at vanilla `PROD_DAYS`), disables it when `RelicHelper.canAfford` fails and adds a tooltip with the new delivery time and the cost line. `SetOptionColor IndEvo_cpcExpress good` colours it green.
+- Express Delivery (`IndEvo_cpcExpress`): `IndEvo_CPCExpress apply $cpc_ref` takes the relics through `RelicHelper.take` (market storage, then fleet cargo; market is the interaction target's) and sets `getData(Stage.WAITING).elapsed = PROD_DAYS / 2` on the accepted contract. The stage connection (`connectWithDaysElapsed`) and the intel both read that value, so delivery and the intel's days change at once. Then it hands over to Standard Delivery.
+- Standard Delivery / outro (`IndEvo_cpcStandard`, `...Bar`): `FireBest ContactPrintAcceptText`, then `Call $mHub returnToList` or `BarCMD returnFromEvent true`. No save data of its own.
 
 ### Relic build in
 
@@ -117,7 +118,7 @@ The checkbox is disabled while new S-mods are selected (`getAddedPermaMods` plus
 
 Relic sink on vanilla `TechMining` (API impl). The monthly find is `generateCargoForGatheringPoint` (`TechMining.java:198`): its size is ruin size (`getTechMiningRuinSizeModifier`, 0.2 to 1) times `Stats.TECH_MINING_MULT` times the decay value `$core_techMiningMult` (x `techMiningDecay` per month). `CoreScript.reportEconomyMonthEnd` -> `doCustomProduction` calls it on every industry of player markets (`CoreScript.java:1108`, `:1006`).
 
-`isSuitable` (`techmining`, functional, player owned) -> option enabled unless `$IndEvo_relicTechMining` -> `RelicConfirmDialog` shows the requirement line, ruins, remaining yield (`$core_techMiningMult` as a percentage) and the relic counter, cost `max(5, round(20 x ruin size x find level))` -> `RelicHelper.take` (colony storage, then fleet cargo) -> `modifyMult(IndEvo_relicTechMining, 2)` on `Stats.TECH_MINING_MULT` and sets the memory key. The decay value is not touched, so the ruins do not wear out faster. The option hover shows effect, cost line and the lore text in gray (`LORE`, RELIC_PLAN section 6); the industry tooltip shows "Boost Extraction: next month's finds doubled" while pending.
+`isSuitable` (`techmining`, functional, player owned) -> option enabled unless `$IndEvo_relicTechMining` or remote (`RelicHelper.isPresent`) -> `RelicConfirmDialog` shows the requirement line, ruins, remaining yield (`$core_techMiningMult` as a percentage) and the relic counter, cost `max(5, round(20 x ruin size x find level))` -> `RelicHelper.take` (colony storage, then fleet cargo) -> `modifyMult(IndEvo_relicTechMining, 2)` on `Stats.TECH_MINING_MULT` and sets the memory key. The decay value is not touched, so the ruins do not wear out faster. The option hover shows effect, cost line and the lore text in gray (`LORE`, RELIC_PLAN section 6); the industry tooltip shows "Boost Extraction: next month's finds doubled" while pending.
 
 `reportEconomyMonthEnd` removes the modifier and key from every market that has them, unless the market is player owned and its Tech Mining exists but is not functional (disrupted or upgrading): then the boost waits for the next month end. The listener runs after the find: `ReachEconomyStepper.doEndOfMonthStuff` calls `SectorAPI.reportEconomyMonthEnd` (sector listeners, `CoreScript` among them) before `ListenerUtil.reportEconomyMonthEnd` (`EconomyTickListener`s). Inferred from obfuscated code (`com.fs.starfarer.campaign.econ.reach.ReachEconomyStepper`); recheck after a game update.
 
@@ -132,7 +133,7 @@ One off Relic Component (`IndEvo_rare_parts`) payments. Each feature owns its co
 | Rift Generator recharge (Recharge) | 3 per remaining day, ends the cooldown | colony storage, then fleet cargo | [Relic speed up](#relic-speed-up) |
 | Rift Generator Precise targeting | `IndEvo_RG_preciseCost` (100) per jump | colony storage, then fleet cargo | [Derelicts](../industries/DERELICTS.md#rift-generator-move) |
 | Early Edict removal | 1 per remaining day | colony storage, then fleet cargo | [Senate](../industries/SENATE.md#runtime-and-penalties) |
-| Express Delivery | 1 per delivery day (60 at vanilla) | fleet cargo | [Custom production Express Delivery](#custom-production-express-delivery) |
+| Express Delivery | 1 per delivery day (60 at vanilla) | market storage, then fleet cargo | [Custom production Express Delivery](#custom-production-express-delivery) |
 | Story point derelict recovery | 5 per DP of each recovered ship | fleet cargo | [Salvage](../exploration/SALVAGE.md#relic-recovery) |
 | Salvage Yards S-mod transfer | 3 x target DP per S-mod, plus credits | local storage, then fleet cargo | [Salvage Yards](../industries/SALVAGE_YARDS.md#s-mod-transfer) |
 | Project Reforge (Galatia research) | 500, plus 1 Corrupted Nanoforge on Redeem | fleet cargo (relics as points) | [Research](../dialogue/RESEARCH.md#projects) |
@@ -149,7 +150,8 @@ One off Relic Component (`IndEvo_rare_parts`) payments. Each feature owns its co
 - `unapply` resets `IndEvo_parts` supply and demand to 0 on every `BaseIndustry` of the market (`ResourceCondition.java:113`); any other source of parts on these industries must reapply after this condition. Inferred from the code: condition unapply order relative to industries is engine controlled.
 - Reflection on `buildTime` (`RelicBuildTimeReductionButtonAdder.java:114`) depends on the `BaseIndustry` field name; `Edict_FastBuild` writes the same field through `ReflectionUtils`. See [Utils](UTILS.md#helper), [Senate](../industries/SENATE.md).
 - Express Delivery has to run after the accept: `BaseHubMission.setCurrentStage` resets the new stage's `elapsed` to 0 (vanilla `BaseHubMission.java:1219`).
-- The IE accept rows copy vanilla `cpcBPPicked` / `cpcBPPickedBar` (`$option = contact_accept 0`, `FireBest DialogOptionSelected`, `Call $cpc_ref repSuccess`, `Call $cpc_ref addContacts`). A game update that changes those rows needs the copy checked.
+- The IE accept rows copy vanilla `cpcBPPicked` / `cpcBPPickedBar` and the generic `contact_accept` / `contact_acceptBar` rows (`contactMissionAcceptGeneric`, `...Bar`), split so the return runs last. A game update that changes those rows needs the copy checked.
+- `BarCMD returnFromEvent` rebuilds the dialog's memory map without the contact (`BarCMD.java:103-120`), so nothing may read `$cpc_ref` after it.
 - Another mod with a higher scored `CPCBlueprintsPicked` row wins over IE; the Express option is then missing and the order goes through as vanilla.
 - Shadowyards classes are imported at compile time (`ResourceCondition.java:14` to `16`); guarded by `isModEnabled("shadow_ships")`. See [Compatibility](COMPATIBILITY.md).
 - `RelicBuildInPatch` and `RelicBuildInCounterPatch` target a readable class and its named inner class in an obfuscated package, every target there is inferred; recheck after a game update. Only `isPermMode`, `getAddedPermaMods` and `getAddedSModdedBuiltIns` are called directly (stable descriptors); `getRefitPanel`, `getMember` and `getChildrenCopy` go through PatchLib reflection. The toggle layout assumes vanilla's widget layout (`ModPickerDialogV3.java:1114-1125` in the knowledge skill).

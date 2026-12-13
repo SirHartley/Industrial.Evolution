@@ -26,6 +26,7 @@ public class ShuttleDogfight {
     private static final float SLOT_SIDE = 10f;
     private static final float LAUNCH_TIME = 1.5f;
     private static final float LOOP_TIME = 2.5f;
+    private static final float BASE_PAD_DEPTH = 0.6f;
     private static final float GUN_RANGE = 300f;
     private static final float GUN_CONE = 20f;
     private static final float GUN_SPREAD = 0.5f;
@@ -177,20 +178,28 @@ public class ShuttleDogfight {
 
     private void launch(int side, float amount) {
         launchTimer[side] -= amount;
-        if (launchTimer[side] > 0f || wantedGroups[side] <= 0) return;
+        int wanted = wantedGroups[side];
+        for (DogfightFleet fleet : sides[side]) if (fleet.alive) wanted += fleet.baseGroups;
+        if (launchTimer[side] > 0f || wanted <= 0) return;
 
         int alive = 0;
         int craft = 0;
-        for (DogfightGroup group : groups) if (group.side == side && group.isAlive()) alive++;
+        for (DogfightGroup group : groups) if (group.side == side && group.isAlive() && !group.members.get(0).home.isBase()) alive++;
         for (Dogfighter fighter : fighters) if (fighter.side == side && !fighter.isDone()) craft++;
-        if (alive >= wantedGroups[side] || craft >= MAX_PER_SIDE) return;
+        if (craft >= MAX_PER_SIDE) return;
 
-        launchTimer[side] = LAUNCH_SPREAD / wantedGroups[side] * (0.5f + random.nextFloat());
-        DogfightFleet fleet = pickLaunchFleet(side);
+        // a base short of its groups launches before the fleets
+        DogfightFleet fleet = pickLaunchBase(side);
+        if (fleet == null && alive >= wantedGroups[side]) return;
+
+        launchTimer[side] = LAUNCH_SPREAD / wanted * (0.5f + random.nextFloat());
+        if (fleet == null) fleet = pickLaunchFleet(side);
         if (fleet == null) return;
 
         WingType wing = fleet.wings.get(random.nextInt(fleet.wings.size()));
         WingType.Role role = wing.role();
+        // a base's support wing would stay at its planet
+        if (fleet.isBase() && role == WingType.Role.SUPPORT) role = WingType.Role.ESCORT;
         if (role != WingType.Role.STRIKE && !hasBombers(side) && launchedGroups[side] % 3 == 2) role = WingType.Role.STRIKE;
         launchedGroups[side]++;
 
@@ -198,7 +207,8 @@ public class ShuttleDogfight {
         int size = Math.min(MAX_PER_SIDE - craft, roll < 0.4f ? 1 : roll < 0.75f ? 2 : 3);
         DogfightGroup group = new DogfightGroup(side, role);
         float heading = Dogfighter.angleTo(fleet.loc, getEnemyCenter(side).x, getEnemyCenter(side).y) + (random.nextFloat() - 0.5f) * 60f;
-        Vector2f start = new Vector2f(fleet.loc.x + (random.nextFloat() - 0.5f) * fleet.radius, fleet.loc.y + (random.nextFloat() - 0.5f) * fleet.radius);
+        Vector2f start = fleet.isBase() ? getBasePad(fleet, heading)
+                : new Vector2f(fleet.loc.x + (random.nextFloat() - 0.5f) * fleet.radius, fleet.loc.y + (random.nextFloat() - 0.5f) * fleet.radius);
 
         for (int i = 0; i < size; i++) {
             Dogfighter fighter = new Dogfighter(wing, side, group, i, fleet, 2 + random.nextInt(2), random.nextFloat());
@@ -232,11 +242,29 @@ public class ShuttleDogfight {
         launchTimer[side] = Math.max(launchTimer[side], REPLACE_MIN + random.nextFloat() * (REPLACE_MAX - REPLACE_MIN));
     }
 
+    // the side of the base that faces the fight
+    private Vector2f getBasePad(DogfightFleet base, float heading) {
+        double angle = Math.toRadians(heading);
+        float depth = base.radius * BASE_PAD_DEPTH;
+        return new Vector2f(base.loc.x + (float) Math.cos(angle) * depth, base.loc.y + (float) Math.sin(angle) * depth);
+    }
+
+    private DogfightFleet pickLaunchBase(int side) {
+        for (DogfightFleet base : sides[side]) {
+            if (!base.isBase() || !base.alive || base.wings.isEmpty()) continue;
+
+            int out = 0;
+            for (DogfightGroup group : groups) if (group.isAlive() && group.members.get(0).home == base) out++;
+            if (out < base.baseGroups) return base;
+        }
+        return null;
+    }
+
     private DogfightFleet pickLaunchFleet(int side) {
         DogfightFleet picked = null;
         int seen = 0;
         for (DogfightFleet fleet : sides[side]) {
-            if (!fleet.alive || fleet.wings.isEmpty()) continue;
+            if (fleet.isBase() || !fleet.alive || fleet.wings.isEmpty()) continue;
             seen++;
             if (random.nextInt(seen) == 0) picked = fleet;
         }
@@ -252,7 +280,7 @@ public class ShuttleDogfight {
         Vector2f sum = new Vector2f();
         int count = 0;
         for (DogfightFleet fleet : sides[1 - side]) {
-            if (!fleet.alive) continue;
+            if (!fleet.alive || fleet.isBase()) continue;
             Vector2f.add(sum, fleet.loc, sum);
             count++;
         }
@@ -373,7 +401,7 @@ public class ShuttleDogfight {
 
     private boolean isNearOwnFleet(Dogfighter enemy, int side) {
         for (DogfightFleet fleet : sides[side]) {
-            if (!fleet.alive) continue;
+            if (!fleet.alive || fleet.isBase()) continue;
             float reach = fleet.radius + ESCORT_ZONE;
             if (Vector2f.sub(enemy.pos, fleet.loc, null).lengthSquared() <= reach * reach) return true;
         }
@@ -413,7 +441,8 @@ public class ShuttleDogfight {
         DogfightFleet best = null;
         float bestDist = Float.MAX_VALUE;
         for (DogfightFleet fleet : sides[side]) {
-            if (!fleet.alive) continue;
+            // a base is never attacked
+            if (!fleet.alive || fleet.isBase()) continue;
             float dist = Vector2f.sub(fleet.loc, fighter.pos, null).lengthSquared();
             if (dist < bestDist) {
                 bestDist = dist;
@@ -491,7 +520,7 @@ public class ShuttleDogfight {
                 Vector2f home = fighter.home.loc;
                 fighter.desired = Dogfighter.angleTo(fighter.pos, home.x, home.y);
                 float dist = Vector2f.sub(home, fighter.pos, null).length();
-                fighter.throttle = dist < 80f ? Dogfighter.MIN_THROTTLE : 1f;
+                fighter.throttle = dist < 80f + (fighter.home.isBase() ? fighter.home.radius : 0f) ? Dogfighter.MIN_THROTTLE : 1f;
                 if (!fighter.home.alive) fighter.dieDelay = Math.max(fighter.dieDelay, 0f);
             }
             case REFUGE -> {

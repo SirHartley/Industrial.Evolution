@@ -33,7 +33,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import static indevo.industries.artillery.entities.WatchtowerEntityPlugin.MEM_SENSOR_LOCK_ACTIVE;
@@ -61,6 +60,9 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
     public static final String TYPE_KEY = "$IndEvo_ArtilleryType";
     public static final String ARTILLERY_KEY = "$IndEvo_ArtilleryStation";
     public static final String SCRIPT_KEY = "$IndEvo_ArtilleryStationScript";
+    // every other type weighs 1
+    public static final float SINGULARITY_WEIGHT = 0.2f;
+    public static final float SINGULARITY_WEIGHT_BLACK_HOLE = 4f;
 
     protected CampaignFleetAPI stationFleet = null;
     protected SectorEntityToken stationEntity = null;
@@ -170,12 +172,23 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
         }
 
         for (CampaignFleetAPI fleet : primaryEntity.getContainingLocation().getFleets()) {
-            if (fleet.isStationMode() && !fleet.getFaction().isPlayerFaction() && !fleet.getTags().contains(Ids.TAG_ARTILLERY_STATION_FLEET)) {
+            if (fleet.isStationMode() && !fleet.getFaction().isPlayerFaction() && !isArtilleryFleet(fleet)) {
                 return fleet.getFaction().getId();
             }
         }
 
         return null;
+    }
+
+    // industry fleets carry the tag, derelict ones only this script as listener (no tag in older saves)
+    public static boolean isArtilleryFleet(CampaignFleetAPI fleet) {
+        if (fleet.hasTag(Ids.TAG_ARTILLERY_STATION_FLEET)) return true;
+
+        for (FleetEventListener listener : fleet.getEventListeners()) {
+            if (listener instanceof ArtilleryStationScript) return true;
+        }
+
+        return false;
     }
 
     // called on the player's jump in, so a station never turns derelict in front of the player
@@ -363,9 +376,37 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
 
     public void setType() {
         MarketAPI market = primaryEntity.getMarket();
+        StarSystemAPI system = primaryEntity.getStarSystem();
+        float singularity = hasBlackHole(system) ? SINGULARITY_WEIGHT_BLACK_HOLE : SINGULARITY_WEIGHT;
+        boolean missile = hasRemnantStation(system);
+
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>();
-        picker.addAll(Arrays.asList("mortar", "railgun", "missile"));
+        for (String type : ArtilleryStationEntityPlugin.ENABLED_TYPES) {
+            if (ArtilleryStationEntityPlugin.TYPE_MISSILE.equals(type) && !missile) continue;
+            picker.add(type, ArtilleryStationEntityPlugin.TYPE_SINGULARITY.equals(type) ? singularity : 1f);
+        }
+
         market.getMemoryWithoutUpdate().set(TYPE_KEY, picker.pick());
+    }
+
+    public static boolean hasRemnantStation(StarSystemAPI system) {
+        if (system == null) return false;
+
+        for (CampaignFleetAPI fleet : system.getFleets()) {
+            if (fleet.isStationMode() && Factions.REMNANTS.equals(fleet.getFaction().getId()) && !isArtilleryFleet(fleet)) return true;
+        }
+
+        return false;
+    }
+
+    private static boolean hasBlackHole(StarSystemAPI system) {
+        if (system == null) return false;
+
+        for (PlanetAPI star : new PlanetAPI[]{system.getStar(), system.getSecondary(), system.getTertiary()}) {
+            if (star != null && star.isBlackHole()) return true;
+        }
+
+        return false;
     }
 
     protected void applyCRToStation() {
@@ -391,7 +432,7 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
         }
     }
 
-    protected void removeStationEntityAndFleetIfNeeded() {
+    public void removeStationEntityAndFleetIfNeeded() {
         if (stationEntity != null) {
 
             MarketAPI market = primaryEntity.getMarket();

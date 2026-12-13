@@ -1,0 +1,6 @@
+id,name,description,stageWeight,iconData,tags,rewards,plugin,modID
+IndEvo_singularity_artillery,Captive Horizon,"The Domain artillery stations guarding the Sector's hypershunts carry a projector of almost arcane make instead of a conventional turret. It forces reality apart, tearing open a black hole to pull in anything in reach.
+
+The Abyssal Studies Department has been working through the sensor logs from our last encounter with one. The projector draws more power in a few seconds than a colony grid supplies. This may be why the Domain planners placed the stations close to hypershunts when laying out the defences of the Sector at large.
+
+Tenebrium Cells can deliver that kind of power. Our scientists want to rebuild a projector from Relic Components and run it on the cells. Any of our colonies with a Domain Artillery Station could then field one.","IndEvo_singularity_stage_1:20,IndEvo_singularity_stage_2:20",aotd_tenebrium:ITEM:250,"industry,shroud,dangerous",IndEvo_Artillery_singularity:INDUSTRY:1,indevo.industries.compatibility.AotdSingularityProject,IndEvo

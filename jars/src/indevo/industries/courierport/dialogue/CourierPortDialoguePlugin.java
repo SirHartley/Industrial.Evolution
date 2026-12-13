@@ -99,7 +99,7 @@ public class CourierPortDialoguePlugin extends BaseCommandPlugin implements Inte
 
         dialog.setPromptText("");
         dialog.getOptionPanel().clearOptions();
-        dialog.hideVisualPanel();
+        dialog.getVisualPanel().fadeVisualOut();
         dialog.hideTextPanel();
         showPanel();
     }
@@ -144,8 +144,8 @@ public class CourierPortDialoguePlugin extends BaseCommandPlugin implements Inte
 
         dialog.setPlugin(originalPlugin);
         dialog.showTextPanel();
-        dialog.showVisualPanel();
         dialog.getTextPanel().clear();
+        dialog.setPromptText("You decide to...");
 
         new ShowDefaultVisual().execute(null, dialog, Misc.tokenize(""), memoryMap);
         if (entity != null && entity.getTags().contains(Tags.COMM_RELAY)) {

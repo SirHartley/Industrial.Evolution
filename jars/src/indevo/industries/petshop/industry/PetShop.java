@@ -65,7 +65,7 @@ public class PetShop extends BaseIndustry implements EconomyTickListener {
 
     public float petStorageCostMult = 1f;
     private List<PetBrood> broods = new ArrayList<>();
-    // this month's adoption offers at an NPC center, not registered until adopted; null until the next look
+    // this month's adoption offers, not registered until adopted; null until the next look
     private ArrayList<Pet> offers = null;
 
     public void store(Pet pet) {
@@ -312,7 +312,7 @@ public class PetShop extends BaseIndustry implements EconomyTickListener {
     }
 
     public boolean hasAdoption() {
-        return isFunctional() && !ownedByPlayer();
+        return isFunctional();
     }
 
     public List<Pet> getOffers() {
@@ -410,7 +410,7 @@ public class PetShop extends BaseIndustry implements EconomyTickListener {
 
     @Override
     public void reportEconomyMonthEnd() {
-        if (!ownedByPlayer()) offers = null;
+        offers = null;
     }
 
     @Override

@@ -90,7 +90,7 @@ Each industry here is one class with its CSV row and an enable setting of the sa
 
 ### Supercomputer (`IndEvo_SupCom`)
 
-- Extends `SharedSubmarketUser`; only AI core commodities are legal in the shared storage (`Supercomputer.java:608`).
+- Extends `SharedSubmarketUser`; only AI core commodities are legal in the shared storage (`Supercomputer.java:612`).
 - `onNewDay` (`:317`): `getNextCore` moves the installed core into `lastApplied`; after `getCoreUseTimes(core)` days (runtime setting times `runtimeMult`; a modded core runs as long as a gamma core) it takes the next core from the shared storage (same type first, then gamma, beta, alpha). Warning 30 days before, message when empty. AI markets get a fresh gamma core.
 - `getCurrentIncrease()`: very cold 0.20, cold 0.15, else 0.05; x1.2 with alpha; +0.1 (`SIMULATOR_BASE_INCREASE`) with the Simulation Engine.
 - `modifyAllMarketIncome()` (`:164`), keyed by `getModId()`, which `unapply()` also clears on every market in the system: sums all supercomputers in the system plus the distance scaled bonus of the nearest Simulation Engine supercomputer in another system within 12 LY; one source gives `1 + sum`, several give `1 + sum * 0.88^n`; applied as `getIncomeMult().modifyMult` on every same faction market in the system.
@@ -137,6 +137,7 @@ Vanilla `TradeCenter` runs unchanged with `IndEvo_CommerceBalanceChanges` off. W
 
 - `BaseIndustry.getModId()` is `"ind_" + id` (skill `api/impl/campaign/econ/impl/BaseIndustry.java:164`, `:266`). Code that unmodifies by the bare id misses the mod.
 - `BaseIndustry.applyAICoreModifiers` calls only the branch for the installed core (skill `BaseIndustry.java:246`); fields set by one branch are not reset by another.
+- Supercomputer tooltips also draw on a market without a primary entity (Vaults of Knowledge research previews, [AOTD](../core/COMPATIBILITY.md#ashes-of-the-domain)): `getApplicableSimulatorBonus` returns 0 without a star system and the station check reads the primary entity only when there is one.
 - Commerce hooks target vanilla `TradeCenter` and the item effect classes only, never `BaseIndustry` ([Patches](../ARCHITECTURE.md#patches)).
 - Both commerce `@Before` hooks skip the vanilla body on player markets with the setting on. Other mods' redirects inside those two bodies do not run there, and their later `@Before` hooks must check `isSkipOriginal()`; `@After` hooks still run.
 - The commerce alpha tariff uses `getModId(1)` (`ind_commerce_1`), the slot vanilla uses for the alpha income bonus; set and unset must use the same id.

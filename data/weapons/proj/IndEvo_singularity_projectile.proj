@@ -1,0 +1,16 @@
+{
+	"id":"IndEvo_singularity_projectile",
+	"specClass":"projectile",
+	"spawnType":"BALLISTIC",
+	"collisionClass":"NONE",
+	"collisionClassByFighter":"NONE",
+	"onFireEffect":"data.scripts.weapons.IndEvo_singularityOnFireEffect",
+	"length":10.0,
+	"width":10.0,
+	"fadeTime":0.1,
+	"fringeColor":[200,120,255,0],
+	"coreColor":[235,190,255,0],
+	"textureScrollSpeed":64.0,
+	"pixelsPerTexel":5.0,
+	"bulletSprite":"graphics/fx/IndEvo_arty_glow.png"
+}

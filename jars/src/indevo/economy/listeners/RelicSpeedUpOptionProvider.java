@@ -7,6 +7,7 @@ import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import indevo.economy.RelicSpeedUpTarget;
 import indevo.economy.plugins.RelicSpeedUpDialog;
+import indevo.utils.helper.RelicHelper;
 import indevo.utils.plugins.BaseSimpleBaseIndustryOptionProvider;
 
 public class RelicSpeedUpOptionProvider extends BaseSimpleBaseIndustryOptionProvider {
@@ -28,7 +29,7 @@ public class RelicSpeedUpOptionProvider extends BaseSimpleBaseIndustryOptionProv
 
     @Override
     public boolean optionEnabled(IndustryOptionData opt) {
-        return RelicSpeedUpDialog.isAvailable((RelicSpeedUpTarget) opt.ind);
+        return RelicSpeedUpDialog.isAvailable((RelicSpeedUpTarget) opt.ind) && RelicHelper.isPresent(opt.ind.getMarket());
     }
 
     @Override

@@ -12,12 +12,12 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 
 | File | Owner / role |
 |---|---|
-| `indevo/config/Setting.java` | One constant per LunaLib field (167): `id`, `type` (`BOOLEAN`, `INT`, `DOUBLE`, `RADIO`), `fallback`, `min`, `max`, `block`, `apply` (`LIVE`, `NEW_GAME`), `choices`; `Choice` (a radio option); `sanitize`, `byId`, reads `enabled()`, `value()`, `intValue()`, `choice()` |
+| `indevo/config/Setting.java` | One constant per LunaLib field (171): `id`, `type` (`BOOLEAN`, `INT`, `DOUBLE`, `RADIO`), `fallback`, `min`, `max`, `block`, `apply` (`LIVE`, `NEW_GAME`), `choices`; `Choice` (a radio option); `sanitize`, `byId`, reads `enabled()`, `value()`, `intValue()`, `choice()` |
 | `indevo/config/PlayerSettings.java` | Cache: `install`, `reload`, LunaLib listener, write back, `set`, `applyCampaignSettings` |
 | `data/config/LunaSettings.csv` | LunaLib fields: id, label, type, default, help text (`fieldDescription`), bounds, tab |
 | `indevo/tools/SettingsChecks.java` | Build gate checks of the CSV against `Setting` ([Settings checks](#settings-checks)); never shipped |
 | `data/config/LunaSettingsConfig.json` | LunaLib mod entry: settings menu icon `graphics/icons/IndEvo.png` |
-| `data/config/settings.json` | Non-player config, sprite keys, `ruleCommandPackages`, `designTypeColors` |
+| `data/config/settings.json` | Non-player config, sprite keys, `ruleCommandPackages`, `designTypeColors`, combat `plugins` |
 | `data/config/indEvo/*.csv` | Whitelists and blacklists, one `id` column each; `shuttle_traffic.csv` is a data table owned by [Shuttle traffic](SHUTTLE_TRAFFIC.md) |
 | `indevo/utils/helper/MiscIE.java:509` | `getCSVSetFromMemory(path)`: loads and caches a whitelist |
 | `indevo/ids/Ids.java` | Whitelist path constants (`EMBASSY_LIST` and so on) read from `settings.json` at class init |
@@ -26,9 +26,9 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 
 | Tab | Fields | Content |
 |---|---|---|
-| Quick Settings | 12 | Content: the content switches `IndEvo_block_industries`, `IndEvo_block_consumables`, `IndEvo_Enable_Derelicts`, `IndEvo_Enable_Artillery`, `IndEvo_Enable_minefields`, `IndEvo_meteor_enabled`, `IndEvo_pets`; General: commerce balance changes, ship picker rows, shuttle traffic |
+| Quick Settings | 13 | Content: the content switches `IndEvo_block_industries`, `IndEvo_block_consumables`, `IndEvo_Enable_Derelicts`, `IndEvo_Enable_Artillery`, `IndEvo_Enable_minefields`, `IndEvo_meteor_enabled`, `IndEvo_pets`; General: commerce balance changes, ship picker rows, shuttle traffic, shuttle trail opacity |
 | Exploration & Items | 18 | Salvage specials, derelict stations and their amount, automated shipyard amount, relic components, `IndEvo_consumables_*`, `IndEvo_petLineDays`, `IndEvo_petMotion`, `IndEvo_petBarks`, `IndEvo_petLongevityCycles` |
-| Fog & Meteors | 21 | Fog: `IndEvo_fog_weather` (radio: off or a fidelity), `IndEvo_fog_sensorContacts`; Meteor Swarms: `IndEvo_meteor_*` spawn chance and tuning, rogue asteroid chance |
+| Fog & Meteors | 23 | Fog: `IndEvo_fog_weather` (radio: off or a fidelity), `IndEvo_fog_sensorContacts`, `IndEvo_fog_widescreen`, `IndEvo_fog_stableNoise`; Meteor Swarms: `IndEvo_meteor_*` spawn chance and tuning, rogue asteroid chance |
 | Minefields | 10 | `IndEvo_Minefield_*` |
 | Artillery | 32 | `IndEvo_Artillery_*` spawn chance and tuning, watchtower, vision type weights, lighthouse beams, drone net, fleet detection lights |
 | Industries | 26 | One enable toggle per industry (`IndEvo_AdManuf`, `IndEvo_embassy`, ...), governance, world wonders |
@@ -82,6 +82,7 @@ if (!Setting.EMBASSY.enabled()) return;
 | `oldstory_csv_path` | Survey story CSV path | [Survey stories](../exploration/SURVEY_STORIES.md) |
 | `IndEvo_ToggleMagicRandomSelector` | Debug switch for hull forge random picks | `indevo/industries/derelicts/industry/HullForge.java:279` |
 | `ruleCommandPackages` | Packages the rules engine searches for IE rule commands | [Rule commands](../dialogue/RULE_COMMANDS.md) |
+| `plugins` | Every frame combat plugins created for every battle (`IndEvo_plasmaFireCombat`) | Vanilla, see [Artillery](../industries/ARTILLERY.md#plasma-fire) |
 | `designTypeColors` | Colors for IE design types (Experimental, Consumable, Cryochamber) | Vanilla |
 | `graphics` | Sprite keys under `IndEvo` and feature categories | Callers via `Global.getSettings().getSprite(category, key)` |
 

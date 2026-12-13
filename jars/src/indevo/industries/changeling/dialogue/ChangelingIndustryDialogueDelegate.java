@@ -259,7 +259,7 @@ public class ChangelingIndustryDialogueDelegate extends BaseCustomDialogDelegate
         float room = y + maxH - fy - LORE_GAP;
         int lines = Math.max(1, (int) Math.floor((room + 1f) / Ui.wrapHeight("Ag", Ui.INS15, half)));
         String lore = Ui.lines(o.lore, Ui.INS15, half, lines);
-        LabelAPI label = Ui.wrap(p, 0f, fy + LORE_GAP, half, lore, Ui.gray());
+        LabelAPI label = Ui.wrap(p, 0f, fy + LORE_GAP, half, lore, Ui.text());
         if (!lore.equals(o.lore)) Ui.tooltip(p, label, null, o.lore);
 
         EffectLines.draw(p, rx, top, half, o.effects);

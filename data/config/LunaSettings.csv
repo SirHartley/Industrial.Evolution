@@ -11,6 +11,7 @@ IndEvo_header1,General,Header,General,,,,,Quick Settings
 IndEvo_CommerceBalanceChanges,[General] Commerce Adjustments,Boolean,TRUE,,"Limit Commerce to one per faction per system, reduce its improvement bonus, and replace the player alpha core income bonus with a 25%% tariff reduction. Disable to restore vanilla Commerce; re-docking may be needed. Default on.",,,Quick Settings
 IndEvo_shipPickerRowCount,[General] Ship Picker Row Count,Int,8,,Ships per row in most ship selection dialogs. Default 8.,1,100,Quick Settings
 IndEvo_shuttleTraffic,[General] Shuttle Traffic,Int,80,,Most small craft in flight in your current system. Craft that serve fleets fly on top: up to a quarter of this. Visual only. 0 turns shuttle traffic and escape pods off. Default 80.,0,120,Quick Settings
+IndEvo_shuttleTrailAlpha,[General] Shuttle Trail Opacity,Double,2,,"Opacity of the trails behind shuttle traffic craft, as a multiplier. 0 hides them. Visual only. Default 2.",0,4,Quick Settings
 ,,,,,,,,
 IndEvo_header3,Exploration,Header,Exploration,,,,,Exploration & Items
 IndEvo_SpecialApplicationChance,[Exploration] Special Event Application Chance,Double,0.9,,Chance to attempt adding a salvage event to an eligible entity. The event roll can still yield nothing. Default 0.9. Needs a new game.,0,1,Exploration & Items
@@ -38,6 +39,8 @@ IndEvo_petLongevityCycles,[Pets] Cycles per Longevity Syringe,Int,2,,"Cycles of 
 IndEvo_header_fog,Fog,Header,Fog,,,,,Fog & Meteors
 IndEvo_fog_weather,[Fog] Fog Weather,Radio,Default Fidelity,"Off,High Fidelity,Default Fidelity,Low Fidelity","Fog rolls into systems near you: sometimes a whole system for about a month, sometimes a local bank for several months. Sensors are nearly useless inside. Off stops new fog, fog that already exists runs out. High Fidelity draws fog at full resolution, Default Fidelity at half, Low Fidelity at a quarter and moves it less often, for weak graphics chips. Default: Default Fidelity.",,,Fog & Meteors
 IndEvo_fog_sensorContacts,[Fog] Sensor Contacts,Boolean,FALSE,,"Show fleets in fog as unidentified sensor contacts from further out. They are still only identified up close. Default off.",,,Fog & Meteors
+IndEvo_fog_widescreen,[Fog] Widescreen Support,Boolean,FALSE,,"Increases the fog draw distance to account for widescreen resolutions. This comes at a heavy performance impact. Set fog fidelity to ""low"" if you experience frame drops. Default off.",,,Fog & Meteors
+IndEvo_fog_stableNoise,[Fog] Driver Compatibility,Boolean,FALSE,,"Fixes fog drawn as flat grey sheets with hard folds on some graphics drivers, mostly Intel. The fog forms a different pattern. Default off.",,,Fog & Meteors
 IndEvo_header_meteor,Meteor Swarms,Header,Meteor Swarms,,,,,Fog & Meteors
 IndEvo_meteor_baseChancePerEconomyTick,[Meteor Swarms] Spawn Chance,Double,0.02,,"Meteor shower chance per economy tick. 0.02 = 2%% per tick, with 10 ticks per month. Default 0.02.",0.001,0.1,Fog & Meteors
 IndEvo_meteor_immediateMode,[Meteor Swarms] Immediate Mode,Boolean,FALSE,,"Spawn meteor showers immediately, without an advance intel warning. Default off.",,,Fog & Meteors

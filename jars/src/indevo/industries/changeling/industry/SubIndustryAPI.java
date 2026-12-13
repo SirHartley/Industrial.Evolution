@@ -21,6 +21,9 @@ public interface SubIndustryAPI {
 
     void unapply();
 
+    // runs after apply(), once the host has copied the market's income and upkeep mult again
+    void applyAfterIncome();
+
     void preApplyToOther(Industry ind);
 
     void applyToOther(Industry ind);

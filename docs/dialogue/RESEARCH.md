@@ -14,7 +14,7 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 |---|---|
 | `indevo/dialogue/research/ResearchProjectTemplateRepo.java` | `RESEARCH_PROJECTS` static map: every project as an anonymous `ResearchProject`. `getRandomForProj` (anti save scum randoms, `:589`), `getNumProjectsPlayerCanContribute` (`:606`). |
 | `dialogue/ResearchProject.java` | Abstract project: id, name, required points, repeatable. `getProgress()` lazily stores a `Progress` (points, redeemed, overflow) in sector memory (`:37`). `allowsOverflow()` is repeatable and overflow on (`:49`). `getRedeemRequirement()` and `getRedeemLore()` default to null, `onRedeem()` is an empty hook run after the reward is added. |
-| `ItemPatternProject.java` | One project per `AotdManager.PRODUCTION_ITEMS` entry (Ashes of the Domain), id `indevo_proj_pattern_<itemId>`, added to `RESEARCH_PROJECTS` in a loop. 200 points from relic components, Redeem consumes the item, `onRedeem` sets the AOTD unlock flag. `addCargoNote` adds the gray "Galatian Academy can work out how to build it" line to the item's cargo and codex tooltip (the six item effects call it) while VoK is on and the item is locked. |
+| `ItemPatternProject.java` | One project per `AotdManager.PRODUCTION_ITEMS` entry (Ashes of the Domain), id `indevo_proj_pattern_<itemId>`, added to `RESEARCH_PROJECTS` in a loop. 150 points from relic components, Redeem consumes the item, `onRedeem` sets the AOTD unlock flag. `addCargoNote` adds the gray "Galatian Academy can work out how to build it" line to the item's cargo and codex tooltip (the six item effects call it) while VoK is on and the item is locked. |
 | `dialogue/RedeemRequirement.java` | Item consumed on Redeem: id, `CargoItemType`, count. Name and sprite through `RequiredItem`, available count and `take(cargo)` (throws when short). |
 | `dialogue/ResearchProjectAPI.java` | `display`, `getRewards`, `getRequiredItems`, short and long desc. |
 | `dialogue/RequiredItem.java` | Accepted item: id, `CargoItemType`, points per unit. `matches`, `getQuantity(stack)` and `getPoints(stack)` decide which stacks count; static `getName` and `getSprite` per type, weapons use the turret sprite. |
@@ -31,6 +31,7 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 | `listeners/HasUniqueShipChecker.java` | Economy tick: a fleet variant with `ship_unique_signature` unlocks Morgana. |
 | `listeners/SlowShipInFleetChecker.java` | Economy tick: a member with base max burn <= 7 unlocks Sonic. |
 | `listeners/CorruptedNanoforgeChecker.java` | Economy tick: a `corrupted_nanoforge` in fleet cargo unlocks Reforge. |
+| `listeners/SingularityProjectChecker.java` | Economy tick: posts the Singularity intel once `isVisible()` turns true (sets `$IndEvo_SingularityProjectNotified`). `isVisible()`: VoK off, Singularity Artillery not unlocked, a Singularity station fired at the player (`ArtilleryStation.hasFiredAtPlayer`) and vanilla `$encounteredDweller` in player memory. |
 | `listeners/ItemPatternChecker.java` | Economy tick, VoK only: sets `$IndEvo_ItemPatternFound_<itemId>` once the item is in fleet cargo, player storage or installed on a player colony, and posts one intel per newly visible pattern project (`$IndEvo_ItemPatternNotified_<itemId>`). |
 | `listeners/HyperspaceTopoProgressChecker.java` | Economy tick: topography progress >= 100 posts the Prospector intel. |
 | `listeners/CamouflageRefitListener.java` | On closing a market, swaps `ship_unique_signature` and `IndEvo_ship_unique_signature` depending on whether the Camouflage Emitter is installed. |
@@ -45,11 +46,11 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 
 | Kind | Id / key | Where |
 |---|---|---|
-| Projects | `indevo_proj_morgana`, `_pulse`, `_sanic`, `_prospector`, `_navi`, `_snowblind`, `_spitfire`, `_eureka`, `_parallax`, `_keyhole`, `_revival` (Spyglass), `_mjolnir`, `_transistor`, `_reforge`, `_longevity` (Methuselah), `indevo_proj_pattern_<itemId>` (`PROJ_PATTERN_PREFIX`) | `indevo/ids/Ids.java:179` to `:194` |
+| Projects | `indevo_proj_morgana`, `_pulse`, `_sanic`, `_prospector`, `_navi`, `_snowblind`, `_spitfire`, `_eureka`, `_parallax`, `_keyhole`, `_revival` (Spyglass), `_mjolnir`, `_transistor`, `_reforge`, `_longevity` (Methuselah), `_singularity`, `indevo_proj_pattern_<itemId>` (`PROJ_PATTERN_PREFIX`) | `indevo/ids/Ids.java:179` to `:194` |
 | Hullmods | `IndEvo_augfield`, `IndEvo_CamouflageFieldEmitter` | `data/hullmods/hull_mods.csv:16`, `:17` |
 | Tag | `IndEvo_ship_unique_signature` (parked vanilla tag) | `CamouflageFieldEmitter.TAG_UNIQUE` |
 | Memory, sector | `$IndEvo_ResearchProgress_<id>` (`Progress`), `$IndEvo_ProjRand_<id>` (5 `Random`s) | `ResearchProject.java:39`, `ResearchProjectTemplateRepo.java:590` |
-| Memory, sector | `$IndEvo_HasFoundDoritoGun`, `$IndEvo_HasFoundAutopulse`, `$IndEvo_HasUniqueShipChecker`, `$IndEvo_SlowShipFleetCheckerDone`, `$IndEvo_HyperTopoCheckerDone`, `$IndEvo_HasHadCorruptedNanoforge` | unlock listeners |
+| Memory, sector | `$IndEvo_HasFoundDoritoGun`, `$IndEvo_HasFoundAutopulse`, `$IndEvo_HasUniqueShipChecker`, `$IndEvo_SlowShipFleetCheckerDone`, `$IndEvo_HyperTopoCheckerDone`, `$IndEvo_HasHadCorruptedNanoforge`, `$IndEvo_SingularityProjectNotified` | unlock listeners |
 | Memory, combat engine custom data | `$IndEvo_GlitcherOverlayAttached_<shipId>` | `CamouflageFieldEmitter.java:14` |
 | Settings | `IndEvo_pets` (Navi, Methuselah), `IndEvo_consumables_researchProject` (Mjolnir) | `data/config/LunaSettings.csv:10`, `:32`; read through `Setting` (see [Settings](../core/SETTINGS.md)) |
 | Sprite | `IndEvo` / `galatia_proj` | `data/config/settings.json:162` |
@@ -75,7 +76,8 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 | Mjolnir | 120 | yes | `IndEvo_consumables_researchProject` on | rare parts 1 | 5 rolls of `indEvo_missiles_always` |
 | Transistor | 80 | yes | always | rare parts 1 | 5 rolls of `indEvo_consumables_always` |
 | Reforge | 500 | no | `CorruptedNanoforgeChecker.isDone()` | rare parts 1; Redeem consumes 1 `corrupted_nanoforge` from fleet cargo | `pristine_nanoforge` |
-| Knockoff: <item> (6, `indevo_proj_pattern_<itemId>`) | 200 | no | VoK on, Domain Blueprint Standardization researched, item found (`ItemPatternChecker`), item not yet unlocked | rare parts 1; Redeem consumes 1 of the item from fleet cargo | no cargo; the item unlocks in AOTD colony item production ([Compatibility](../core/COMPATIBILITY.md)) |
+| Charybdis (`indevo_proj_singularity`) | 10 | no | `SingularityProjectChecker.isVisible()` (never with VoK, the black site project replaces it) | `shrouded_substrate` 1, `shrouded_lens` 5, `shrouded_thunderhead` 5, `shrouded_mantle` 8 | no cargo; `ArtilleryStation.unlock(singularity)` lets the player build Singularity Artillery ([Artillery](../industries/ARTILLERY.md#singularity-unlock)) |
+| Knockoff: <item> (6, `indevo_proj_pattern_<itemId>`) | 150 | no | VoK on, Domain Blueprint Standardization researched, item found (`ItemPatternChecker`), item not yet unlocked | rare parts 1; Redeem consumes 1 of the item from fleet cargo | no cargo; the item unlocks in AOTD colony item production ([Compatibility](../core/COMPATIBILITY.md)) |
 
 ## Registration and lifecycle
 
@@ -85,7 +87,7 @@ At `station_galatia_academy` the player opens a side panel with one card per vis
 | Class | How | Persists |
 |---|---|---|
 | `DoritoGunFoundChecker`, `HyperspaceTopoProgressChecker` | `addListener(x, true)`, deduped by class | transient |
-| `SlowShipInFleetChecker`, `CorruptedNanoforgeChecker` | `addListener(x, true)` deduped | transient |
+| `SlowShipInFleetChecker`, `CorruptedNanoforgeChecker`, `SingularityProjectChecker` | `addListener(x, true)` deduped | transient |
 | `ItemPatternChecker` | `addListener(x, true)` deduped, only with VoK | transient |
 | `AutopulseUseChecker`, `HasUniqueShipChecker` | `addListener(x)` deduped | saved |
 | `RefitUIOpenChecker` | `addTransientScript` deduped | transient |

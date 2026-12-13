@@ -7,17 +7,16 @@ import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Terrain;
 import com.fs.starfarer.api.impl.campaign.terrain.BaseTiledTerrain;
 import com.fs.starfarer.api.combat.ViewportAPI;
+import indevo.config.Setting;
 import indevo.exploration.fog.sim.FogGrid;
 import indevo.exploration.fog.sim.FogNoise;
+import indevo.utils.helper.ReducedTarget;
 import org.dark.shaders.util.ShaderLib;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GLContext;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.Color;
@@ -34,26 +33,38 @@ public final class FogRenderer {
     public static final float NEBULA_DARK = 0.28f;
     public static final float NEBULA_LIGHT = 0.9f;
     public static final float NEBULA_LIGHT_WHITE = 0.3f;
+    // border cells are held at the rest mask, the quad stops this many cells inside the window
+    public static final int EDGE_CELLS = 2;
     public static final int MAX_HOLES = 48;
     public static final int MAX_SUNS = 3;
     public static final int MAX_RINGS = 32;
     // railgun lanes drawn per pixel: x0, y0, x1, y1, age in seconds
     public static final int MAX_LANES = 8;
     public static final int LANE_STRIDE = 5;
+    // singularity warps: x, y, radius, wind, pull in bank local coordinates
+    public static final int MAX_WARPS = 4;
+    public static final int WARP_STRIDE = 5;
     // star icon colours are fully saturated, the light is that hue pulled this far to white
     public static final float SUN_WHITE = 0.35f;
     public static final float SUN_MIN_BRIGHTNESS = 0.5f;
-
+    // lattice texture of the stable noise path, the shader divides by the same size
+    public static final int NOISE_SIZE = 256;
+    private static final int NOISE_SEED = 7331;
+    private static final String STABLE_NOISE_DEFINE = "#define IE_STABLE_NOISE\n";
     private static final String VERTEX_PATH = "data/shaders/indevo_fogVertex.shader";
     private static final String FRAGMENT_PATH = "data/shaders/indevo_fogFragment.shader";
 
     // gl objects live for the whole application, shared by every fog
     private static boolean loaded = false;
+    private static boolean stableNoise = false;
     private static int program = 0;
     private static int texture = 0;
     private static int fxTexture = 0;
+    private static int sootTexture = 0;
+    private static int latticeTexture = 0;
     private static ByteBuffer pixels;
     private static ByteBuffer fxPixels;
+    private static ByteBuffer sootPixels;
     private static final FloatBuffer HOLES = BufferUtils.createFloatBuffer(MAX_HOLES * 3);
     private static final FloatBuffer SUNS = BufferUtils.createFloatBuffer(MAX_SUNS * 4);
     private static final FloatBuffer SUN_COLOURS = BufferUtils.createFloatBuffer(MAX_SUNS * 9);
@@ -62,20 +73,17 @@ public final class FogRenderer {
     private static final int[] RING_PICK = new int[MAX_RINGS];
     private static final FloatBuffer LANES = BufferUtils.createFloatBuffer(MAX_LANES * 4);
     private static final FloatBuffer LANE_PARAMS = BufferUtils.createFloatBuffer(MAX_LANES * 4);
+    private static final FloatBuffer WARPS = BufferUtils.createFloatBuffer(MAX_WARPS * 4);
+    private static final FloatBuffer WARP_PULLS = BufferUtils.createFloatBuffer(MAX_WARPS);
+    private static final IntBuffer ATTACHED = BufferUtils.createIntBuffer(2);
     private static int uAnchor, uGO, uGS, uTime, uCell, uAlpha, uTex, uHoles, uHN, uC0, uC1, uC2, uSun, uSunC, uSunN, uRing, uRingH, uRN;
-    private static int uFx, uFxOn, uLane, uLaneP, uLN;
+    private static int uFx, uFxOn, uLane, uLaneP, uLN, uSoot, uSootOn, uWarp, uWarpP, uWN, uNoise;
     private static FogGrid packedGrid;
     private static int packedVersion;
     private static FogGrid fxPackedGrid;
     private static int fxPackedVersion;
-
-    // offscreen target for a reduced resolution draw, made on first use
-    private static final int TARGET_UNCHECKED = -1, TARGET_NONE = 0, TARGET_CORE = 1, TARGET_EXT = 2;
-    private static int targetApi = TARGET_UNCHECKED;
-    private static int targetBuffer = 0;
-    private static int targetTexture = 0;
-    private static int targetWidth, targetHeight;
-    private static final IntBuffer VIEWPORT = BufferUtils.createIntBuffer(16);
+    private static FogGrid sootPackedGrid;
+    private static int sootPackedVersion;
 
     private FogRenderer() {
     }
@@ -124,11 +132,11 @@ public final class FogRenderer {
     }
 
     // suns: x, y, radius, light reach per star in bank local coordinates; sunColours: 9 floats per star
-    // lanes: LANE_STRIDE floats per railgun lane in bank local coordinates
+    // lanes: LANE_STRIDE floats per railgun lane, warps: WARP_STRIDE floats per singularity, both in bank local coordinates
     // divisor 1 draws at screen resolution, above 1 draws smaller when the gpu has framebuffers
     public static void render(FogGrid grid, Vector2f anchor, ViewportAPI viewport, float[] holes, int holeCount, float time, float[][] colours,
-                              float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount, int divisor) {
-        float inset = grid.cell * 2f;
+                              float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount, float[] warps, int warpCount, int divisor) {
+        float inset = grid.cell * EDGE_CELLS;
         float x0 = Math.max(anchor.x + grid.ox + inset, viewport.getLLX());
         float y0 = Math.max(anchor.y + grid.oy + inset, viewport.getLLY());
         float x1 = Math.min(anchor.x + grid.ox + grid.size - inset, viewport.getLLX() + viewport.getVisibleWidth());
@@ -137,11 +145,16 @@ public final class FogRenderer {
 
         load();
         if (program == 0) renderPlain(grid, anchor, viewport.getAlphaMult(), holes, holeCount, colours, x0, y0, x1, y1);
-        else renderShader(grid, anchor, viewport, holes, holeCount, time, colours, suns, sunCount, sunColours, lanes, laneCount, x0, y0, x1, y1, divisor);
+        else renderShader(grid, anchor, viewport, holes, holeCount, time, colours, suns, sunCount, sunColours, lanes, laneCount, warps, warpCount,
+                x0, y0, x1, y1, divisor);
     }
 
+    // IndEvo_fog_stableNoise is live: a change drops the program and builds the other variant
     private static void load() {
-        if (loaded) return;
+        boolean stable = Setting.FOG_STABLE_NOISE.enabled();
+        if (loaded && stable == stableNoise) return;
+        if (program != 0) deleteProgram(program);
+        program = 0;
         loaded = true;
         String vert, frag;
         try {
@@ -151,7 +164,9 @@ public final class FogRenderer {
             throw new IllegalStateException("IndEvo fog shader files missing", e);
         }
 
-        program = ShaderLib.loadShader(vert, frag);
+        stableNoise = stable;
+
+        program = ShaderLib.loadShader(vert, stable ? STABLE_NOISE_DEFINE + frag : frag);
         if (program == 0) {
             Global.getLogger(FogRenderer.class).warn("IndEvo fog shader did not compile, drawing plain fog");
             return;
@@ -180,6 +195,20 @@ public final class FogRenderer {
         uLane = GL20.glGetUniformLocation(program, "uLane");
         uLaneP = GL20.glGetUniformLocation(program, "uLaneP");
         uLN = GL20.glGetUniformLocation(program, "uLN");
+        uSoot = GL20.glGetUniformLocation(program, "uSoot");
+        uSootOn = GL20.glGetUniformLocation(program, "uSootOn");
+        uWarp = GL20.glGetUniformLocation(program, "uWarp");
+        uWarpP = GL20.glGetUniformLocation(program, "uWarpP");
+        uWN = GL20.glGetUniformLocation(program, "uWN");
+        uNoise = GL20.glGetUniformLocation(program, "uNoise");
+    }
+
+    // ShaderLib.loadShader keeps no handle to the shaders it attached
+    private static void deleteProgram(int id) {
+        ATTACHED.put(0, 0).put(1, 0);
+        GL20.glGetAttachedShaders(id, null, ATTACHED);
+        GL20.glDeleteProgram(id);
+        for (int i = 0; i < ATTACHED.capacity(); i++) GL20.glDeleteShader(ATTACHED.get(i));
     }
 
     private static int gridTexture() {
@@ -192,9 +221,22 @@ public final class FogRenderer {
         return id;
     }
 
+    private static int latticeTexture() {
+        int id = GL11.glGenTextures();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+        ByteBuffer texels = BufferUtils.createByteBuffer(NOISE_SIZE * NOISE_SIZE * 4);
+        FogNoise.packLattice(texels, NOISE_SIZE, NOISE_SEED);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, NOISE_SIZE, NOISE_SIZE, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, texels);
+        return id;
+    }
+
     private static void renderShader(FogGrid grid, Vector2f anchor, ViewportAPI viewport, float[] holes, int holeCount, float time,
                                      float[][] colours, float[] suns, int sunCount, float[] sunColours, float[] lanes, int laneCount,
-                                     float x0, float y0, float x1, float y1, int divisor) {
+                                     float[] warps, int warpCount, float x0, float y0, float x1, float y1, int divisor) {
         int n = grid.n;
         float alphaMult = viewport.getAlphaMult();
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -221,6 +263,32 @@ public final class FogRenderer {
                 fxPackedGrid = grid;
                 fxPackedVersion = grid.version;
             }
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+
+        // plasma soot, one byte per cell on unit 2, read only while there is any
+        boolean soot = grid.hasSoot();
+        if (soot) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            if (sootTexture == 0) sootTexture = gridTexture();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, sootTexture);
+            if (grid != sootPackedGrid || grid.version != sootPackedVersion) {
+                if (sootPixels == null || sootPixels.capacity() != n * n) sootPixels = BufferUtils.createByteBuffer(n * n);
+                grid.packSoot(sootPixels);
+                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_LUMINANCE8, n, n, 0, GL11.GL_LUMINANCE, GL11.GL_UNSIGNED_BYTE, sootPixels);
+                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+                sootPackedGrid = grid;
+                sootPackedVersion = grid.version;
+            }
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+
+        // noise lattice for the stable noise path on unit 3, made once
+        if (stableNoise) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE3);
+            if (latticeTexture == 0) latticeTexture = latticeTexture();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, latticeTexture);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
 
@@ -253,11 +321,15 @@ public final class FogRenderer {
         GL20.glUniform1i(uFx, 1);
         GL20.glUniform1f(uFxOn, fx ? 1f : 0f);
         putLanes(lanes, laneCount);
+        GL20.glUniform1i(uSoot, 2);
+        GL20.glUniform1f(uSootOn, soot ? 1f : 0f);
+        GL20.glUniform1i(uNoise, 3);
+        putWarps(warps, warpCount);
 
         // shader writes premultiplied colour
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        int screenBuffer = divisor > 1 ? beginTarget(divisor) : -1;
+        int screenBuffer = ReducedTarget.begin(divisor);
         quad(x0, y0, x1, y1);
         GL20.glUseProgram(0);
         if (fx) {
@@ -265,7 +337,17 @@ public final class FogRenderer {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
         }
-        if (screenBuffer >= 0) endTarget(screenBuffer, viewport, x0, y0, x1, y1);
+        if (soot) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+        if (stableNoise) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE3);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+        if (screenBuffer >= 0) ReducedTarget.end(screenBuffer, viewport, x0, y0, x1, y1);
 
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -278,97 +360,6 @@ public final class FogRenderer {
         GL11.glVertex2f(x1, y1);
         GL11.glVertex2f(x0, y1);
         GL11.glEnd();
-    }
-
-    // binds the small target with the same projection and a smaller gl viewport; returns the buffer to restore, -1 to draw full size
-    private static int beginTarget(int divisor) {
-        GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT);
-        int w = Math.max(1, VIEWPORT.get(2) / divisor), h = Math.max(1, VIEWPORT.get(3) / divisor);
-        if (!ensureTarget(w, h)) return -1;
-
-        // the game or graphicslib may be drawing into a framebuffer of its own
-        int screenBuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        GL11.glPushAttrib(GL11.GL_VIEWPORT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_ENABLE_BIT | GL11.GL_SCISSOR_BIT);
-        bindBuffer(targetBuffer);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        GL11.glViewport(0, 0, w, h);
-        GL11.glClearColor(0f, 0f, 0f, 0f);
-        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-        return screenBuffer;
-    }
-
-    // stretches the small target over the drawn area, texture coordinates from the viewport since the target holds the whole view
-    private static void endTarget(int screenBuffer, ViewportAPI viewport, float x0, float y0, float x1, float y1) {
-        bindBuffer(screenBuffer);
-        GL11.glPopAttrib();
-
-        float llx = viewport.getLLX(), lly = viewport.getLLY(), vw = viewport.getVisibleWidth(), vh = viewport.getVisibleHeight();
-        boolean textured = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetTexture);
-        GL11.glColor4f(1f, 1f, 1f, 1f);
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glTexCoord2f((x0 - llx) / vw, (y0 - lly) / vh);
-        GL11.glVertex2f(x0, y0);
-        GL11.glTexCoord2f((x1 - llx) / vw, (y0 - lly) / vh);
-        GL11.glVertex2f(x1, y0);
-        GL11.glTexCoord2f((x1 - llx) / vw, (y1 - lly) / vh);
-        GL11.glVertex2f(x1, y1);
-        GL11.glTexCoord2f((x0 - llx) / vw, (y1 - lly) / vh);
-        GL11.glVertex2f(x0, y1);
-        GL11.glEnd();
-        if (!textured) GL11.glDisable(GL11.GL_TEXTURE_2D);
-    }
-
-    // false when the gpu has no framebuffers or the buffer is incomplete, the caller then draws full size
-    private static boolean ensureTarget(int w, int h) {
-        if (targetApi == TARGET_UNCHECKED) {
-            if (GLContext.getCapabilities().OpenGL30) targetApi = TARGET_CORE;
-            else if (GLContext.getCapabilities().GL_EXT_framebuffer_object) targetApi = TARGET_EXT;
-            else {
-                targetApi = TARGET_NONE;
-                Global.getLogger(FogRenderer.class).warn("IndEvo fog: no framebuffer support, drawing fog at full resolution");
-            }
-        }
-        if (targetApi == TARGET_NONE) return false;
-        if (targetBuffer != 0 && targetWidth == w && targetHeight == h) return true;
-
-        if (targetTexture == 0) targetTexture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetTexture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-
-        int screenBuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        boolean complete;
-        if (targetApi == TARGET_CORE) {
-            if (targetBuffer == 0) targetBuffer = GL30.glGenFramebuffers();
-            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, targetBuffer);
-            GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, targetTexture, 0);
-            complete = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
-        } else {
-            if (targetBuffer == 0) targetBuffer = EXTFramebufferObject.glGenFramebuffersEXT();
-            EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, targetBuffer);
-            EXTFramebufferObject.glFramebufferTexture2DEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_COLOR_ATTACHMENT0_EXT,
-                    GL11.GL_TEXTURE_2D, targetTexture, 0);
-            complete = EXTFramebufferObject.glCheckFramebufferStatusEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT) == EXTFramebufferObject.GL_FRAMEBUFFER_COMPLETE_EXT;
-        }
-        bindBuffer(screenBuffer);
-        targetWidth = w;
-        targetHeight = h;
-        if (!complete) {
-            targetApi = TARGET_NONE;
-            Global.getLogger(FogRenderer.class).warn("IndEvo fog: framebuffer incomplete, drawing fog at full resolution");
-        }
-        return complete;
-    }
-
-    private static void bindBuffer(int buffer) {
-        if (targetApi == TARGET_CORE) GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, buffer);
-        else EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, buffer);
     }
 
     // the clear rings that touch the drawn area; over the limit the widest win
@@ -414,6 +405,21 @@ public final class FogRenderer {
         GL20.glUniform4(uLane, LANES);
         GL20.glUniform4(uLaneP, LANE_PARAMS);
         GL20.glUniform1f(uLN, count);
+    }
+
+    private static void putWarps(float[] warps, int warpCount) {
+        int count = Math.min(warpCount, MAX_WARPS);
+        WARPS.clear();
+        WARP_PULLS.clear();
+        for (int i = 0; i < MAX_WARPS; i++) {
+            for (int f = 0; f < 4; f++) WARPS.put(i < count ? warps[i * WARP_STRIDE + f] : 0f);
+            WARP_PULLS.put(i < count ? warps[i * WARP_STRIDE + 4] : 0f);
+        }
+        WARPS.flip();
+        WARP_PULLS.flip();
+        GL20.glUniform4(uWarp, WARPS);
+        GL20.glUniform1(uWarpP, WARP_PULLS);
+        GL20.glUniform1f(uWN, count);
     }
 
     private static void renderPlain(FogGrid grid, Vector2f anchor, float alphaMult, float[] holes, int holeCount,

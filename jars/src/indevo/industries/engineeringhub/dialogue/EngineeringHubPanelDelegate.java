@@ -209,7 +209,7 @@ public class EngineeringHubPanelDelegate extends BaseCustomDialogDelegate {
         float cw = w - UiScroll.GUTTER;
         int cost = hullmod == null ? 0 : RecoveredHullmods.getCost(hullmod.spec());
         int available = RelicHelper.getAvailable(market);
-        String reason = cost <= available ? null : "Not enough " + RelicHelper.getName() + ".";
+        String reason = RelicHelper.getBlockedReason(market, cost);
         // cost and Learn stay pinned at the bottom, the information and the lore above scroll
         float actionH = hullmod == null ? 0f : Ui.HEADING_H + 6f + UiData.COST_ROW_H + GAP + UiButtons.guardHeight(cw, BUTTON_H, reason);
         UiScroll.Column column = UiScroll.list(p, x, BODY_Y, w, hullmod == null ? h : h - actionH - 2f * GAP, view.scroll, EngineeringHubView.DETAIL);

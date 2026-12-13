@@ -27,7 +27,7 @@ SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0
 ...
 ```
 
-- Versions newest first. The newest heading is `<version> - UNRELEASED` while work collects for the next release; the released one is `<version> - CURRENT PUBLIC VERSION`; a test release ([RELEASE.md](RELEASE.md#test-releases)) is `<version> - BETA`, older ones carry the version alone. A full release after test releases gets one section with every change since the last public version, minus changes to features new in it; the beta sections stay.
+- Versions newest first. The newest heading is `<version> - UNRELEASED` while work collects for the next release; the released one is `<version> - CURRENT PUBLIC VERSION`; a test release ([RELEASE.md](RELEASE.md#test-releases)) is `<version> - BETA`, older ones carry the version alone. A full release after test releases gets one section with every change since the last public version, minus changes to features new in it; the beta sections stay. A save shim or migration gets no line: save compatibility is the save line.
 - The released version carries a save compatibility line below its heading (`SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0`). The user sets it at release; never write or change it unasked.
 - Open tasks and known issues live in `Changelog_todo`, not in `Changelog`.
 
@@ -35,7 +35,7 @@ SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0
 
 - Category headings are feature names as the player knows them, on their own line (`General` first, then `Museum`, `Relays`, `Minefields`, `Meteor Showers`, `Pets`, `Research Projects`). Reuse an existing category in the unreleased section before adding one.
 - Entries: one change per line, starting `Added - `, `Adjusted - `, `Fixed - ` or `Removed - `, in that order inside a category.
-- `Note - ` directly below an entry gives a limit or something the player must do (for example a new save).
+- `Note - ` directly below an entry gives only what the player must do to get the thing (`Note - Needs a Galatia Academy project to build`) or a limit they will hit (`Note - Squids from older saves don't have it`). No Note for spawn places, rare workarounds or edge cases.
 - Blank line between categories and between versions. No bullets, no Markdown.
 
 ## Wording
@@ -43,8 +43,9 @@ SAVE COMPATIBLE WITH 4.1 - NOT SAVE COMPATIBLE WITH 4.0
 The skill section has the forms and examples. The short version:
 
 - Under 80 characters, capital after the dash, no full stop on a one-clause line. No semicolons, no curly quotes, no hyphen as a dash.
+- Player words, not render or code terms (`twice as visible`, not `twice as opaque`). Say when an addition is visual only (`(no combat effect)`). Tooltip changes: `now shows more info`, not the list of rows.
 - In-game names (`Edict: Mandated Overtime`, `Courier Port`), never class names or the call chain. Cross-mod bugs name the mod (`(Nexerelin)`).
-- Added: name, colon, what it does. Adjusted: numbers as old `->` new with the unit, or a direction word. Removed: the thing, then the reason in parentheses.
+- Added: the name alone for new content of a kind the player knows (`Added - Plasma Artillery`), with no lines for its mechanics, spawns, combat version or effects. Otherwise name, colon, what it does. Adjusted: numbers as old `->` new with the unit, or a direction word. Removed: the thing, then the reason in parentheses.
 - Fixed, most used first: `X no longer Y`, `X now properly Y`, `Crash when ...`, or a short noun phrase.
 - Credits for real people only, in the user's forms (`(thanks, J2Greene)`, `(PR'd by abel1502, thank you!)`). A forum link to the bug report is fine.
 - The user's own lines stay verbatim, jokes and asides included. Agent lines carry no first person, jokes, caps or hedges.

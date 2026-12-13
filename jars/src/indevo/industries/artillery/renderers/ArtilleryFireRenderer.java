@@ -16,7 +16,7 @@ import java.util.Map;
 public class ArtilleryFireRenderer implements LunaCampaignRenderingPlugin {
 
     // above the station sprite, below fleets
-    private static final EnumSet<CampaignEngineLayers> LAYERS = EnumSet.of(CampaignEngineLayers.TERRAIN_7);
+    private static final EnumSet<CampaignEngineLayers> LAYERS = EnumSet.of(CampaignEngineLayers.BELOW_STATIONS, CampaignEngineLayers.TERRAIN_7);
     private static final float VIEWPORT_MARGIN = 400f;
 
     private final Map<SectorEntityToken, StationFireEffect> effects = new LinkedHashMap<>();
@@ -92,7 +92,8 @@ public class ArtilleryFireRenderer implements LunaCampaignRenderingPlugin {
             float alphaMult = viewport.getAlphaMult() * station.getSensorFaderBrightness() * station.getSensorContactFaderBrightness();
             if (alphaMult <= 0f) continue;
 
-            effect.render(alphaMult, smoke, glow, line);
+            if (layer == CampaignEngineLayers.BELOW_STATIONS) effect.renderBelow(alphaMult, glow);
+            else effect.render(alphaMult, smoke, glow, line);
         }
     }
 }

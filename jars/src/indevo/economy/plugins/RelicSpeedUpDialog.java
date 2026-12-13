@@ -57,6 +57,8 @@ public class RelicSpeedUpDialog extends RelicConfirmDialog {
             tooltip.addPara("Unavailable for another %s.", OPAD, Misc.getNegativeHighlightColor(), days + " " + getDayOrDays(days));
         } else if (!target.canSpeedUp()) {
             tooltip.addPara("Too few days left.", Misc.getNegativeHighlightColor(), OPAD);
+        } else if (!RelicHelper.isPresent(target.getMarket())) {
+            tooltip.addPara(RelicHelper.REMOTE_REASON, Misc.getNegativeHighlightColor(), OPAD);
         }
     }
 

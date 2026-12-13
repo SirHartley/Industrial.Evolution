@@ -23,8 +23,8 @@ public class ShippingCargoManager {
         SubmarketAPI fromSubmarket = contract.getFromSubmarket();
         SubmarketAPI toSubmaket = contract.getToSubmarket();
 
-        boolean canHoldShips = toSubmaket.getPlugin().showInFleetScreen() && toSubmaket.getPlugin().showInFleetScreen();
-        boolean canHoldCargo = toSubmaket.getPlugin().showInCargoScreen() && toSubmaket.getPlugin().showInCargoScreen();
+        boolean canHoldShips = fromSubmarket.getPlugin().showInFleetScreen() && toSubmaket.getPlugin().showInFleetScreen();
+        boolean canHoldCargo = fromSubmarket.getPlugin().showInCargoScreen() && toSubmaket.getPlugin().showInCargoScreen();
 
         CargoAPI fromSubmarketCargo = removeWhenFound ? fromSubmarket.getCargo() : MiscIE.getCargoCopy(fromSubmarket.getCargo());
         CargoAPI shippingCargo = Global.getFactory().createCargo(true);

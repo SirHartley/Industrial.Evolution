@@ -1264,7 +1264,7 @@ public class PetPlanner {
             List<PetDataRepo.Trait> talents = new ArrayList<>();
             List<PetDataRepo.Trait> bodies = new ArrayList<>();
             for (PetDataRepo.Trait trait : PetDataRepo.getTraits().values()) {
-                if (plan.wanted.containsKey(trait.id()) || !trait.isFlaw() && trait.weight() <= 0f) continue;
+                if (plan.wanted.containsKey(trait.id()) || !trait.isFlaw() && trait.weight() <= 0f || !trait.fits(plan.getData().id)) continue;
                 (trait.isTalent() ? talents : bodies).add(trait);
             }
             Comparator<PetDataRepo.Trait> order = Comparator.comparing((PetDataRepo.Trait t) -> !seen.contains(t.id()))

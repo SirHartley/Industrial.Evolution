@@ -3,6 +3,7 @@ package indevo.industries.assembler.industry;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import indevo.config.Setting;
+import indevo.utils.helper.MiscIE;
 
 public class VariableManufactory extends VariableAssembler {
 
@@ -39,6 +40,11 @@ public class VariableManufactory extends VariableAssembler {
     @Override
     protected float getLogIncrease() {
         return LOG_INCREASE;
+    }
+
+    @Override
+    public boolean isIndustry() {
+        return super.isIndustry() && !MiscIE.isOverIndustryLimitOnNpcMarket(market);
     }
 
     @Override
