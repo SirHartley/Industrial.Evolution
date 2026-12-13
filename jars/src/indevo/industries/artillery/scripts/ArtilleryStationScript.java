@@ -432,7 +432,7 @@ public class ArtilleryStationScript implements EveryFrameScript, FleetEventListe
         }
     }
 
-    protected void removeStationEntityAndFleetIfNeeded() {
+    public void removeStationEntityAndFleetIfNeeded() {
         if (stationEntity != null) {
 
             MarketAPI market = primaryEntity.getMarket();

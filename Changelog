@@ -21,6 +21,8 @@ Adjusted - Plasma Artillery: burn 15% -> 4% hull and CR per second
 Adjusted - Overlapping Plasma Artillery fires no longer stack
 Adjusted - Singularity Artillery station: fire effect centred, missile style vent
 Adjusted - Missile Artillery now only spawns in systems with a Remnant station (new game)
+Adjusted - Older saves get the new artillery types once on load
+Note - Unbeaten derelict stations reroll, Sindria gets Plasma Artillery, Hypershunts get Singularity Artillery
 Adjusted - Mortar and Railgun Artillery now ignore solar shielding
 Adjusted - Plasma Artillery burn and Singularity Artillery collapse now respect solar shielding
 Adjusted - Singularity Artillery: lock on to hole opening 4.2s -> 3.57s

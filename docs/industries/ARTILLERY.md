@@ -55,7 +55,8 @@ Some planets carry the `IndEvo_ArtilleryStationCondition` condition and a statio
 | `indevo/industries/artillery/rules/IndEvo_ArtilleryDefenderGen.java` | Helper (not a command): builds or reuses the defender fleet plus the station hull |
 | `indevo/industries/artillery/rules/IndEvo_DroneNest.java` | Rule command for the nest dialog: `destroy`, `salvage` (loot screen), `debris` |
 | `indevo/console/SpawnArtillery.java` | Console command `indevo_spawnArtillery <type> [vision]` for testing ([Console](../core/CONSOLE.md)) |
-| `indevo/industries/artillery/utils/ArtilleryStationPlacer.java` | New-game placement (derelict and core worlds), `addArtilleryToPlanet`, vision pick per system (`placeVision`, `hasVision`, `placeVision(system, factionId, type, random)` for a fixed type), watchtower, lighthouse, searchlight tower and drone net placement |
+| `indevo/industries/artillery/utils/ArtilleryStationPlacer.java` | New-game placement (derelict and core worlds, `placeHypershuntArtillery` for one Coronal Hypershunt system), `addArtilleryToPlanet`, vision pick per system (`placeVision`, `hasVision`, `placeVision(system, factionId, type, random)` for a fixed type), watchtower, lighthouse, searchlight tower and drone net placement |
+| `indevo/industries/artillery/saveshim/ArtilleryTypeSaveShim.java` | Temporary save shim, see [Type save shim](#type-save-shim). Delete the package with its `ModPlugin.onGameLoad` line |
 | `indevo/industries/artillery/hullmods/MagicInvisibator.java` | Hullmod `IndEvo_magicInvisibator`: hides the deco module ship and kills it on the first combat frame |
 
 Combat side, linked only: `data/scripts/weapons/IndEvo_targetingBeamEffect.java` (railgun `everyFrameEffect`), `IndEvo_mortarProjectileOnFireEffect.java`, `IndEvo_missileProjectileOnFireEffect.java`, `IndEvo_plasmaOnFireEffect.java`, `IndEvo_singularityOnFireEffect.java`, `ai/IndEvo_mortarProjectileAI.java`, `ai/IndEvo_missileProjectileAI.java`, `ai/IndEvo_concussiveProjectileAI.java`, `ai/IndEvo_dangerMineAI.java`, `combatEntities/IndEvo_CombatSlowFieldTerrain.java`, `combatEntities/IndEvo_ForcedOverload.java`, `combatEntities/IndEvo_ArtilleryCombatEffect.java` and its three subclasses, `combatEntities/IndEvo_DangerMines.java`. The AIs are picked in `ModPlugin.pickMissileAI`. See [Combat](../core/COMBAT.md).
@@ -96,6 +97,7 @@ Combat side, linked only: `data/scripts/weapons/IndEvo_targetingBeamEffect.java`
 | Hook | What |
 |---|---|
 | `ModPlugin.onNewGameAfterEconomyLoad` (`ModPlugin.java:288-289`) | `ArtilleryStationPlacer.placeDerelictArtilleries()`, then `placeCoreWorldArtilleries()`. Both guarded by sector memory, both skip if `IndEvo_Enable_Artillery` is off |
+| `ModPlugin.onGameLoad`, last line | `ArtilleryTypeSaveShim.run(newGame)`, temporary, once per save ([Type save shim](#type-save-shim)) |
 | `ModPlugin.setListenersIfNeeded` (`ModPlugin.java:480`) | `WatchtowerFactionResetListener.register()` (persistent listener, class-deduped) |
 | `ModPlugin.setListenersIfNeeded` (`ModPlugin.java:507`) | `DetectionRenderer.register()` (transient LunaLib renderer, guarded by `hasRendererOfClass`) |
 | `ModPlugin.setScriptsIfNeeded` (`ModPlugin.java:539`) | `EyeIndicatorScript.register()` (persistent sector script, guarded by `$IndEvo_EyeScript`) |
@@ -108,9 +110,9 @@ Combat side, linked only: `data/scripts/weapons/IndEvo_targetingBeamEffect.java`
 | `settings.json` `plugins` | `PlasmaFireCombatPlugin` (`IndEvo_plasmaFireCombat`), created by the engine for every battle |
 | CSV | industry plugin column, condition plugin, entity `pluginClass`, terrain `plugin`, hullmod class |
 
-Derelict placement chain: `placeDerelictArtilleries -> placeHypershuntArtilleries` (forced singularity stations), then the roll per system, skipping systems that already have artillery and presetting missile where `hasRemnantStation` holds `-> addArtilleryToPlanet(planet, false) -> new ArtilleryStationScript(market)` added to the planet and stored under `$IndEvo_ArtilleryStationScript` `-> placeVision` (once per system, see [Vision types](#vision-types-and-lighthouses)) `-> addCondition(IndEvo_ArtilleryStationCondition)` (`ArtilleryStationPlacer.addArtilleryToPlanet`).
+Derelict placement chain: `placeDerelictArtilleries -> placeHypershuntArtilleries -> placeHypershuntArtillery` per system (forced singularity stations), then the roll per system, skipping systems that already have artillery and presetting missile where `hasRemnantStation` holds `-> addArtilleryToPlanet(planet, false) -> new ArtilleryStationScript(market)` added to the planet and stored under `$IndEvo_ArtilleryStationScript` `-> placeVision` (once per system, see [Vision types](#vision-types-and-lighthouses)) `-> addCondition(IndEvo_ArtilleryStationCondition)` (`ArtilleryStationPlacer.addArtilleryToPlanet`).
 
-Core worlds (`ArtilleryStationPlacer.java:53-77`, only if `culann` exists): `eochu_bres` railgun with alpha core, `chicomoztoc` mortar, `kazeron` missile with gamma core, `sindria` plasma. Placement runs once per sector (`$IndEvo_placedArtilleries`), so a running save keeps the type it started with. Each gets `addArtilleryToPlanet(.., true)` (script starts destroyed) plus the industry.
+Core worlds (`ArtilleryStationPlacer.java:53-77`, only if `culann` exists): `eochu_bres` railgun with alpha core, `chicomoztoc` mortar, `kazeron` missile with gamma core, `sindria` plasma. Placement runs once per sector (`$IndEvo_placedArtilleries`); only the [type save shim](#type-save-shim) changes a running save (Sindria). Each gets `addArtilleryToPlanet(.., true)` (script starts destroyed) plus the industry.
 
 Industry chain: `ArtilleryStation.advance -> spawnStation` (first frame with no entity) `-> ArtilleryStationEntityPlugin.placeAtMarket(market, type, true) -> init -> entity.addScript(new CampaignAttackScript(entity, type))`.
 
@@ -211,11 +213,22 @@ Singularity collapse cloud (`SingularityField.startEther`, `renderEther`, look C
 
 ### Singularity unlock
 
-- Placement (`ArtilleryStationPlacer.placeHypershuntArtilleries`, new game only): every system tagged `has_coronal_tap` (vanilla `Tags.HAS_CORONAL_TAP`, two per sector) gets one singularity station on a random non-star planet with a condition-only market, outside the roll and the constellation cap. The type is preset in `$IndEvo_ArtilleryType`, so the remnant station rule (missile) does not apply there. A system without such a planet gets none and logs it.
+- Placement (`ArtilleryStationPlacer.placeHypershuntArtilleries`, new game, and the [type save shim](#type-save-shim) once on older saves): every system tagged `has_coronal_tap` (vanilla `Tags.HAS_CORONAL_TAP`, two per sector) gets one singularity station on a random non-star planet with a condition-only market, outside the roll and the constellation cap. The type is preset in `$IndEvo_ArtilleryType`, so the remnant station rule (missile) does not apply there. A system without such a planet gets none and logs it.
 - Encounter: `CampaignAttackScript.fireAtTarget` calls `ArtilleryStation.reportFiredAtPlayer(type)` on every shot at the player fleet.
 - Build gate: `ArtilleryStation.LOCKED_TYPES` (singularity) is buildable on a player market only after `ArtilleryStation.unlock(type)`; until then `isAvailableToBuild` and `showWhenUnavailable` are false, so the build menu hides it. NPC markets ignore the gate, like `AotdManager.isResearched`.
 - Unlock without VoK: Galatia project Charybdis ([Research](../dialogue/RESEARCH.md)), shown once a singularity station fired at the player and the player met the dwellers. Inputs are dweller drops.
 - Unlock with VoK: the black site project Captive Horizon, `IndEvo_singularity_artillery` (`AotdSingularityProject`, [AOTD](../core/COMPATIBILITY.md#ashes-of-the-domain)) replaces the Galatia project; the orbital artillery node no longer rewards Singularity Artillery.
+
+### Type save shim
+
+Temporary. `indevo/industries/artillery/saveshim/ArtilleryTypeSaveShim.java`, called once from the last line of `ModPlugin.onGameLoad`. Gives a save started before plasma and singularity artillery (or before the missile rule) the station types a new game would place. Nothing else references the package; delete it with the hook line and this section.
+
+- Once per save: sector memory `$IndEvo_artilleryTypeShimDone`. A new game sets it without running. Skipped, and retried on the next load, while `IndEvo_Enable_Artillery` is off or the sector never had the derelict placement (`$IndEvo_placedDerelictArtilleries`).
+- Old pool: the save counts as rolled on the old pool unless Sindria has `IndEvo_Artillery_plasma` or a station market holds `plasma` or `singularity` in `$IndEvo_ArtilleryType` (a 5.1.b beta save).
+- Sindria: a non-player Sindria with `IndEvo_Artillery_missile` swaps it for `IndEvo_Artillery_plasma`, AI core kept. The removed industry takes its station along (`ArtilleryStation.notifyBeingRemoved`), the new one spawns its own.
+- Derelict stations (alive, `ArtilleryStationScript.isDestroyed` false, condition-only market): Coronal Hypershunt system forces `singularity`, a Remnant station (`hasRemnantStation`) forces `missile`, else `ArtilleryStationScript.setType` rolls the new game pool. Outside the forced cases a station keeps its type on a save already on the new pool unless it is unset, `missile` or disabled. When the type changes, `removeStationEntityAndFleetIfNeeded` drops the station entity and fleet; the script spawns the new type on the player's next visit. Destroyed stations and colonized planets keep their type.
+- Hypershunt systems without artillery and without markets get a singularity station (`ArtilleryStationPlacer.placeHypershuntArtillery`), vision included. Systems with any market are skipped, so no hostile station appears next to a colony.
+- Save data: one sector memory flag, no new saved class. No XStream aliases.
 
 ### Seen state and watchtowers
 
@@ -351,6 +364,7 @@ Watchtowers carry the `objective` tag (`data/config/custom_entities.json`, entit
 | Collect Them All achievement | Lists the three old types only; hits by the new types are ignored (`Achievements.targets`) |
 | Plasma burn half resolution draw | Not seen in game, campaign or combat. Headless (`LAKE` as WebGL1, software GL): half resolution 3.8x cheaper; within 2/255 per pixel (99th percentile) of full size at zoom 1, 12/255 at zoom 3 where the finest flame grain softens. The single pass `FIRE` matched the old two passes within 1/255 |
 | Singularity collapse cloud | Shader only rendered headless (the game shader text compiled as WebGL1); timing, layer order against fleets, the bolts and the Low Fidelity puffs not seen in game. Every number is a mockup guess |
+| Type save shim | Temporary ([Type save shim](#type-save-shim)). Not run in game: old 5.1.a save, 5.1.b save and new game paths unchecked |
 | Concussive type | Disabled (not in `ENABLED_TYPES`), code and data kept. Combat AI ships often stay inside the blades despite the danger mines (smoke round 14), not fixed |
 | `Changelog_todo` | "Artillery station needs text to clarify colonization block when non-hostile"; "Artillery can pull IBB fleets into combat"; "Allow gate hauler to move arty"; "Eye-Bots with vision cones & missile interactions"; "Watchtowers buildable in stable loc"; "Make artillery follow some kinda stealth system"; "add roaming derelict fleets to uninhabited arty systems" |
 
