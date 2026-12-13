@@ -1,6 +1,7 @@
 --------------------------- Changelog -----------------------------
 5.1.d - UNRELEASED
 Meteor Showers
+Adjusted - Rogue asteroid dust trails now differ from rock to rock
 Removed - Dust trail on meteor shower rocks (rogue asteroids keep theirs)
 
 5.1.c - CURRENT PUBLIC VERSION
