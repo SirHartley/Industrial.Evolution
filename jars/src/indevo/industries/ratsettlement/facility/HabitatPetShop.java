@@ -23,6 +23,12 @@ public class HabitatPetShop extends PetShop {
         return true;
     }
 
+    // never a listener, so its offers would never change
+    @Override
+    public boolean hasAdoption() {
+        return false;
+    }
+
     @Override
     protected boolean isIrradiated() {
         MarketAPI market = planet.getMarket();
