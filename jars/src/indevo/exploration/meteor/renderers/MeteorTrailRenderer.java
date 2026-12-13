@@ -6,9 +6,9 @@ import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
-import indevo.exploration.meteor.MeteorSwarmManager;
 import indevo.exploration.meteor.entities.MeteorEntity;
 import indevo.exploration.meteor.movement.MeteorMovementModuleAPI;
+import indevo.exploration.meteor.rogue.RogueAsteroidSpawner;
 import indevo.utils.helper.CircularArc;
 import lunalib.lunaUtil.campaign.LunaCampaignRenderer;
 import lunalib.lunaUtil.campaign.LunaCampaignRenderingPlugin;
@@ -121,7 +121,7 @@ public class MeteorTrailRenderer implements LunaCampaignRenderingPlugin {
         if (current == null) return;
 
         Set<SectorEntityToken> seen = new HashSet<>();
-        for (SectorEntityToken rock : current.getEntitiesWithTag(MeteorSwarmManager.METEOR_TAG)) {
+        for (SectorEntityToken rock : current.getEntitiesWithTag(RogueAsteroidSpawner.TAG_ROGUE_ROCK)) {
             if (!(rock.getCustomPlugin() instanceof MeteorEntity meteor)) continue;
             seen.add(rock);
             if (!trails.containsKey(rock)) trails.put(rock, new Trail(rock, meteor));
