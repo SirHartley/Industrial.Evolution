@@ -1,5 +1,6 @@
 --------------------------- Changelog -----------------------------
-5.1.c - UNRELEASED
+5.1.c - CURRENT PUBLIC VERSION
+SAVE COMPATIBLE WITH 5.1 - NOT SAVE COMPATIBLE WITH 4.1
 General
 Added - Setting to adjust Shuttle Traffic trail opacity
 Added - Shuttle Traffic: picket wings of nearby markets now join battles on the campaign (no combat effect)
@@ -157,7 +158,7 @@ Adjusted - Animal Market tooltip now shows days to new stock, what it buys and w
 Fixed - Animal Market tooltip showing the same line twice
 Fixed - Scavenger pets no longer find colony items like Nanoforges
 
-5.1.a - CURRENT PUBLIC VERSION
+5.1.a
 NOT SAVE COMPATIBLE WITH 4.1
 
 General
