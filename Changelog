@@ -2,71 +2,92 @@
 5.1.c - UNRELEASED
 General
 Added - Setting to adjust Shuttle Traffic trail opacity
-Added - Shuttle Traffic: picket wings of nearby markets now join battles
-Adjusted - Shuttle Traffic trails now twice as opaque
+Added - Shuttle Traffic: picket wings of nearby markets now join battles on the campaign (no combat effect)
+Adjusted - Shuttle Traffic trails now twice as visible
 Adjusted - Shuttle Traffic: craft speeds and trails now vary more per craft
+Adjusted - Relic Express Delivery: offered after confirming a production order, can pay from storage
 Fixed - Shuttle Traffic no longer flies sideways between planets
-Artillery
-Added - Combat Plasma Artillery: muzzle flash, molten spray, smoke and recoil per shell
-Added - Combat Singularity Artillery: turret draws in fog, glows while it links and vents after
-Added - Combat Singularity Artillery: a ring per second closes on the target while it locks
-Added - Plasma Artillery fire is now Plasma Fire terrain, its burn shown in the terrain tooltip
-Added - Plasma Fire: battles inside it cut peak time and speed up CR loss, like a star corona
-Added - Plasma and Singularity Artillery sounds
-Adjusted - Combat Plasma Artillery: impact warning is now a thin ring and a reticule per cluster
-Adjusted - Combat Singularity Artillery: ships outside the horizon can now escape the pull
-Adjusted - Combat Singularity Artillery: stronger pull that also drags slow ships
-Adjusted - Combat Singularity Artillery: warning before the hole opens 4.2s -> 7s
-Adjusted - Plasma Artillery: burn 15% -> 4% hull and CR per second
-Adjusted - Overlapping Plasma Artillery fires no longer stack
-Adjusted - Singularity Artillery station: fire effect centred, missile style vent
-Adjusted - Missile Artillery now only spawns in systems with a Remnant station (new game)
-Adjusted - Older saves get the new artillery types once on load
-Note - Unbeaten derelict stations reroll, Sindria gets Plasma Artillery, Hypershunts get Singularity Artillery
-Adjusted - Mortar and Railgun Artillery now ignore solar shielding
-Adjusted - Plasma Artillery burn and Singularity Artillery collapse now respect solar shielding
-Adjusted - Singularity Artillery: lock on to hole opening 4.2s -> 3.57s
-Adjusted - Singularity Artillery collapse now implodes first, its bright ring shows the damage range
-Adjusted - Singularity Artillery: pull now as strong as a vanilla black hole (was 85%)
-Adjusted - Singularity Artillery: aims 8s -> 4.6s ahead of the target
-Adjusted - Plasma Artillery fire now draws at half resolution (faster)
-Note - High Fidelity Fog Weather keeps it at full resolution
-Fixed - Combat Singularity Artillery collapse now properly damages ships caught in the hole
-Note - Shields don't block the collapse inside the horizon
-Fixed - Singularity and blast effects no longer show a cut along a line to the left
-Fixed - Combat Plasma and Singularity Artillery shots now start at the turret muzzle
-Fixed - Combat Plasma and Singularity Artillery turrets now turn onto the shot path
-Fixed - Dashed Plasma and Singularity Artillery warning rings no longer change with zoom
-Fixed - Remnant Nexus bounties no longer target an Artillery station
-Note - Abandon a bounty that already targets an Artillery station
-Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base (again)
-Fixed - Plasma Artillery burn no longer strips armor in a second
-Fixed - Plasma Artillery fire no longer shakes the screen while it burns
+Fixed - Express Delivery now works for bar event custom production orders
+Fixed - Relic Component options now only work while docked at the colony, like AI cores
+Fixed - Planet picture no longer stretches after closing IE colony screens
+Fixed - "You decide to..." prompt missing after closing IE colony screens
+Fixed - Salvage Yards and Variable Manufactory no longer push NPC colonies over the industry limit (other mods)
 
 Academy
+Added - Marker on the portrait of mentored officers
 Fixed - Academy no longer blocks retrieving officers past the active duty limit (they join inactive)
+
+Artillery
+Added - Plasma Artillery
+Added - Singularity Artillery
+Note - Needs a Galatia Academy project to build (with AOTD a black site project)
+Added - Artillery blasts destroy meteors caught in them (on screen only)
+Added - Console command indevo_spawnArtillery (spawns an artillery station of any type)
+Adjusted - Sindria: Missile Artillery -> Plasma Artillery (new game)
+Adjusted - Missile Artillery now only spawns in systems with a Remnant station (new game)
+Adjusted - Mortar and Railgun Artillery now ignore solar shielding
+Fixed - NPC fleets now properly avoid artillery impact zones
+Fixed - Remnant Nexus bounties no longer target an Artillery station
+Fixed - Derelict artillery no longer keeps the faction of a destroyed station or base (again)
+
+Ashes of the Domain
+Added - Courier Port: can now ship to and from Research Facility and Exomatter Processing storage
+Adjusted - Project Knockoff: 200 -> 150 Relic Components
+Adjusted - IE research nodes: Relic Component costs cut by a third (max 90 -> 60)
+Adjusted - IE research nodes: one Research Databank less each
+Fixed - Crash when hovering or researching some IE techs in the research screen
+Fixed - Anchorage no longer gets industry slots from a Hypershunt Receiver
 
 Consumables
 Adjusted - CM-8 Hellstorm Missile now ignores solar shielding
+Fixed - CM-8 Hellstorm Missile now properly damages large fleets
+
+Courier Port
+Fixed - Contracts no longer take cargo from ship-only storages or ships from cargo-only storages
+
+Detachments
+Added - Console command indevo_detachment (list, recall, merge)
+Fixed - Detachments no longer get stuck in some modded systems
+
+Embassy
+Fixed - Ambassador item preview showing an invalid item error
+
+Fog
+Added - Widescreen Support setting: fog reaches the screen edge on ultrawide and 4K (default off)
+Added - Driver Compatibility setting: fixes grey, creased fog on some Intel GPUs (thanks, Genir!)
 
 Governments
+Adjusted - Change government dialog: description text is now white
 Fixed - Government income and upkeep effects now cover the colony's base income
 Note - Managed Democracy earns less than before, Corporate Governance more
 Fixed - Anchorage now takes the stability penalty for keeping industries
+Fixed - Anchorage can no longer be picked above colony size 3
 Fixed - Underworld Governance now properly earns export income from illegal goods
 Fixed - Forge World production budget now adds up over several Forge Worlds
 Fixed - Forge World without spaceport no longer skips its monthly ship roll
 Fixed - Rural Polity now boosts Ashes of the Domain farms and light industries
 Fixed - Hidden Arcology hazard rating now changes as soon as it is picked
-Fixed - Anchorage can no longer be picked above colony size 3
 Fixed - Corporate: military upkeep x3 now covers Patrol HQ and High Command
-Adjusted - Change government dialog: description text is now white
 
 Memorial
 Added - Dedications: honour a lost ship's crew, a dead pet or a lost colony
 
 Meteor Showers
 Added - Meteors and rogue asteroids now leave a faint dust trail
+Fixed - Meteors and rogue asteroids now pass over stations and planets
+
+Orbital Works
+Fixed - Relic Lattice Work no longer deletes AI core captains (Secrets of the Frontier warminds too)
+Fixed - Relic Lattice Work no longer accepts Nexerelin mercenary ships
+
+Pets
+Added - Codex: Pets category
+Added - Wake rider: Astral Squid talent, a favourite squid swims beside the fleet in systems
+Note - Squids from older saves don't have it
+Added - 47 new ambient lines across all pets
+Adjusted - Animal Market tooltip now shows more info
+Fixed - Animal Market tooltip duplicate lines
+Fixed - Scavenger pets no longer find colony items like Nanoforges
 
 5.1.b - BETA
 General
