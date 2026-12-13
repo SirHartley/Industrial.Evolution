@@ -1,9 +1,4 @@
 --------------------------- Changelog -----------------------------
-5.1.d - UNRELEASED
-Meteor Showers
-Adjusted - Rogue asteroid dust trails now differ from rock to rock
-Removed - Dust trail on meteor shower rocks (rogue asteroids keep theirs)
-
 5.1.c - CURRENT PUBLIC VERSION
 SAVE COMPATIBLE WITH 5.1 - NOT SAVE COMPATIBLE WITH 4.1
 General
@@ -79,7 +74,7 @@ Memorial
 Added - Dedications: honour a lost ship's crew, a dead pet or a lost colony
 
 Meteor Showers
-Added - Meteors and rogue asteroids now leave a faint dust trail
+Added - Rogue asteroids now leave a faint dust trail
 Fixed - Meteors and rogue asteroids now pass over stations and planets
 
 Orbital Works
