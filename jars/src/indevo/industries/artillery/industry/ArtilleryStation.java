@@ -586,13 +586,18 @@ public class ArtilleryStation extends BaseIndustry implements FleetEventListener
         }
 
         return market.hasCondition(ArtilleryStationCondition.ID) && canBuild && hasOrbital && Setting.ENABLE_ARTILLERY.enabled() && AotdManager.isResearched(this)
-                && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType()) && isUnlockedHere();
+                && isEnabledType() && isUnlockedHere();
     }
 
     @Override
     public boolean showWhenUnavailable() {
-        return super.showWhenUnavailable() && market.hasCondition(ArtilleryStationCondition.ID) && ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType())
+        return super.showWhenUnavailable() && market.hasCondition(ArtilleryStationCondition.ID) && isEnabledType()
                 && isUnlockedHere();
+    }
+
+    // the build menu only opens the type list through the parent row, so the parent must pass too
+    private boolean isEnabledType() {
+        return getSpec().hasTag(Industries.TAG_PARENT) || ArtilleryStationEntityPlugin.ENABLED_TYPES.contains(getType());
     }
 
     // npc markets ignore the unlock, like AotdManager.isResearched
