@@ -149,7 +149,9 @@ public class FogTerrainPlugin extends BaseTerrain {
     public static final float SPLASH_EVAPORATE = 2.6f, SPLASH_EVAPORATE_RATE = 3f, SPLASH_HEAT = 3.6f, SPLASH_HEAT_VALUE = 0.8f;
     // soot per pool per second at full smoke, puffs of SOOT_PUFF_MIN + SOOT_PUFF_VAR x noise, SOOT_RADIUS..+SOOT_RADIUS_VAR pool radii
     public static final float SOOT_RATE = 2.2f, SOOT_PUFF_MIN = 0.25f, SOOT_PUFF_VAR = 1.5f, SOOT_RADIUS = 1.1f, SOOT_RADIUS_VAR = 0.5f;
-    // the plasma's own smoke plume loses this share in thick fog, the soot takes its place
+    // direction the fog carries soot, the plasma smoke in clear space has none
+    public static final float SOOT_DRIFT_X = 0.86f, SOOT_DRIFT_Y = 0.5f;
+    // the plasma's own smoke loses this share in thick fog, the soot takes its place
     public static final float PLASMA_PLUME_CUT = 0.65f;
     // singularity: whirlpool warp of the drawn fog while open, grid untouched; unwinds over UNWIND_SECONDS after the collapse
     public static final int MAX_WARPS = FogRenderer.MAX_WARPS;
@@ -803,8 +805,8 @@ public class FogTerrainPlugin extends BaseTerrain {
         Tracked t = track(volley, 0f, 0f);
         Vector2f anchor = entity.getLocation();
         float heat = field.heat(), smoke = field.plume();
-        grid.sootWindX = PlasmaField.WIND_X;
-        grid.sootWindY = PlasmaField.WIND_Y;
+        grid.sootWindX = SOOT_DRIFT_X;
+        grid.sootWindY = SOOT_DRIFT_Y;
 
         for (int i = 0; i < field.pools.size(); i++) {
             PlasmaField.Pool q = field.pools.get(i);
@@ -824,7 +826,7 @@ public class FogTerrainPlugin extends BaseTerrain {
             if (smoke > 0.01f) {
                 float puff = SOOT_PUFF_MIN + SOOT_PUFF_VAR * (float) FogNoise.fbm(field.elapsed * 0.8f + i * 3.1f, q.sub * 3.7f, (int) field.seed + i, 2);
                 float a = Misc.random.nextFloat() * (float) Math.PI * 2f, d = Misc.random.nextFloat() * r * 0.5f;
-                grid.smoke(x + PlasmaField.WIND_X * r * 0.5f + (float) Math.cos(a) * d, y + PlasmaField.WIND_Y * r * 0.5f + (float) Math.sin(a) * d,
+                grid.smoke(x + SOOT_DRIFT_X * r * 0.5f + (float) Math.cos(a) * d, y + SOOT_DRIFT_Y * r * 0.5f + (float) Math.sin(a) * d,
                         r * (SOOT_RADIUS + SOOT_RADIUS_VAR * Misc.random.nextFloat()), dt * SOOT_RATE * smoke * puff);
             }
         }

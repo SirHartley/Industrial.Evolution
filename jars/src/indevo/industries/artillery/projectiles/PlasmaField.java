@@ -42,7 +42,8 @@ public class PlasmaField {
             {{-43, -127, 230}, {177, 43, 200}, {-133, 83, 170}},
             {{3, -90, 240}, {213, 50, 190}, {-217, 40, 180}},
             {{-60, 110, 230}, {150, -70, 200}, {-150, -90, 175}}};
-    public static final float WIND_X = 0.86f, WIND_Y = 0.5f;
+    // how far the smoke gets from the fire, 1 is about 300 su
+    public static final float SMOKE_REACH = 1.1f;
 
     public static final float[] TRAIL = {255, 150, 60}, GOB_TRAIL = {255, 140, 50};
     private static final float[] SHELL = {255, 170, 80}, SPLIT = {255, 200, 120}, SPARK = {255, 190, 100}, IGNITE = {255, 190, 110}, FLASH = {255, 230, 190};
@@ -102,7 +103,7 @@ public class PlasmaField {
     // world rectangles x0, y0, x1, y1 of the cloud quad and of everything the reduced draw covers
     transient private float[] lakeBox, burnBox;
     transient private boolean vis;
-    // the host scales the smoke plume down in fog, where soot stands in for it
+    // the host scales the smoke down in fog, where soot stands in for it
     transient public float plumeMult;
 
     public PlasmaField(long seed, float scale, float velocity) {
@@ -203,8 +204,10 @@ public class PlasmaField {
         return 1f - sstep(HEAT_END, HEAT_END + 3.6f, tLand());
     }
 
-    private float reach() {
-        return 1100f * scale * (1f - (float) Math.exp(-Math.max(0f, tLand() - 0.6f) / 4.5f));
+    // radius of the smoke field in pool radii: swells out of the fire, lets go of it when the fire dies
+    private float spread() {
+        float t = tLand(), grow = 1f - (float) Math.exp(-Math.max(0f, t - 0.4f) / 3.6f);
+        return 1.2f + SMOKE_REACH * (0.95f * grow + 0.55f * sstep(HEAT_END - HEAT_FADE, HEAT_END + 4.1f, t));
     }
 
     public float plume() {
@@ -392,7 +395,7 @@ public class PlasmaField {
                 float e = s.env();
                 fx.liveHaze(s.x, s.y, s.r * 2f, 3f * e);
                 if (e > 0.2f && fx.rnd() < amount * 3.5f * e) fx.ember(s.x + fx.r(-s.r, s.r) * 0.6f, s.y + fx.r(-s.r, s.r) * 0.6f, 70f, 1.2f, null);
-                if (e > 0.3f && fx.rnd() < amount * 0.7f) fx.smokePuff(s.x, s.y, s.r * fx.r(1.6f, 2.4f), 2.4f, 0.2f, 26f, 16f, SPLAT_SMOKE);
+                if (e > 0.3f && fx.rnd() < amount * 0.7f) fx.smokePuff(s.x, s.y, s.r * fx.r(1.6f, 2.4f), 2.4f, 0.2f, 0f, 0f, SPLAT_SMOKE);
             }
             return s.t >= s.life;
         });
@@ -408,7 +411,7 @@ public class PlasmaField {
         }
         if (f.rnd() < amount * 0.9f) {
             float a = f.rnd() * TAU, d = f.rnd() * q.r * 0.5f;
-            f.smokePuff(q.x + (float) Math.cos(a) * d, q.y + (float) Math.sin(a) * d, f.r(120, 200) * scale, 3f, 0.22f, 22f, 16f, SMOKE);
+            f.smokePuff(q.x + (float) Math.cos(a) * d, q.y + (float) Math.sin(a) * d, f.r(120, 200) * scale, 3f, 0.22f, 0f, 0f, SMOKE);
         }
         if (q.t > 1.2f && f.rnd() < amount * 0.55f * hE) flare(host, q);
     }
@@ -544,7 +547,7 @@ public class PlasmaField {
             any = true;
         }
         if (cloudShown()) {
-            lakeBounds(reach());
+            lakeBounds(spread());
             x0 = Math.min(x0, lakeBox[0]);
             y0 = Math.min(y0, lakeBox[1]);
             x1 = Math.max(x1, lakeBox[2]);
@@ -578,14 +581,23 @@ public class PlasmaField {
         return tLand() >= 0f && smokeEnvelope() > 0.01f;
     }
 
-    private void lakeBounds(float reach) {
+    // the cloud to 2.5 pool radii and the smoke to 1.5 widths of its field, the shader drops what is thinner
+    private void lakeBounds(float spread) {
         float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
         for (Pool q : pools) {
-            float m = q.r * 2.5f, mp = q.r * 1.55f * 2.5f + 300f * scale;
-            x0 = Math.min(x0, Math.min(q.x - m, q.x + WIND_X * reach - mp));
-            y0 = Math.min(y0, Math.min(q.y - m, q.y + WIND_Y * reach - mp));
-            x1 = Math.max(x1, Math.max(q.x + m, q.x + WIND_X * reach + mp));
-            y1 = Math.max(y1, Math.max(q.y + m, q.y + WIND_Y * reach + mp));
+            float m = q.r * Math.max(2.5f, 1.8f * spread);
+            x0 = Math.min(x0, q.x - m);
+            y0 = Math.min(y0, q.y - m);
+            x1 = Math.max(x1, q.x + m);
+            y1 = Math.max(y1, q.y + m);
+        }
+        for (Splat s : splats) {
+            if (s.small) continue;
+            float m = s.r * Math.max(4.1f, 3.1f * spread);
+            x0 = Math.min(x0, s.x - m);
+            y0 = Math.min(y0, s.y - m);
+            x1 = Math.max(x1, s.x + m);
+            y1 = Math.max(y1, s.y + m);
         }
         lakeBox[0] = x0;
         lakeBox[1] = y0;
@@ -607,8 +619,8 @@ public class PlasmaField {
             return;
         }
 
-        float reach = reach();
-        lakeBounds(reach);
+        float spread = spread();
+        lakeBounds(spread);
         float x0 = lakeBox[0], y0 = lakeBox[1], x1 = lakeBox[2], y1 = lakeBox[3], ox = (x0 + x1) / 2f, oy = (y0 + y1) / 2f;
 
         for (int i = 0; i < pools.size(); i++) {
@@ -636,7 +648,7 @@ public class PlasmaField {
         u[12] = hE;
         u[13] = sE;
         u[14] = (seed % 1000) / 100f;
-        u[15] = reach;
+        u[15] = spread;
         u[16] = plume() * plumeMult;
         ArtyShaders.drawLake(ox, oy, x1 - x0, y1 - y0, tLand(), alpha, poolU, splatU, u);
     }
