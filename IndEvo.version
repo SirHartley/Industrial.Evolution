@@ -6,11 +6,11 @@
     {
         "major":5,
         "minor":1,
-        "patch":"c"
+        "patch":"d"
     },
 
     #Link towards a direct download, fetched from the online version file
-    "directDownloadURL":"https://github.com/SirHartley/Industrial.Evolution/releases/download/5.1.c/Industrial.Evolution-5.1.c.zip",
+    "directDownloadURL":"https://github.com/SirHartley/Industrial.Evolution/releases/download/5.1.d/Industrial.Evolution-5.1.d.zip",
 
     #Link towards a directly accessible text file, which can be used to display a changelog ingame, is fetched from the online version file.
     "changelogURL":"https://raw.githubusercontent.com/SirHartley/Industrial.Evolution/refs/heads/master/Changelog",
