@@ -6,7 +6,7 @@ Nothing in this guide runs unless the user asks: no version bumps, no rebuilt re
 
 ## Versions
 
-Scheme `major.minor.letter`, lowercase letter, no `v` prefix. Current public version `5.1.c`; test releases `5.0.a` to `5.0.d` and `5.1.b` (`- BETA` headings, [Test releases](#test-releases)).
+Scheme `major.minor.letter`, lowercase letter, no `v` prefix. Current public version `5.1.d`; test releases `5.0.a` to `5.0.d` and `5.1.b` (`- BETA` headings, [Test releases](#test-releases)).
 
 | Part | Change | Example |
 |---|---|---|

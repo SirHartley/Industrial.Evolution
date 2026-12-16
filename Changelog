@@ -1,5 +1,12 @@
 --------------------------- Changelog -----------------------------
-5.1.c - CURRENT PUBLIC VERSION
+5.1.d - CURRENT PUBLIC VERSION
+SAVE COMPATIBLE WITH 5.1 - NOT SAVE COMPATIBLE WITH 4.1
+Artillery
+Adjusted - Plasma Artillery smoke no longer drifts in one direction
+Adjusted - Plasma Artillery fire and smoke now always draw at Default Fidelity
+Fixed - Orbital Artillery missing from the build menu
+
+5.1.c
 SAVE COMPATIBLE WITH 5.1 - NOT SAVE COMPATIBLE WITH 4.1
 General
 Added - Setting to adjust Shuttle Traffic trail opacity
