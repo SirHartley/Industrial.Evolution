@@ -2,6 +2,7 @@
 5.1.d - UNRELEASED
 Artillery
 Adjusted - Plasma Artillery smoke no longer drifts in one direction
+Adjusted - Plasma Artillery fire and smoke now always draw at Default Fidelity
 Fixed - Orbital Artillery missing from the build menu
 
 5.1.c - CURRENT PUBLIC VERSION

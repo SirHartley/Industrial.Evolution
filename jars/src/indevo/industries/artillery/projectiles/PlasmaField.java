@@ -525,12 +525,12 @@ public class PlasmaField {
         if (fx != null) fx.render(alpha);
     }
 
-    // splats and cloud, the per pixel noise of the fire, draw premultiplied into the reduced target at the fog weather divisor
+    // splats and cloud, the per pixel noise of the fire, draw premultiplied into the reduced target at the default fog divisor, even at high fidelity
     private int beginBurn(ViewportAPI viewport) {
         if (!ArtyShaders.has(ArtyShaders.FIRE) || !ArtyShaders.has(ArtyShaders.LAKE) || !burnBounds()) return -1;
         if (burnBox[2] < viewport.getLLX() || burnBox[0] > viewport.getLLX() + viewport.getVisibleWidth()
                 || burnBox[3] < viewport.getLLY() || burnBox[1] > viewport.getLLY() + viewport.getVisibleHeight()) return -1;
-        return ReducedTarget.begin(FogMode.current().divisor);
+        return ReducedTarget.begin(FogMode.DEFAULT.divisor);
     }
 
     // false when no splat and no cloud draws
