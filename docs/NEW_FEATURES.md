@@ -150,7 +150,9 @@ Philipp's briefs:
 Philipp's calls (2026-11-15):
 
 - Look (dust mockup `ie/ROGUE_ASTEROID_DUST_MOCKUP.html`, after his first play): understated, no clouds, no glowing tails, nothing trailing behind a rock. Picked C (dust halo and debris) with the page defaults: faint dust, some debris, rogue rocks only. Built, see [METEOR](exploration/METEOR.md#rogue-asteroids). Rogue type odds stay at the shower weights (no pick).
+- Look rework (2026-12-22): the dust clouds go ("we're gonna get rid of the dust clouds"), flat 2D sprites only ("no 3d"). Four looks on the mockup page, project file `ie/rogue_looks/index.html`; his pick is open, the dust halo and trail stay in until then.
 - After live play (2026-11-20): "roids here may be too fast". Rogue and drizzle rocks slowed to about fleet speed (formations 150 to 250, drizzle 120 to 300 su/s; the numbers are mine). Shower rocks unchanged.
+- After more play (2026-12-22): "they are too frequent I think". The rogue timeout is now sector wide and 60 days instead of 30 days per system, about one rogue per 90 days instead of 30 (the numbers are mine).
 - Not big swarms: small assemblies of rocks in different shapes, e.g. wide and sparse, localized, long, drop shaped.
 - Any of the existing rock types.
 - Path anywhere in the system, weighted towards where the player is heading.
@@ -175,8 +177,8 @@ Philipp's calls (2026-11-15):
 
 **Plan**
 
-- Roll: a second roll in `reportEconomyTick`, also in systems where showers are not valid, and only when no shower was rolled that tick. New setting `IndEvo_meteor_rogueChancePerEconomyTick`, default 0.1 (one rogue per about 30 days spent in valid systems; with 30% aimed at the player that is about one near the player per 100 days), range 0 to 0.3, 0 turns rogues off. Also gated by `IndEvo_meteor_enabled`.
-- Location: `isValidRogueLoc` is `isValidMeteorLoc` without the market rule and the shower timeouts, plus: a star system, no `$IndEvo_warningRenderer` in the location (no rogue during a shower) and an own location timeout `$IndEvo_RogueMeteorTimeout`, 30 days (drizzle: its duration plus 30). A rogue sets no shower timeout.
+- Roll: a second roll in `reportEconomyTick`, also in systems where showers are not valid, and only when no shower was rolled that tick. New setting `IndEvo_meteor_rogueChancePerEconomyTick`, default 0.1 (with the timeout below one rogue per about 90 days; with 30% aimed at the player that is about one near the player per 300 days), range 0 to 0.3, 0 turns rogues off. Also gated by `IndEvo_meteor_enabled`.
+- Location: `isValidRogueLoc` is `isValidMeteorLoc` without the market rule and the shower timeouts, plus: a star system, no `$IndEvo_warningRenderer` in the location (no rogue during a shower) and an own sector wide timeout `$IndEvo_RogueMeteorTimeout`, 60 days (drizzle: its duration plus 60). A rogue sets no shower timeout.
 - Pick: shape by weight: Scatter 20, Cluster 20, Teardrop 20, Wall 10, Chevron 10, Pair 10, Escort 5, Drizzle 10.
 - No warning: no intel, no warning path, no sign, no sound, no delay. The rocks are on the system map like shower rocks (Q16).
 - Path: one very wide `CircularArc` (radius 150000 to 400000 su) from system edge to system edge (`IndEvo_meteor_gridLimit`), so it is nearly straight and all existing arc code works: movement, splinters, removal at the arc end. It runs through one aim point: with 30% chance a point 0 to 8000 su ahead on the player's course (course target if it is in this location, else `getMoveDestination()`, else the fleet itself) with 1500 su spread, otherwise a random point within 20000 su of the centre. Crossing angle random.
