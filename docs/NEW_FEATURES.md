@@ -150,6 +150,7 @@ Philipp's briefs:
 Philipp's calls (2026-11-15):
 
 - Look (dust mockup `ie/ROGUE_ASTEROID_DUST_MOCKUP.html`, after his first play): understated, no clouds, no glowing tails, nothing trailing behind a rock. Picked C (dust halo and debris) with the page defaults: faint dust, some debris, rogue rocks only. Built, see [METEOR](exploration/METEOR.md#rogue-asteroids). Rogue type odds stay at the shower weights (no pick).
+- Look rework (2026-12-22): the dust clouds go ("we're gonna get rid of the dust clouds"), flat 2D sprites only ("no 3d"). Four looks on the mockup page, project file `ie/rogue_looks/index.html`; his pick is open, the dust halo and trail stay in until then.
 - After live play (2026-11-20): "roids here may be too fast". Rogue and drizzle rocks slowed to about fleet speed (formations 150 to 250, drizzle 120 to 300 su/s; the numbers are mine). Shower rocks unchanged.
 - After more play (2026-12-22): "they are too frequent I think". The rogue timeout is now sector wide and 60 days instead of 30 days per system, about one rogue per 90 days instead of 30 (the numbers are mine).
 - Not big swarms: small assemblies of rocks in different shapes, e.g. wide and sparse, localized, long, drop shaped.
