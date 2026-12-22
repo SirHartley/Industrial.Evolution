@@ -50,7 +50,7 @@ public class MeteorSwarmManager implements EconomyTickListener {
     public static final String MEM_SHOWER_PENDING = "$IndEvo_MeteorShowerPending";
     public static final String MEM_TUTORIAL_FLEET = "$IndEvo_MeteorTutorialFleet";
     public static final String MEM_TUTORIAL_FLEET_DONE = "$IndEvo_roider_tutorial_complete";
-    public static final float ROGUE_LOCATION_TIMEOUT_DAYS = 30f;
+    public static final float ROGUE_TIMEOUT_DAYS = 60f;
     public static final float SHOWER_PENDING_MARGIN_DAYS = 1f;
 
     public static class MeteorShowerData {
@@ -132,7 +132,7 @@ public class MeteorSwarmManager implements EconomyTickListener {
                 && Misc.getMarketsInLocation(loc).isEmpty();
     }
 
-    //inhabited systems and shower timeouts are fine, a pending or running shower or a recent rogue is not
+    //inhabited systems and shower timeouts are fine, a pending or running shower or a recent rogue anywhere is not
     public static boolean isValidRogueLoc(LocationAPI loc){
         MemoryAPI locMem = loc.getMemoryWithoutUpdate();
 
@@ -140,7 +140,7 @@ public class MeteorSwarmManager implements EconomyTickListener {
                 && isSuitableForRocks(loc)
                 && !locMem.contains(MeteorSwarmWarningPathRenderer.MEM_INSTANCE)
                 && !locMem.getBoolean(MEM_SHOWER_PENDING)
-                && !locMem.getBoolean(MEM_ROGUE_TIMEOUT);
+                && !Global.getSector().getMemoryWithoutUpdate().getBoolean(MEM_ROGUE_TIMEOUT);
     }
 
     private static boolean isSuitableForRocks(LocationAPI loc){
@@ -159,17 +159,17 @@ public class MeteorSwarmManager implements EconomyTickListener {
 
     public void spawnRogue(StarSystemAPI system, Random random){
         MeteroidShowerType type = pickRogueType(random);
-        MemoryAPI locMem = system.getMemoryWithoutUpdate();
+        MemoryAPI globalMem = Global.getSector().getMemoryWithoutUpdate();
 
         if (isDrizzleRoll(random)) {
             RogueDrizzleSpawner drizzle = RogueDrizzleSpawner.start(system, type, random);
-            locMem.set(MEM_ROGUE_TIMEOUT, true, drizzle.durationDays + ROGUE_LOCATION_TIMEOUT_DAYS);
+            globalMem.set(MEM_ROGUE_TIMEOUT, true, drizzle.durationDays + ROGUE_TIMEOUT_DAYS);
             return;
         }
 
         RogueFormation formation = pickRogueFormation(random);
         if (RogueAsteroidSpawner.spawn(system, formation, type, random)) {
-            locMem.set(MEM_ROGUE_TIMEOUT, true, ROGUE_LOCATION_TIMEOUT_DAYS);
+            globalMem.set(MEM_ROGUE_TIMEOUT, true, ROGUE_TIMEOUT_DAYS);
         }
     }
 
