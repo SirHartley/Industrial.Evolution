@@ -298,9 +298,6 @@ public class PlasmaField {
         f.glowPop(q.x, q.y, r * 2.6f, IGNITE, 0.18f, 0.95f);
         f.starFlash(q.x, q.y, r * 2.2f, 0.2f, 0.9f, FLASH);
         f.rip(q.x, q.y, r * 2f, 0.4f, 40f, 22f);
-        f.shakeAtLeast(0.7f);
-        f.shakeX = q.x;
-        f.shakeY = q.y;
         f.sparks(q.x, q.y, 26, SPARK_HOT, 320f * scale, 900f * scale, 0.55f, 7f, SPARK_END, 2.4f);
         for (int i = 0; i < 16; i++) {
             float a = f.rnd() * TAU, v = f.r(180, 620) * scale;
