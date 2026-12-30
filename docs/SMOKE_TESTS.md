@@ -151,6 +151,7 @@ The full set is about 340 checks in 12 minutes and exits 0 only when all pass. A
 | `nextuse` | Museum, minefield and meteor settings on next use |
 | `newgame` | IE content on the base save. With `NEWGAME=1 SWITCHES=off` a new game without any |
 | `boot` | Just the load. With `STAGE=<folder>` the release layout |
+| `academyqueue` | Academy training queues with 2 and 3 day settings: Galatia's queues in the base save, start, order, move to front, retrieve, save and load, the next trainee and the messages over real days, two admin skills in a row, fees and refund at Galatia with the player away. Not in the full set |
 | `uiacademy` | Academy panel views ([Panel views](#panel-views-and-the-layout-audit)): officers (seven of the sixteen mentored, in the fleet, in storage and the trainee, for the portrait marker), scrolled list, Neural Interface and alpha core slots, stored rows with the Holobench, many skills, trainee, paused, officer queue, Accelerate used and short, blocked Retrieve, NPC Academy without credits, administrators, governor, admin trainee, admin queue, worst case, empty. Not in the full set |
 | `uidetach` | Detachment panel views: setup, blocked, Take, 30 ships, worst case, deployed, met in space, attack order, dormant and returning, empty. Not in the full set |
 | `uicourier` | Courier Port panel views: contract list, by load, stockpiles, invalid contract, Remove confirm, beta and alpha core, new contract steps, 11 storages and the expanded `+N` tiles, 60 contracts, worst case, empty. Not in the full set |
