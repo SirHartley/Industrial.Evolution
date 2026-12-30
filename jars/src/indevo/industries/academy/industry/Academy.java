@@ -55,6 +55,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     //admin handling vars
     private final ArrayList<PersonAPI> adminStorage = new ArrayList<>();
     private int adminDaysPassed = 0;
+    private int adminSkillsLeft = 0;
+    private List<QueuedAdmin> adminQueue = new ArrayList<>();
 
     //general
     private Random random = new Random();
@@ -63,6 +65,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     private int currentAICoreDayReduction = 0;
     private final int betacoreReduction = 31;
     private final float gammaCoreUpkeepRed = 0.90f;
+
+    public static final int MAX_ADMIN_SKILLS = 2;
 
     public static Map<String, Color> COLOURS_BY_PERSONALITY = new LinkedHashMap<String, Color>() {{
         put(Personalities.TIMID, Color.BLUE);
@@ -76,6 +80,21 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         UNSET,
         BETTER,
         WEAKER
+    }
+
+    // waits in adminStorage until its turn, fee is what was paid when queued
+    // saved, no record: xstream cannot write record fields on load
+    public static class QueuedAdmin {
+
+        public final PersonAPI person;
+        public final int skills;
+        public final float fee;
+
+        private QueuedAdmin(PersonAPI person, int skills, float fee) {
+            this.person = person;
+            this.skills = skills;
+            this.fee = fee;
+        }
     }
 
     public static class TrainingSpeedUp implements RelicSpeedUpTarget {
@@ -116,7 +135,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
         @Override
         public int getSpeedUpDaysTotal() {
-            return admin ? academy.getAdminTrainingDays() : academy.getCurrentOfficerTrainingDays();
+            return admin ? academy.getCurrentAdminTrainingDays() : academy.getCurrentOfficerTrainingDays();
         }
 
         @Override
@@ -361,24 +380,39 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     //Admin Training
 
     private void trainAdminInTraining() {
-        if (adminInTraining != null) {
-            if (adminDaysPassed >= getAdminTrainingDays() || Global.getSettings().isDevMode()) {
-                addRandomAdminSkill(adminInTraining);
-                moveAdminInTrainingToStorage();
-                adminDaysPassed = 0;
-                market.getMemory().set(ADMIN_IS_TRAINING_KEY, false);
+        if (adminInTraining == null) return;
 
-                MessageIntel intel = new MessageIntel("An administrator has finished training at %s.",
-                        Misc.getTextColor(), new String[]{(market.getName())}, market.getFaction().getBrightUIColor());
-                intel.addLine("They aquired a %s.", Misc.getTextColor(), new String[]{"new skill"}, Misc.getHighlightColor());
-                intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
-                intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "trainingdone"));
-                Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
-
-            } else {
-                adminDaysPassed++;
-            }
+        if (adminDaysPassed < getAdminTrainingDays() && !Global.getSettings().isDevMode()) {
+            adminDaysPassed++;
+            return;
         }
+
+        addRandomAdminSkill(adminInTraining);
+
+        // a speed up can run past the first skill, the rest counts for the second
+        int skillsLeft = getAdminSkillsLeft() - 1;
+        if (skillsLeft > 0) {
+            adminSkillsLeft = skillsLeft;
+            adminDaysPassed = Math.max(0, adminDaysPassed - getAdminTrainingDays());
+            return;
+        }
+
+        moveAdminInTrainingToStorage();
+        clearAdminTraining();
+        startNextAdmin();
+
+        MessageIntel intel = new MessageIntel("An administrator has finished training at %s.",
+                Misc.getTextColor(), new String[]{(market.getName())}, market.getFaction().getBrightUIColor());
+        intel.addLine("They aquired a %s.", Misc.getTextColor(), new String[]{"new skill"}, Misc.getHighlightColor());
+        intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
+        intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "trainingdone"));
+        Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
+    }
+
+    private void clearAdminTraining() {
+        adminDaysPassed = 0;
+        adminSkillsLeft = 0;
+        market.getMemory().set(ADMIN_IS_TRAINING_KEY, false);
     }
 
     public RelicSpeedUpTarget getTrainingSpeedUp(boolean admin) {
@@ -386,7 +420,16 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public int getRemainingAdminTrainingDays() {
-        return getAdminTrainingDays() - adminDaysPassed;
+        return getCurrentAdminTrainingDays() - adminDaysPassed;
+    }
+
+    public int getCurrentAdminTrainingDays() {
+        return getAdminSkillsLeft() * getAdminTrainingDays();
+    }
+
+    // 0 in saves from before the queue, those trainees learn one skill
+    public int getAdminSkillsLeft() {
+        return Math.max(1, adminSkillsLeft);
     }
 
     public int getAdminTrainingDays() {
@@ -398,23 +441,76 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public void setAdminInTraining(PersonAPI person) {
-        if (adminInTraining != null || !BillingHelper.canAfford(getAdminTrainingFee())) return;
+        if (adminInTraining == null) trainOrQueueAdmin(person, 1);
+    }
 
-        if (canTrainAdminPerson(person)
-                && isAdminInPlayerFleet(person)) {
+    public void trainOrQueueAdmin(PersonAPI person, int skills) {
+        int count = Math.min(skills, MAX_ADMIN_SKILLS - getAdminSkillCount(person));
+        float fee = count * getAdminTrainingFee();
+        if (count < 1 || !canTrainAdminPerson(person) || getQueuedAdmin(person) != null || !BillingHelper.canAfford(fee)) return;
 
-            Global.getSector().getCharacterData().removeAdmin(person);
-            adminInTraining = person;
-            adminDaysPassed = 0;
-            market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
-        } else if (canTrainAdminPerson(person) && adminStorage.contains(person)) {
-            adminStorage.remove(person);
-            adminInTraining = person;
-            adminDaysPassed = 0;
-            market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
-        } else return;
+        if (isAdminInPlayerFleet(person)) storeAdmin(person);
+        else if (!adminStorage.contains(person)) return;
 
-        chargeTraining(getAdminTrainingFee());
+        chargeTraining(fee);
+        getAdminQueue().add(new QueuedAdmin(person, count, fee));
+        startNextAdmin();
+    }
+
+    private void startNextAdmin() {
+        if (adminInTraining != null || getAdminQueue().isEmpty()) return;
+
+        QueuedAdmin next = getAdminQueue().remove(0);
+        adminStorage.remove(next.person);
+        adminInTraining = next.person;
+        adminSkillsLeft = next.skills;
+        adminDaysPassed = 0;
+        market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
+    }
+
+    // null in saves from before the queue
+    public List<QueuedAdmin> getAdminQueue() {
+        if (adminQueue == null) adminQueue = new ArrayList<>();
+        return adminQueue;
+    }
+
+    public QueuedAdmin getQueuedAdmin(PersonAPI person) {
+        for (QueuedAdmin queued : getAdminQueue()) {
+            if (queued.person == person) return queued;
+        }
+
+        return null;
+    }
+
+    // days until training starts, for a person not queued the wait behind the whole queue
+    public int getAdminQueueDays(PersonAPI person) {
+        int days = adminInTraining != null ? Math.max(0, getRemainingAdminTrainingDays()) : 0;
+        for (QueuedAdmin queued : getAdminQueue()) {
+            if (queued.person == person) break;
+            days += queued.skills * getAdminTrainingDays();
+        }
+
+        return days;
+    }
+
+    public void moveAdminToQueueFront(PersonAPI person) {
+        QueuedAdmin queued = getQueuedAdmin(person);
+        if (queued == null) return;
+
+        getAdminQueue().remove(queued);
+        getAdminQueue().add(0, queued);
+    }
+
+    public void removeAdminFromQueue(PersonAPI person) {
+        QueuedAdmin queued = getQueuedAdmin(person);
+        if (queued == null) return;
+
+        getAdminQueue().remove(queued);
+        BillingHelper.refundNow(queued.fee);
+    }
+
+    public void clearAdminQueue() {
+        for (QueuedAdmin queued : new ArrayList<>(getAdminQueue())) removeAdminFromQueue(queued.person);
     }
 
     public void abortAdminTraining(boolean moveToStorage_InsteadOfFleet) {
@@ -426,8 +522,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
             }
 
             adminInTraining = null;
-            adminDaysPassed = 0;
-            market.getMemory().set(ADMIN_IS_TRAINING_KEY, false);
+            clearAdminTraining();
+            startNextAdmin();
         }
     }
 
@@ -442,7 +538,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public boolean canTrainAdminPerson(PersonAPI person) {
-        return getAdminSkillCount(person) < 2 && getGovernedMarket(person) == null;
+        return getAdminSkillCount(person) < MAX_ADMIN_SKILLS && getGovernedMarket(person) == null;
     }
 
     public static int getAdminSkillCount(PersonAPI person) {
@@ -498,7 +594,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     public String getAdminTrainBlocker(PersonAPI person) {
         if (adminInTraining != null) return "Another administrator is in training.";
-        if (getAdminSkillCount(person) >= 2) return "Already has two administrator skills.";
+        if (getAdminSkillCount(person) >= MAX_ADMIN_SKILLS) return "Already has two administrator skills.";
 
         MarketAPI governed = getGovernedMarket(person);
         if (governed != null) return "Governs " + governed.getName() + ". Store or replace them first.";
@@ -571,6 +667,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     public void returnAdmin(PersonAPI person) {
         if (playerHasAdminCapacity() || Global.getSettings().isDevMode()) {
+            removeAdminFromQueue(person);
             Global.getSector().getCharacterData().addAdmin(person);
             adminStorage.remove(person);
         }

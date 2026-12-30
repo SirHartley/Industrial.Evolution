@@ -36,6 +36,7 @@ public class OfficerQuarters extends SettlementFacility {
         if (academy == null) return;
 
         academy.abortOfficerTraining(true);
+        academy.clearAdminQueue();
         academy.abortAdminTraining(true);
 
         for (PersonAPI person : new ArrayList<>(academy.getOfficerStorage())) Global.getSector().getPlayerFleet().getFleetData().addOfficer(person);
