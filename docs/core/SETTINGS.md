@@ -12,7 +12,7 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 
 | File | Owner / role |
 |---|---|
-| `indevo/config/Setting.java` | One constant per LunaLib field (171): `id`, `type` (`BOOLEAN`, `INT`, `DOUBLE`, `RADIO`), `fallback`, `min`, `max`, `block`, `apply` (`LIVE`, `NEW_GAME`), `choices`; `Choice` (a radio option); `sanitize`, `byId`, reads `enabled()`, `value()`, `intValue()`, `choice()` |
+| `indevo/config/Setting.java` | One constant per LunaLib field (172): `id`, `type` (`BOOLEAN`, `INT`, `DOUBLE`, `RADIO`), `fallback`, `min`, `max`, `block`, `apply` (`LIVE`, `NEW_GAME`), `choices`; `Choice` (a radio option); `sanitize`, `byId`, reads `enabled()`, `value()`, `intValue()`, `choice()` |
 | `indevo/config/PlayerSettings.java` | Cache: `install`, `reload`, LunaLib listener, write back, `set`, `applyCampaignSettings` |
 | `data/config/LunaSettings.csv` | LunaLib fields: id, label, type, default, help text (`fieldDescription`), bounds, tab |
 | `indevo/tools/SettingsChecks.java` | Build gate checks of the CSV against `Setting` ([Settings checks](#settings-checks)); never shipped |
@@ -34,7 +34,7 @@ Player settings live in `data/config/LunaSettings.csv`. `indevo.config.PlayerSet
 | Industries | 26 | One enable toggle per industry (`IndEvo_AdManuf`, `IndEvo_embassy`, ...), governance, world wonders |
 | Production | 21 | Variable industries, supercomputer, salvage yards, engineering hub, restoration docks |
 | Derelict Industries | 19 | Derelict industry tuning |
-| Colony Services | 31 | Academy, museum, courier port, privateer base |
+| Colony Services | 32 | Academy, museum, courier port, privateer base |
 
 LunaLib orders tabs by their first row in the CSV and skips rows with an empty `fieldID` (blank spacer rows). Content switches stay in Quick Settings, except `IndEvo_fog_weather`, whose radio also sets the fog fidelity and lives in Fog & Meteors; a block constant's row must be there.
 
@@ -77,7 +77,7 @@ if (!Setting.EMBASSY.enabled()) return;
 
 | Key group | Use | Reader |
 |---|---|---|
-| `adminSalaryTier1` to `3` | Vanilla override, marked "do not touch" | Vanilla |
+| `adminSalaryTier1` to `10` | Vanilla override, marked "do not touch"; one key per possible admin tier, up to the bound of `IndEvo_adminMaxSkills` ([Academy](../industries/ACADEMY.md#admin-training)) | Vanilla |
 | `IndEvo_*List` | Paths of the whitelist CSVs | `Ids` |
 | `oldstory_csv_path` | Survey story CSV path | [Survey stories](../exploration/SURVEY_STORIES.md) |
 | `IndEvo_ToggleMagicRandomSelector` | Debug switch for hull forge random picks | `indevo/industries/derelicts/industry/HullForge.java:279` |

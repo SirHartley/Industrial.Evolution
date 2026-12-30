@@ -271,7 +271,7 @@ class AcademyDetail {
         add(PORTRAIT, GAP, b -> {
             UiImages.portrait(b, 0f, 0f, PORTRAIT, person);
             UiData.grid(b, GRID_X, 2f, w - GRID_X, GRID_ROW, List.of(
-                    GridRow.of("Skills", Academy.getAdminSkillCount(person) + " of 2"),
+                    GridRow.of("Skills", Academy.getAdminSkillText(person)),
                     GridRow.of("Salary", Misc.getDGSCredits(salary)),
                     GridRow.of("Governs", governed != null ? governed.getName() : "No colony")));
 
