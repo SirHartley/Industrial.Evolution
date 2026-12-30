@@ -392,10 +392,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     private void trainAdminInTraining() {
         if (adminInTraining == null) return;
 
-        if (adminDaysPassed < getAdminTrainingDays() && !Global.getSettings().isDevMode()) {
-            adminDaysPassed++;
-            return;
-        }
+        adminDaysPassed++;
+        if (adminDaysPassed < getAdminTrainingDays() && !Global.getSettings().isDevMode()) return;
 
         PersonAPI person = adminInTraining;
         String skill = addRandomAdminSkill(person);
@@ -851,10 +849,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     private void trainOfficerInTraining() {
         if (officerInTraining == null) return;
 
-        if (officerDaysPassed < getCurrentOfficerTrainingDays() && !Global.getSettings().isDevMode()) {
-            officerDaysPassed++;
-            return;
-        }
+        officerDaysPassed++;
+        if (officerDaysPassed < getCurrentOfficerTrainingDays() && !Global.getSettings().isDevMode()) return;
 
         PersonAPI person = officerInTraining;
         PersonalityAPI oldPersonality = officerInTraining.getPersonalityAPI();

@@ -5,6 +5,7 @@ Added - Training queue: the next officer or administrator starts when the slot i
 Added - Administrators can train several skills in one go
 Added - Setting to adjust max administrator skills (default 2)
 Adjusted - Training messages now show more info
+Fixed - Training no longer takes a day longer than shown
 
 Artillery
 Removed - Plasma Artillery screen shake
