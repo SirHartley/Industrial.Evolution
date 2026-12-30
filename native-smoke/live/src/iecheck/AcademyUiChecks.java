@@ -88,9 +88,10 @@ public final class AcademyUiChecks {
             relics(c, 400f);
             open(c, new AcademyView(false, null, null));
         }, (c, panel) -> {
-            // needs the open colony dialog, relics are paid on site only
+            // the first draw runs before the game has the dialog, so the button is off as if remote until a redraw
+            c.expect(tab(panel.content(), "Administrators") && tab(UiAudit.find().content(), "Officers"), "click both tabs");
             int wait = academy(c).getQueueWait(false, null);
-            c.expect(clickAccelerate(panel.content()), "click Accelerate");
+            c.expect(clickAccelerate(UiAudit.find().content()), "click Accelerate");
             c.expect(academy(c).getQueueWait(false, null) < wait, "accelerate moves the queue up (" + wait + " -> " + academy(c).getQueueWait(false, null) + " days)");
         });
         UiViews.view(steps, "academy-queue-clicks", c -> open(c, new AcademyView(false, id(c, "laststored"), null)), (c, panel) -> {
@@ -276,6 +277,13 @@ public final class AcademyUiChecks {
             Global.getSector().getCharacterData().removeAdmin(admin);
         }
         c.market("a").setName("Ward");
+    }
+
+    private static boolean tab(Object root, String prefix) {
+        ButtonAPI button = UiAudit.buttonPrefix(root, prefix);
+        if (button == null || !(button.getCustomData() instanceof Runnable action)) return false;
+        action.run();
+        return true;
     }
 
     // relic buttons draw their label beside an empty button, so this one goes by its size
