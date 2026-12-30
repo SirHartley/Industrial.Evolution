@@ -11,6 +11,7 @@ public class AcademyView {
     public boolean admins = false;
     public String selected = null;
     public String rung = null;
+    public int skills = 1;
     public final UiScroll.Offsets scroll = new UiScroll.Offsets();
 
     public AcademyView() {

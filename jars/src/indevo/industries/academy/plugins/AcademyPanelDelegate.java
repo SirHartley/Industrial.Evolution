@@ -16,6 +16,7 @@ import com.fs.starfarer.api.util.Misc;
 import indevo.config.Setting;
 import indevo.ids.ItemIds;
 import indevo.industries.academy.industry.Academy;
+import indevo.industries.academy.industry.Academy.QueuedTraining;
 import indevo.items.installable.SpecialItemEffectsRepo;
 import indevo.utils.helper.BillingHelper;
 import indevo.utils.ui.*;
@@ -136,6 +137,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         PersonAPI trainee = trainee();
         List<PersonAPI> all = new ArrayList<>();
         if (trainee != null) all.add(trainee);
+        for (QueuedTraining queued : academy.getQueue(view.admins)) all.add(queued.person);
         all.addAll(active());
         all.addAll(stored());
 
@@ -147,7 +149,8 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         if (selected == null && !all.isEmpty()) selected = all.get(0);
         view.selected = selected != null ? selected.getId() : null;
 
-        if (selected != null && !view.admins && selected != trainee) {
+        view.skills = selected != null && view.admins ? Math.max(1, Math.min(view.skills, Academy.getMaxAdminSkillsToTrain(selected))) : 1;
+        if (selected != null && !view.admins && selected != trainee && academy.getQueued(selected) == null) {
             List<String> reachable = academy.getReachablePersonalities(selected);
             if (!reachable.contains(view.rung)) view.rung = nearestRung(selected, reachable);
         } else view.rung = null;
@@ -184,6 +187,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
 
     List<PersonAPI> stored() {
         List<PersonAPI> people = new ArrayList<>(view.admins ? academy.getAdminStorage() : academy.getOfficerStorage());
+        for (QueuedTraining queued : academy.getQueue(view.admins)) people.remove(queued.person);
         people.sort(order());
         return people;
     }
@@ -198,6 +202,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         if (!person.getId().equals(view.selected)) {
             view.selected = person.getId();
             view.rung = null;
+            view.skills = 1;
             view.scroll.reset(AcademyView.DETAIL);
         }
 
@@ -209,6 +214,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
             view.admins = admins;
             view.selected = null;
             view.rung = null;
+            view.skills = 1;
             view.scroll.reset(AcademyView.LIST);
             view.scroll.reset(AcademyView.DETAIL);
         }
@@ -270,6 +276,8 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
             if (own) tooltip.addPara("Training is free and takes %s per skill.", 0f, hl, days);
             else tooltip.addPara("Training costs %s and takes %s per skill.", 0f, hl, Misc.getDGSCredits(academy.getAdminTrainingFee()), days);
         }
+
+        tooltip.addPara("Training continues with the next in the queue.", pad);
     }
 
     private void addList(CustomPanelAPI p, float w, float h) {
@@ -280,6 +288,11 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         heading(list, rw, "In training", null, 0f);
         if (trainee != null) addStrip(list.block(ROW_H, ROW_GAP), rw, trainee);
         else empty(list, rw, view.admins ? "No administrator in training." : "No officer in training.");
+
+        heading(list, rw, "Queue", null, GROUP_GAP);
+        List<QueuedTraining> queue = academy.getQueue(view.admins);
+        for (QueuedTraining queued : queue) addQueueRow(list, rw, queued);
+        if (queue.isEmpty()) empty(list, rw, view.admins ? "No administrators in the queue." : "No officers in the queue.");
 
         heading(list, rw, view.admins ? "On staff" : "In fleet", null, GROUP_GAP);
         List<PersonAPI> active = active();
@@ -316,6 +329,44 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         else addOfficerRow(row, w, person, stored, selected);
     }
 
+    private void addQueueRow(UiScroll.Column list, float w, QueuedTraining queued) {
+        PersonAPI person = queued.person;
+        boolean selected = person.getId().equals(view.selected);
+        CustomPanelAPI row = UiButtons.row(list.block(ROW_H, ROW_GAP), 0f, 0f, w, ROW_H, selected, true, null, () -> select(person));
+        int wait = academy.getQueueWait(view.admins, queued);
+        String done = "Done on " + getDoneDate(wait + academy.getQueuedDays(queued));
+
+        UiImages.portrait(row, PAD, PAD, PORTRAIT, person);
+        Ui.text(row, TEXT_X, LINE_1, NAME_W, person.getNameString(), selected ? Ui.bright() : Ui.text());
+        if (view.admins) {
+            Ui.text(row, TEXT_X, LINE_2, NAME_W, Academy.getAdminSkillText(person) + " skills", Ui.gray());
+            addAdminSkills(row, person);
+            float textW = w - SALARY_W - 12f - ASSIGN_X;
+            Ui.text(row, ASSIGN_X, LINE_1, textW, "Learns " + getSkillsWord(queued.skills), Ui.text());
+            Ui.text(row, ASSIGN_X, LINE_2, textW, done, Ui.gray());
+            addSalary(row, w - SALARY_W - 10f, Misc.getAdminSalary(person) * 0.1f);
+            return;
+        }
+
+        float salaryX = getOfficerSalaryX(w);
+        float textW = salaryX - 8f - ASSIGN_X;
+        Ui.text(row, TEXT_X, LINE_2, NAME_W, "Level " + person.getStats().getLevel(), Ui.gray());
+        addMentored(row, person);
+        addPersonalityChange(row, person.getPersonalityAPI().getId(), queued.targetId);
+        Ui.text(row, BAR_X, LINE_1, textW, "Starts on " + getDoneDate(wait), Ui.text());
+        Ui.text(row, BAR_X, LINE_2, textW, done, Ui.gray());
+        addSalary(row, salaryX, Academy.getBaseSalary(person) * Academy.getStoredOfficerSalaryMult());
+    }
+
+    private static float getOfficerSalaryX(float w) {
+        return w - PAD - PORTRAIT - 8f - SALARY_W;
+    }
+
+    private static void addPersonalityChange(CustomPanelAPI row, String from, String to) {
+        Ui.text(row, STATE_X, LINE_1, 84f, getPersonalityName(from), getPersonalityColor(from));
+        Ui.runs(row, STATE_X, LINE_2, 84f, Ui.INS15, Ui.gray(), Ui.LEFT, "to " + getPersonalityName(to), new String[]{getPersonalityName(to)}, new Color[]{getPersonalityColor(to)});
+    }
+
     private void addOfficerRow(CustomPanelAPI row, float w, PersonAPI person, boolean stored, boolean selected) {
         String personality = person.getPersonalityAPI().getId();
         Ui.text(row, TEXT_X, LINE_1, NAME_W, person.getNameString(), selected ? Ui.bright() : Ui.text());
@@ -326,7 +377,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
 
         // ship slot mirrors the portrait at the right end, salary left of it; six skill cells fit to the pixel
         float shipX = w - PAD - PORTRAIT;
-        float salaryX = shipX - 8f - SALARY_W;
+        float salaryX = getOfficerSalaryX(w);
         addSkillIcons(row, SKILL_X, salaryX - 10f, person);
         addSalary(row, salaryX, Academy.getBaseSalary(person) * (stored ? Academy.getStoredOfficerSalaryMult() : 1f));
         if (stored) return;
@@ -362,12 +413,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         Ui.text(row, TEXT_X, LINE_1, 164f, person.getNameString(), selected ? Ui.bright() : Ui.text());
         Ui.text(row, TEXT_X, LINE_2, 164f, Academy.getAdminSkillText(person) + " skills", Ui.gray());
 
-        List<Skill> skills = getSkills(person, true);
-        float skillX = STATE_X + 4f;
-        float skillW = ASSIGN_X - 8f - skillX;
-        UiImages.iconrow(row, skillX, SKILL_Y, skillW, skills, SKILL, SKILL, 4f, 1, AcademyPanelDelegate::skillCell, AcademyPanelDelegate::skillName);
-        int cells = Math.min(Setting.ADMIN_MAX_SKILLS.intValue(), (int) ((skillW + 4f) / (SKILL + 4f)));
-        for (int i = skills.size(); i < cells; i++) Ui.dashbox(row, skillX + i * (SKILL + 4f), SKILL_Y, SKILL, SKILL);
+        addAdminSkills(row, person);
 
         float textX = ASSIGN_X + PORTRAIT + 8f;
         float textW = w - SALARY_W - 12f - textX;
@@ -382,6 +428,14 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         }
 
         addSalary(row, w - SALARY_W - 10f, Misc.getAdminSalary(person) * (stored ? 0.1f : 1f));
+    }
+    private static void addAdminSkills(CustomPanelAPI row, PersonAPI person) {
+        List<Skill> skills = getSkills(person, true);
+        float skillX = STATE_X + 4f;
+        float skillW = ASSIGN_X - 8f - skillX;
+        UiImages.iconrow(row, skillX, SKILL_Y, skillW, skills, SKILL, SKILL, 4f, 1, AcademyPanelDelegate::skillCell, AcademyPanelDelegate::skillName);
+        int cells = Math.min(Setting.ADMIN_MAX_SKILLS.intValue(), (int) ((skillW + 4f) / (SKILL + 4f)));
+        for (int i = skills.size(); i < cells; i++) Ui.dashbox(row, skillX + i * (SKILL + 4f), SKILL_Y, SKILL, SKILL);
     }
 
     // size and system, the system alone when both do not fit
@@ -437,15 +491,14 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
             String to = academy.getOfficerTrainingTarget();
             addMentored(row, person);
             Ui.text(row, TEXT_X, LINE_2, NAME_W, "Level " + person.getStats().getLevel(), Ui.gray());
-            Ui.text(row, STATE_X, LINE_1, 84f, getPersonalityName(from), getPersonalityColor(from));
-            Ui.runs(row, STATE_X, LINE_2, 84f, Ui.INS15, Ui.gray(), Ui.LEFT, "to " + getPersonalityName(to), new String[]{getPersonalityName(to)}, new Color[]{getPersonalityColor(to)});
+            addPersonalityChange(row, from, to);
             total = academy.getCurrentOfficerTrainingDays();
             left = Math.max(0, academy.getRemainingOfficerTrainingDays());
         } else {
             Ui.text(row, TEXT_X, LINE_2, NAME_W, Academy.getAdminSkillText(person) + " skills", Ui.gray());
-            Ui.text(row, STATE_X, LINE_1, 84f, "Learns one", Ui.gray());
-            Ui.text(row, STATE_X, LINE_2, 84f, "random skill", Ui.gray());
-            total = academy.getAdminTrainingDays();
+            Ui.text(row, STATE_X, LINE_1, 84f, "Learns " + getCountWord(academy.getAdminSkillsLeft()), Ui.gray());
+            Ui.text(row, STATE_X, LINE_2, 84f, academy.getAdminSkillsLeft() == 1 ? "random skill" : "random skills", Ui.gray());
+            total = academy.getCurrentAdminTrainingDays();
             left = Math.max(0, academy.getRemainingAdminTrainingDays());
         }
 
@@ -457,7 +510,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         else Ui.text(row, BAR_X, LINE_1 + 24f, rightX - 8f - BAR_X, "Done on " + getDoneDate(left), Ui.gray());
 
         Ui.text(row, rightX, LINE_1, 140f, left + " " + (left == 1 ? "day" : "days") + " left", Ui.hl(), Ui.RIGHT);
-        String steps = view.admins ? "one skill" : getStepsWord(academy.getCurrentOfficerTrainingSteps());
+        String steps = view.admins ? getSkillsWord(academy.getAdminSkillsLeft()) : getStepsWord(academy.getCurrentOfficerTrainingSteps());
         Ui.text(row, rightX, LINE_2, 140f, steps, Ui.gray(), Ui.RIGHT);
     }
 
@@ -467,6 +520,15 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
 
     static String getDayLabel(int total, int left) {
         return "Day " + Math.max(0, total - left) + " of " + total;
+    }
+
+    static String getCountWord(int count) {
+        String[] words = {"no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"};
+        return count >= 0 && count < words.length ? words[count] : count + "";
+    }
+
+    static String getSkillsWord(int skills) {
+        return getCountWord(skills) + (skills == 1 ? " skill" : " skills");
     }
 
     static String getStepsWord(int steps) {

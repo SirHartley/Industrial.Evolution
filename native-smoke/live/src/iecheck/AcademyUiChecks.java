@@ -70,6 +70,16 @@ public final class AcademyUiChecks {
             open(c, new AcademyView(false, null, null));
         });
         UiViews.view(steps, "academy-officer-blocked", c -> open(c, new AcademyView(false, id(c, "selected"), null)));
+        UiViews.view(steps, "academy-officer-queue", c -> {
+            Academy academy = academy(c);
+            for (String key : new String[]{"stored", "laststored"}) {
+                PersonAPI person = person(c, key);
+                academy.setOfficerForTraining(person, academy.getReachablePersonalities(person).get(0));
+            }
+            c.expect(academy.getQueue(false).size() == 2, "two officers queued");
+            c.expect(academy.getOfficerStorage().contains(person(c, "stored")), "queued officer stays stored");
+            open(c, new AcademyView(false, id(c, "laststored"), null));
+        });
         UiViews.view(steps, "academy-accelerate-short", c -> {
             relics(c, 0f);
             open(c, new AcademyView(false, null, null));
@@ -109,6 +119,14 @@ public final class AcademyUiChecks {
             academy(c).setAdminInTraining(admin);
             c.expect(academy(c).getAdminInTraining() == admin, "admin in training (" + academy(c).getAdminTrainBlocker(admin) + ", skills " + Academy.getAdminSkillCount(admin) + ")");
             open(c, new AcademyView(true, null, null));
+        });
+        UiViews.view(steps, "academy-admin-queue", c -> {
+            Academy academy = academy(c);
+            PersonAPI admin = person(c, "admin1");
+            academy.setAdminInTraining(admin, 1);
+            c.expect(academy.getQueued(admin) != null, "admin queued");
+            c.expect(!academy.getStaffAdmins().contains(admin), "queued admin left the staff");
+            open(c, new AcademyView(true, id(c, "admin1"), null));
         });
         UiViews.view(steps, "academy-worst", c -> {
             worst(c);
@@ -218,6 +236,7 @@ public final class AcademyUiChecks {
         credits(c, 987654321f);
         PersonAPI p = person(c, "selected");
         Academy academy = academy(c);
+        academy.clearQueues();
         if (academy.getOfficerInTraining() != null) academy.abortOfficerTraining(true);
         if (academy.getAdminInTraining() != null) academy.abortAdminTraining(true);
         p.getName().setFirst("Maximilian");

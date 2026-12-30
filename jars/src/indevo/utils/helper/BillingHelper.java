@@ -49,6 +49,10 @@ public class BillingHelper {
         credits.subtract(amount);
     }
 
+    public static void refundNow(float amount) {
+        if (amount > 0) Global.getSector().getPlayerFleet().getCargo().getCredits().add(amount);
+    }
+
     private static FDNode getLineNode(MarketAPI market, String ownerId, Industry ind, String line, String label) {
         MonthlyReport report = SharedData.getData().getCurrentReport();
         FDNode parent = market.isPlayerOwned() ? report.getMarketNode(market) : getServicesMarketNode(report, market);

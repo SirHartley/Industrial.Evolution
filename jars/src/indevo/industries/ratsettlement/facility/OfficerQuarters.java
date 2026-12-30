@@ -35,6 +35,7 @@ public class OfficerQuarters extends SettlementFacility {
     protected void onUnapply() {
         if (academy == null) return;
 
+        academy.clearQueues();
         academy.abortOfficerTraining(true);
         academy.abortAdminTraining(true);
 

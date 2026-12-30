@@ -1,7 +1,10 @@
 --------------------------- Changelog -----------------------------
 5.1.e - UNRELEASED
 Academy
+Added - Training queue: the next officer or administrator starts when the slot is free
+Added - Administrators can train several skills in one go
 Added - Setting to adjust max administrator skills (default 2)
+Adjusted - Training messages now show more info
 
 Artillery
 Removed - Plasma Artillery screen shake
