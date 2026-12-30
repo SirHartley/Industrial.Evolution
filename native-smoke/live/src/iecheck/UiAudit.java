@@ -278,7 +278,7 @@ public final class UiAudit {
         return null;
     }
 
-    private static List<Object> all(Object node) {
+    static List<Object> all(Object node) {
         List<Object> out = new ArrayList<>();
         for (Object child : children(node)) {
             out.add(child);

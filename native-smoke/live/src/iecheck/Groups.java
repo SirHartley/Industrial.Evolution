@@ -135,6 +135,8 @@ public final class Groups {
                 return TrafficRushChecks.steps();
             case "traffic":
                 return TrafficChecks.steps();
+            case "academyqueue":
+                return AcademyQueueChecks.steps();
             case "uiacademy":
                 return AcademyUiChecks.steps();
             case "uidetach":
