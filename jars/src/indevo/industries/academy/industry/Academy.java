@@ -442,7 +442,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public boolean canTrainAdminPerson(PersonAPI person) {
-        return getAdminSkillCount(person) < 2 && getGovernedMarket(person) == null;
+        return getAdminSkillCount(person) < Setting.ADMIN_MAX_SKILLS.intValue() && !getTeachableSkills(person).isEmpty() && getGovernedMarket(person) == null;
     }
 
     public static int getAdminSkillCount(PersonAPI person) {
@@ -454,6 +454,10 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         }
 
         return skillCount;
+    }
+
+    public static String getAdminSkillText(PersonAPI person) {
+        return getAdminSkillCount(person) + " of " + Setting.ADMIN_MAX_SKILLS.intValue();
     }
 
     public static MarketAPI getGovernedMarket(PersonAPI person) {
@@ -498,7 +502,10 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     public String getAdminTrainBlocker(PersonAPI person) {
         if (adminInTraining != null) return "Another administrator is in training.";
-        if (getAdminSkillCount(person) >= 2) return "Already has two administrator skills.";
+
+        int skills = getAdminSkillCount(person);
+        if (skills >= Setting.ADMIN_MAX_SKILLS.intValue()) return "Already has " + skills + " administrator " + (skills == 1 ? "skill." : "skills.");
+        if (getTeachableSkills(person).isEmpty()) return "No skills left to learn.";
 
         MarketAPI governed = getGovernedMarket(person);
         if (governed != null) return "Governs " + governed.getName() + ". Store or replace them first.";
@@ -510,12 +517,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         return playerHasAdminCapacity() || Global.getSettings().isDevMode() ? null : "No free administrator slots.";
     }
 
-    public void addRandomAdminSkill(PersonAPI person) {
-        if (random == null) random = new Random();
-
-        person.getStats().setSkipRefresh(true);
-        WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(random);
-
+    private static List<String> getTeachableSkills(PersonAPI person) {
+        List<String> skills = new ArrayList<>();
         Set<String> whitelist = MiscIE.getCSVSetFromMemory(Ids.ACADEMY_SKILL_LIST);
         for (String skillId : Global.getSettings().getSortedSkillIds()) {
             if (!whitelist.contains(skillId)) continue;
@@ -526,16 +529,22 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
                     && !skill.hasTag(Skills.TAG_DEPRECATED)
                     && !skill.hasTag(Skills.TAG_PLAYER_ONLY)
                     && !skill.hasTag(Skills.TAG_AI_CORE_ONLY)) {
-                picker.add(skillId);
+                skills.add(skillId);
             }
         }
 
-        if (picker.isEmpty()) {
-            person.getStats().setSkipRefresh(false);
-            return;
-        }
+        return skills;
+    }
+
+    public void addRandomAdminSkill(PersonAPI person) {
+        if (random == null) random = new Random();
+
+        WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(random);
+        picker.addAll(getTeachableSkills(person));
+        if (picker.isEmpty()) return;
 
         String pick = picker.pickAndRemove();
+        person.getStats().setSkipRefresh(true);
         person.getStats().setSkillLevel(pick, 1);
 
         float tier = person.getMemoryWithoutUpdate().getFloat("$ome_adminTier");

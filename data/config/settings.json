@@ -5,6 +5,13 @@
   "adminSalaryTier1":10000,
   "adminSalaryTier2":20000,
   "adminSalaryTier3":30000,
+  "adminSalaryTier4":40000,
+  "adminSalaryTier5":50000,
+  "adminSalaryTier6":60000,
+  "adminSalaryTier7":70000,
+  "adminSalaryTier8":80000,
+  "adminSalaryTier9":90000,
+  "adminSalaryTier10":100000,
 
   #every frame combat plugins, created for every battle
   "plugins":{

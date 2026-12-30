@@ -360,12 +360,14 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
 
     private void addAdminRow(CustomPanelAPI row, float w, PersonAPI person, boolean stored, boolean selected) {
         Ui.text(row, TEXT_X, LINE_1, 164f, person.getNameString(), selected ? Ui.bright() : Ui.text());
-        Ui.text(row, TEXT_X, LINE_2, 164f, Academy.getAdminSkillCount(person) + " of 2 skills", Ui.gray());
+        Ui.text(row, TEXT_X, LINE_2, 164f, Academy.getAdminSkillText(person) + " skills", Ui.gray());
 
         List<Skill> skills = getSkills(person, true);
         float skillX = STATE_X + 4f;
-        UiImages.iconrow(row, skillX, SKILL_Y, ASSIGN_X - 8f - skillX, skills, SKILL, SKILL, 4f, 1, AcademyPanelDelegate::skillCell, AcademyPanelDelegate::skillName);
-        for (int i = skills.size(); i < 2; i++) Ui.dashbox(row, skillX + i * (SKILL + 4f), SKILL_Y, SKILL, SKILL);
+        float skillW = ASSIGN_X - 8f - skillX;
+        UiImages.iconrow(row, skillX, SKILL_Y, skillW, skills, SKILL, SKILL, 4f, 1, AcademyPanelDelegate::skillCell, AcademyPanelDelegate::skillName);
+        int cells = Math.min(Setting.ADMIN_MAX_SKILLS.intValue(), (int) ((skillW + 4f) / (SKILL + 4f)));
+        for (int i = skills.size(); i < cells; i++) Ui.dashbox(row, skillX + i * (SKILL + 4f), SKILL_Y, SKILL, SKILL);
 
         float textX = ASSIGN_X + PORTRAIT + 8f;
         float textW = w - SALARY_W - 12f - textX;
@@ -440,7 +442,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
             total = academy.getCurrentOfficerTrainingDays();
             left = Math.max(0, academy.getRemainingOfficerTrainingDays());
         } else {
-            Ui.text(row, TEXT_X, LINE_2, NAME_W, Academy.getAdminSkillCount(person) + " of 2 skills", Ui.gray());
+            Ui.text(row, TEXT_X, LINE_2, NAME_W, Academy.getAdminSkillText(person) + " skills", Ui.gray());
             Ui.text(row, STATE_X, LINE_1, 84f, "Learns one", Ui.gray());
             Ui.text(row, STATE_X, LINE_2, 84f, "random skill", Ui.gray());
             total = academy.getAdminTrainingDays();
