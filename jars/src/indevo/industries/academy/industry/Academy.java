@@ -56,7 +56,13 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     private final ArrayList<PersonAPI> adminStorage = new ArrayList<>();
     private int adminDaysPassed = 0;
     private int adminSkillsLeft = 0;
-    private List<QueuedAdmin> adminQueue = new ArrayList<>();
+    private float adminFeePaid = 0f;
+
+    //queues, null in saves from before them
+    private List<QueuedTraining> officerQueue = new ArrayList<>();
+    private List<QueuedTraining> adminQueue = new ArrayList<>();
+    private boolean officerFromQueue = false;
+    private boolean adminFromQueue = false;
 
     //general
     private Random random = new Random();
@@ -65,8 +71,6 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     private int currentAICoreDayReduction = 0;
     private final int betacoreReduction = 31;
     private final float gammaCoreUpkeepRed = 0.90f;
-
-    public static final int MAX_ADMIN_SKILLS = 2;
 
     public static Map<String, Color> COLOURS_BY_PERSONALITY = new LinkedHashMap<String, Color>() {{
         put(Personalities.TIMID, Color.BLUE);
@@ -82,18 +86,24 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         WEAKER
     }
 
-    // waits in adminStorage until its turn, fee is what was paid when queued
+    // waits in storage until its turn, fee is what was paid when queued
     // saved, no record: xstream cannot write record fields on load
-    public static class QueuedAdmin {
+    public static class QueuedTraining {
 
         public final PersonAPI person;
+        public final String targetId;
         public final int skills;
         public final float fee;
 
-        private QueuedAdmin(PersonAPI person, int skills, float fee) {
+        private QueuedTraining(PersonAPI person, String targetId, int skills, float fee) {
             this.person = person;
+            this.targetId = targetId;
             this.skills = skills;
             this.fee = fee;
+        }
+
+        public boolean isAdmin() {
+            return targetId == null;
         }
     }
 
@@ -387,23 +397,44 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
             return;
         }
 
-        addRandomAdminSkill(adminInTraining);
+        PersonAPI person = adminInTraining;
+        String skill = addRandomAdminSkill(person);
+        String skillName = skill != null ? Global.getSettings().getSkillSpec(skill).getName() : null;
 
-        // a speed up can run past the first skill, the rest counts for the second
+        // a speed up can run past the first skill, the rest counts for the next
         int skillsLeft = getAdminSkillsLeft() - 1;
-        if (skillsLeft > 0) {
+        if (skillsLeft > 0 && !getTeachableSkills(person).isEmpty()) {
             adminSkillsLeft = skillsLeft;
             adminDaysPassed = Math.max(0, adminDaysPassed - getAdminTrainingDays());
+
+            MessageIntel intel = createTrainingMessage("%s has learned a skill at %s.", person);
+            intel.addLine("New skill: %s.", Misc.getTextColor(), new String[]{skillName}, Misc.getHighlightColor());
+            intel.addLine("Training for the next skill continues.", Misc.getTextColor());
+            sendTrainingMessage(intel);
             return;
         }
 
         moveAdminInTrainingToStorage();
+        boolean fromQueue = adminFromQueue;
         clearAdminTraining();
-        startNextAdmin();
+        startNext(true, true);
 
-        MessageIntel intel = new MessageIntel("An administrator has finished training at %s.",
-                Misc.getTextColor(), new String[]{(market.getName())}, market.getFaction().getBrightUIColor());
-        intel.addLine("They aquired a %s.", Misc.getTextColor(), new String[]{"new skill"}, Misc.getHighlightColor());
+        MessageIntel intel = createTrainingMessage("%s has finished training at %s.", person);
+        if (skillName != null) intel.addLine("New skill: %s.", Misc.getTextColor(), new String[]{skillName}, Misc.getHighlightColor());
+        addQueueLine(intel, adminInTraining, fromQueue);
+        sendTrainingMessage(intel);
+    }
+
+    private MessageIntel createTrainingMessage(String text, PersonAPI person) {
+        return new MessageIntel(text, Misc.getTextColor(), new String[]{person.getNameString(), market.getName()}, Misc.getHighlightColor(), market.getFaction().getBrightUIColor());
+    }
+
+    private void addQueueLine(MessageIntel intel, PersonAPI next, boolean fromQueue) {
+        if (next != null) intel.addLine("Next in training: %s.", Misc.getTextColor(), new String[]{next.getNameString()}, Misc.getHighlightColor());
+        else if (fromQueue) intel.addLine("The queue is empty.", Misc.getTextColor());
+    }
+
+    private void sendTrainingMessage(MessageIntel intel) {
         intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
         intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "trainingdone"));
         Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
@@ -412,6 +443,8 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     private void clearAdminTraining() {
         adminDaysPassed = 0;
         adminSkillsLeft = 0;
+        adminFeePaid = 0f;
+        adminFromQueue = false;
         market.getMemory().set(ADMIN_IS_TRAINING_KEY, false);
     }
 
@@ -441,76 +474,102 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public void setAdminInTraining(PersonAPI person) {
-        if (adminInTraining == null) trainOrQueueAdmin(person, 1);
+        setAdminInTraining(person, 1);
     }
 
-    public void trainOrQueueAdmin(PersonAPI person, int skills) {
-        int count = Math.min(skills, MAX_ADMIN_SKILLS - getAdminSkillCount(person));
-        float fee = count * getAdminTrainingFee();
-        if (count < 1 || !canTrainAdminPerson(person) || getQueuedAdmin(person) != null || !BillingHelper.canAfford(fee)) return;
+    // queues them while another administrator trains
+    public void setAdminInTraining(PersonAPI person, int skills) {
+        float fee = skills * getAdminTrainingFee();
+        if (skills < 1 || skills > getMaxAdminSkillsToTrain(person) || !canTrainAdminPerson(person)) return;
+        if (getQueued(person) != null || !BillingHelper.canAfford(fee)) return;
 
         if (isAdminInPlayerFleet(person)) storeAdmin(person);
         else if (!adminStorage.contains(person)) return;
 
         chargeTraining(fee);
-        getAdminQueue().add(new QueuedAdmin(person, count, fee));
-        startNextAdmin();
+        getQueue(true).add(new QueuedTraining(person, null, skills, fee));
+        startNext(true, false);
     }
 
-    private void startNextAdmin() {
-        if (adminInTraining != null || getAdminQueue().isEmpty()) return;
-
-        QueuedAdmin next = getAdminQueue().remove(0);
-        adminStorage.remove(next.person);
-        adminInTraining = next.person;
-        adminSkillsLeft = next.skills;
-        adminDaysPassed = 0;
-        market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
+    public float getAdminFeePaid() {
+        return adminFeePaid;
     }
 
-    // null in saves from before the queue
-    public List<QueuedAdmin> getAdminQueue() {
+    public static int getMaxAdminSkillsToTrain(PersonAPI person) {
+        return Math.max(0, Math.min(Setting.ADMIN_MAX_SKILLS.intValue() - getAdminSkillCount(person), getTeachableSkills(person).size()));
+    }
+
+    //queues
+
+    public List<QueuedTraining> getQueue(boolean admins) {
+        if (officerQueue == null) officerQueue = new ArrayList<>();
         if (adminQueue == null) adminQueue = new ArrayList<>();
-        return adminQueue;
+        return admins ? adminQueue : officerQueue;
     }
 
-    public QueuedAdmin getQueuedAdmin(PersonAPI person) {
-        for (QueuedAdmin queued : getAdminQueue()) {
-            if (queued.person == person) return queued;
-        }
-
+    public QueuedTraining getQueued(PersonAPI person) {
+        for (QueuedTraining queued : getQueue(true)) if (queued.person == person) return queued;
+        for (QueuedTraining queued : getQueue(false)) if (queued.person == person) return queued;
         return null;
     }
 
-    // days until training starts, for a person not queued the wait behind the whole queue
-    public int getAdminQueueDays(PersonAPI person) {
-        int days = adminInTraining != null ? Math.max(0, getRemainingAdminTrainingDays()) : 0;
-        for (QueuedAdmin queued : getAdminQueue()) {
-            if (queued.person == person) break;
-            days += queued.skills * getAdminTrainingDays();
+    public int getQueuedDays(QueuedTraining queued) {
+        if (queued.isAdmin()) return queued.skills * getAdminTrainingDays();
+        return getOfficerTrainingDays(Math.max(1, getPersonalitySteps(queued.person.getPersonalityAPI().getId(), queued.targetId)));
+    }
+
+    // days until this entry starts, null for the wait behind the whole queue
+    public int getQueueWait(boolean admins, QueuedTraining until) {
+        int days = 0;
+        if (admins && adminInTraining != null) days = Math.max(0, getRemainingAdminTrainingDays());
+        if (!admins && officerInTraining != null) days = Math.max(0, getRemainingOfficerTrainingDays());
+
+        for (QueuedTraining queued : getQueue(admins)) {
+            if (queued == until) break;
+            days += getQueuedDays(queued);
         }
 
         return days;
     }
 
-    public void moveAdminToQueueFront(PersonAPI person) {
-        QueuedAdmin queued = getQueuedAdmin(person);
-        if (queued == null) return;
-
-        getAdminQueue().remove(queued);
-        getAdminQueue().add(0, queued);
+    public void moveToQueueFront(QueuedTraining queued) {
+        List<QueuedTraining> queue = getQueue(queued.isAdmin());
+        if (queue.remove(queued)) queue.add(0, queued);
     }
 
-    public void removeAdminFromQueue(PersonAPI person) {
-        QueuedAdmin queued = getQueuedAdmin(person);
-        if (queued == null) return;
-
-        getAdminQueue().remove(queued);
-        BillingHelper.refundNow(queued.fee);
+    public void removeFromQueue(QueuedTraining queued) {
+        if (getQueue(queued.isAdmin()).remove(queued)) BillingHelper.refundNow(queued.fee);
     }
 
-    public void clearAdminQueue() {
-        for (QueuedAdmin queued : new ArrayList<>(getAdminQueue())) removeAdminFromQueue(queued.person);
+    public void clearQueues() {
+        for (QueuedTraining queued : new ArrayList<>(getQueue(true))) removeFromQueue(queued);
+        for (QueuedTraining queued : new ArrayList<>(getQueue(false))) removeFromQueue(queued);
+    }
+
+    private void startNext(boolean admins, boolean fromQueue) {
+        List<QueuedTraining> queue = getQueue(admins);
+        if (queue.isEmpty() || (admins ? adminInTraining : officerInTraining) != null) return;
+
+        QueuedTraining next = queue.remove(0);
+        if (admins) {
+            adminStorage.remove(next.person);
+            adminInTraining = next.person;
+            adminSkillsLeft = next.skills;
+            adminFeePaid = next.fee;
+            adminDaysPassed = 0;
+            adminFromQueue = fromQueue;
+            market.getMemory().set(ADMIN_IS_TRAINING_KEY, true);
+            return;
+        }
+
+        List<String> ladder = new ArrayList<>(COLOURS_BY_PERSONALITY.keySet());
+        officerStorage.remove(next.person);
+        officerInTraining = next.person;
+        officerTrainingTarget = next.targetId;
+        currentDirection = ladder.indexOf(next.targetId) > ladder.indexOf(next.person.getPersonalityAPI().getId()) ? trainingDirection.BETTER : trainingDirection.WEAKER;
+        officerDaysPassed = 0;
+        officerFromQueue = fromQueue;
+        market.getMemory().set(OFFICER_IS_TRAINING_KEY, true);
     }
 
     public void abortAdminTraining(boolean moveToStorage_InsteadOfFleet) {
@@ -523,7 +582,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
             adminInTraining = null;
             clearAdminTraining();
-            startNextAdmin();
+            startNext(true, true);
         }
     }
 
@@ -588,7 +647,6 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public String getOfficerTrainBlocker(PersonAPI person) {
-        if (officerInTraining != null) return "Another officer is in training.";
         if (getOfficerStepsLeft(person) == 0) {
             return !hasAlphaCore() && getTrainedSteps(person) < getMaxOfficerSteps(true) ? "No training steps left. An alpha core allows more." : "No training steps left.";
         }
@@ -597,8 +655,6 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
     }
 
     public String getAdminTrainBlocker(PersonAPI person) {
-        if (adminInTraining != null) return "Another administrator is in training.";
-
         int skills = getAdminSkillCount(person);
         if (skills >= Setting.ADMIN_MAX_SKILLS.intValue()) return "Already has " + skills + " administrator " + (skills == 1 ? "skill." : "skills.");
         if (getTeachableSkills(person).isEmpty()) return "No skills left to learn.";
@@ -632,12 +688,13 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         return skills;
     }
 
-    public void addRandomAdminSkill(PersonAPI person) {
+    // null when nothing is left to learn
+    public String addRandomAdminSkill(PersonAPI person) {
         if (random == null) random = new Random();
 
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(random);
         picker.addAll(getTeachableSkills(person));
-        if (picker.isEmpty()) return;
+        if (picker.isEmpty()) return null;
 
         String pick = picker.pickAndRemove();
         person.getStats().setSkipRefresh(true);
@@ -648,6 +705,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
         person.getStats().setSkipRefresh(false);
         person.getStats().refreshCharacterStatsEffects();
+        return pick;
     }
 
     private void moveAdminInTrainingToStorage() {
@@ -674,9 +732,14 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         return Global.getSector().getCharacterData().getAdmins().size() < max;
     }
 
+    private void leaveQueue(PersonAPI person) {
+        QueuedTraining queued = getQueued(person);
+        if (queued != null) removeFromQueue(queued);
+    }
+
     public void returnAdmin(PersonAPI person) {
         if (playerHasAdminCapacity() || Global.getSettings().isDevMode()) {
-            removeAdminFromQueue(person);
+            leaveQueue(person);
             Global.getSector().getCharacterData().addAdmin(person);
             adminStorage.remove(person);
         }
@@ -793,6 +856,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
             return;
         }
 
+        PersonAPI person = officerInTraining;
         PersonalityAPI oldPersonality = officerInTraining.getPersonalityAPI();
         int steps = getCurrentOfficerTrainingSteps();
 
@@ -808,21 +872,22 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         Achievements.addPersonality(officerInTraining, oldPersonality.getId(), newPersonality.getId());
 
         moveOfficerInTrainingToStorage();
+        boolean fromQueue = officerFromQueue;
         clearOfficerTraining();
+        startNext(false, true);
 
-        MessageIntel intel = new MessageIntel("An officer has finished training at %s.",
-                Misc.getTextColor(), new String[]{(market.getName())}, market.getFaction().getBrightUIColor());
+        MessageIntel intel = createTrainingMessage("%s has finished training at %s.", person);
         intel.addLine("Personality changed from %s to %s.", Misc.getTextColor(), new String[]{oldPersonality.getDisplayName(), newPersonality.getDisplayName()}, COLOURS_BY_PERSONALITY.get(oldPersonality.getId()), COLOURS_BY_PERSONALITY.get(newPersonality.getId()));
         if (mentored) intel.addLine("The Holobench left them %s.", Misc.getTextColor(), new String[]{"mentored"}, Misc.getHighlightColor());
-        intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
-        intel.setIcon(Global.getSettings().getSpriteName("IndEvo", "trainingdone"));
-        Global.getSector().getCampaignUI().addMessage(intel, CommMessageAPI.MessageClickAction.COLONY_INFO, market);
+        addQueueLine(intel, officerInTraining, fromQueue);
+        sendTrainingMessage(intel);
     }
 
     private void clearOfficerTraining() {
         officerTrainingTarget = null;
         currentDirection = trainingDirection.UNSET;
         officerDaysPassed = 0;
+        officerFromQueue = false;
         market.getMemory().set(OFFICER_IS_TRAINING_KEY, false);
     }
 
@@ -849,6 +914,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
             officerInTraining = null;
             clearOfficerTraining();
+            startNext(false, true);
         }
     }
 
@@ -860,24 +926,20 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
         return !Misc.isUnremovable(person) && getOfficerStepsLeft(person) > 0;
     }
 
+    // queues them while another officer trains
     public void setOfficerForTraining(PersonAPI person, String targetId) {
         int steps = getPersonalitySteps(person.getPersonalityAPI().getId(), targetId);
-        if (officerInTraining != null || !isOfficerTrainingAllowed(person) || steps < 1 || steps > getOfficerStepsLeft(person)) return;
+        if (!isOfficerTrainingAllowed(person) || steps < 1 || steps > getOfficerStepsLeft(person) || getQueued(person) != null) return;
 
         float fee = getOfficerTrainingFee(steps);
         if (!BillingHelper.canAfford(fee)) return;
 
-        if (isOfficerInPlayerFleet(person)) removeOfficerFromPlayerFleet(person);
-        else if (!officerStorage.remove(person)) return;
-
-        List<String> ladder = new ArrayList<>(COLOURS_BY_PERSONALITY.keySet());
-        officerInTraining = person;
-        officerTrainingTarget = targetId;
-        currentDirection = ladder.indexOf(targetId) > ladder.indexOf(person.getPersonalityAPI().getId()) ? trainingDirection.BETTER : trainingDirection.WEAKER;
-        officerDaysPassed = 0;
-        market.getMemory().set(OFFICER_IS_TRAINING_KEY, true);
+        if (isOfficerInPlayerFleet(person)) storeOfficer(person);
+        else if (!officerStorage.contains(person)) return;
 
         chargeTraining(fee);
+        getQueue(false).add(new QueuedTraining(person, targetId, 0, fee));
+        startNext(false, false);
     }
 
     //officer storage
@@ -914,6 +976,7 @@ public class Academy extends BaseIndustry implements NewDayListener, EconomyTick
 
     public void returnOfficer(PersonAPI person) {
         if (person == null) return;
+        leaveQueue(person);
         // no officer total cap since 0.98.5a, addOfficer sets them inactive past the active cap
         Global.getSector().getPlayerFleet().getFleetData().addOfficer(person);
         officerStorage.remove(person);

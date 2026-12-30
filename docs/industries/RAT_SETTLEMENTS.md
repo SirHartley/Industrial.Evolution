@@ -88,7 +88,7 @@ Panel (approved boards `/mnt/project-files/ie/annex_ui/`, kit [UI](../core/UI.md
 - Every call into RAT classes goes through `RatSettlements` or a facility class; code outside the package calls only `RatSettlements` and checks `isEnabled` first ([COMPATIBILITY](../core/COMPATIBILITY.md)).
 - RAT puts `shortDesc` into `addPara` as a format string: no `%` in a CSV `shortDesc`.
 - Settlement storage is `MiscIE.getStorageCargo(settlementMarket)`; `SettlementFacility.getStorageCargo()` (`:141`) throws when it is missing.
-- Officer Quarters: `onApply()` builds a fresh `QuartersAcademy`; `onUnapply()` aborts training and moves officers and admins to the fleet even over the cap.
+- Officer Quarters: `onApply()` builds a fresh `QuartersAcademy`; `onUnapply()` clears the queues, aborts training and moves officers and admins to the fleet even over the cap.
 - Exhibition Hangar and Requisition Office remove their submarket through `IndustrySubmarkets.remove`, which moves held cargo and ships to settlement storage first.
 
 ## Known issues and dormant code
