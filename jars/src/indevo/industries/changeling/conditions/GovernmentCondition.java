@@ -107,16 +107,9 @@ public class GovernmentCondition extends BaseMarketConditionPlugin {
     public static void set(MarketAPI market, SubIndustryData data) {
         if (Governments.get(data.id) == null) throw new IllegalArgumentException("Unknown government " + data.id);
 
-        Industry pop = getPopulation(market);
         GovernmentCondition cond = get(market);
 
-        if (cond != null && cond.current != null && pop != null) {
-            SubIndustryAPI old = cond.current;
-            old.init(pop);
-            old.unapply();
-            for (Industry ind : market.getIndustries()) old.unapplyFromOther(ind);
-            cond.clearOverrides(pop);
-        }
+        if (cond != null) cond.release();
 
         if (Governments.BASE_ID.equals(data.id)) {
             if (cond != null) market.removeCondition(ID);
@@ -134,6 +127,24 @@ public class GovernmentCondition extends BaseMarketConditionPlugin {
         market.reapplyIndustries();
         market.reapplyConditions();
         market.reapplyIndustries();
+    }
+
+    // the planet keeps its market when the colony goes, leftovers would hit the next colony there
+    private void release() {
+        Industry pop = getPopulation(market);
+        if (current == null || pop == null) return;
+
+        current.init(pop);
+        current.unapply();
+        for (Industry ind : market.getIndustries()) current.unapplyFromOther(ind);
+        clearOverrides(pop);
+        current = null;
+    }
+
+    // also called by reapplyConditions, only abandon and deciv set the planet only flag first (industries go after)
+    @Override
+    public void unapply(String id) {
+        if (market.isPlanetConditionMarketOnly()) release();
     }
 
     // null keeps the population's own value, variants return Float.MAX_VALUE for no change
