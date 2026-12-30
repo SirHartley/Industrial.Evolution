@@ -85,6 +85,8 @@ public final class Groups {
                 return EmbassyChecks.steps();
             case "colony":
                 return ColonyChecks.steps();
+            case "lostcolony":
+                return LostColonyChecks.steps();
             case "aotdpreview":
                 return AotdPreviewChecks.steps();
             case "industry":
