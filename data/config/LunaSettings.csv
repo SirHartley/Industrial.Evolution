@@ -187,6 +187,7 @@ IndEvo_personalityTrainingDayCount,[Academy] Personality Training Duration,Int,9
 IndEvo_personalityTrainingCost,[Academy] Personality Training Cost,Int,30000,,Credit cost of officer personality training. Default 30000.,1,100000,Colony Services
 IndEvo_adminTrainingDayCount,[Academy] Admin Training Duration,Int,124,,Days to teach an administrator a skill. AI cores reduce this. Default 124.,1,365,Colony Services
 IndEvo_adminTrainingCost,[Academy] Admin Training Cost,Int,20000,,Credit cost of administrator training. Default 20000.,1,100000,Colony Services
+IndEvo_adminMaxSkills,[Academy] Max Admin Skills,Int,2,,Administrators with this many skills can't be trained further. Skills from other mods count. Default 2.,1,10,Colony Services
 IndEvo_monthlyAIStorageCost,[Academy] Monthly Storage Cost,Int,2000,,"Monthly storage fee per officer or administrator at an Academy you do not own, in credits. Default 2000.",1,10000,Colony Services
 ,,,,,,,,
 IndEvo_header_museum,Museum,Header,Museum,,,,,Colony Services

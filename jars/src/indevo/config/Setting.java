@@ -161,6 +161,7 @@ public enum Setting {
     PERSONALITY_TRAINING_COST("IndEvo_personalityTrainingCost", 30000, 1, 100000),
     ADMIN_TRAINING_DAY_COUNT("IndEvo_adminTrainingDayCount", 124, 1, 365),
     ADMIN_TRAINING_COST("IndEvo_adminTrainingCost", 20000, 1, 100000),
+    ADMIN_MAX_SKILLS("IndEvo_adminMaxSkills", 2, 1, 10),
     MONTHLY_AI_STORAGE_COST("IndEvo_monthlyAIStorageCost", 2000, 1, 10000),
     VARIND_DELIVER_TO_PRODUCTION_POINT("IndEvo_VarInd_deliverToProductionPoint", false),
     CLOUD_PAINTER_SHIELD_REMOVE("IndEvo_CPShieldRemove", false),
