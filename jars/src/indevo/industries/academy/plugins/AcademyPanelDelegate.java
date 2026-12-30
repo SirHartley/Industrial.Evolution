@@ -349,7 +349,7 @@ public class AcademyPanelDelegate extends BaseCustomDialogDelegate {
         }
 
         float salaryX = getOfficerSalaryX(w);
-        float textW = salaryX - 8f - ASSIGN_X;
+        float textW = salaryX - 8f - BAR_X;
         Ui.text(row, TEXT_X, LINE_2, NAME_W, "Level " + person.getStats().getLevel(), Ui.gray());
         addMentored(row, person);
         addPersonalityChange(row, person.getPersonalityAPI().getId(), queued.targetId);
