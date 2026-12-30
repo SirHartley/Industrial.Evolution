@@ -6,6 +6,10 @@ Added - Setting to adjust max administrator skills (default 2)
 Artillery
 Removed - Plasma Artillery screen shake
 
+Governments
+Fixed - Effects of an abandoned or decivilized colony's government no longer hit the next colony there
+Fixed - Crash a day after abandoning a Managed Democracy colony
+
 Meteor Showers
 Adjusted - Rogue asteroids are rarer: 60 days between groups (was 30 per system)
 

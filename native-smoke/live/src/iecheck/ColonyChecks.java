@@ -1,6 +1,7 @@
 package iecheck;
 
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.SpecialItemData;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
@@ -13,6 +14,7 @@ import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Industries;
 import com.fs.starfarer.api.impl.campaign.ids.Stats;
 import com.fs.starfarer.api.impl.campaign.intel.bases.LuddicPathBaseManager;
+import com.fs.starfarer.api.impl.campaign.intel.deciv.DecivTracker;
 import com.fs.starfarer.api.impl.campaign.intel.events.HostileActivityEventIntel;
 import com.fs.starfarer.api.util.Misc;
 import indevo.ids.Ids;
@@ -23,6 +25,7 @@ import indevo.industries.changeling.industry.Specialization;
 import indevo.industries.changeling.industry.mining.MiningSpecializations;
 import indevo.industries.changeling.industry.population.Governments;
 import indevo.industries.changeling.industry.population.UnderworldSubIndustry;
+import indevo.industries.changeling.industry.population.WarhammerSubIndustry;
 import indevo.industries.changeling.plugins.ChangelingPopulationOptionProvider;
 import indevo.industries.embassy.AmbassadorItemHelper;
 import indevo.industries.embassy.listeners.AmbassadorItemTrackerPlugin;
@@ -70,6 +73,15 @@ public final class ColonyChecks {
 
     private static float flat(MarketAPI market, String stat) {
         return market.getStats().getDynamic().getMod(stat).computeEffective(0f);
+    }
+
+    private static float[] colonyValues(MarketAPI market) {
+        for (int i = 0; i < 5; i++) Global.getSector().getEconomy().tripleStep();
+        market.advance(0f);
+        market.reapplyConditions();
+        market.reapplyIndustries();
+        return new float[]{market.getStability().getModifiedValue(), market.getHazardValue(), market.getNetIncome(), market.getAccessibilityMod().computeEffective(0f),
+                Misc.getMaxMarketSize(market), Misc.getMaxIndustries(market), market.getImmigrationModifiers().size(), flat(market, Stats.PATROL_NUM_LIGHT_MOD)};
     }
 
     public static List<Step> steps() {
@@ -249,6 +261,29 @@ public final class ColonyChecks {
             float church = HAAmbassadorEventFactor.getReductionAmtForFaction(Global.getSector().getFaction(Factions.LUDDIC_CHURCH));
             c.expect(church > 0f, "703 luddic church ambassador lowers hostile activity (" + church + " points)");
         });
+        steps.add(c -> {
+            PlanetAPI planet = Colony.planets(1).get(0);
+            colonyValues(Colony.make(planet, 3));
+            DecivTracker.removeColony(planet.getMarket(), false);
+            float[] plain = colonyValues(Colony.make(planet, 3));
+            String[] names = {"stability", "hazard", "net income", "accessibility", "max size", "max industries", "growth modifiers", "light patrols"};
+
+            for (SubIndustryData data : Governments.LIST) {
+                if (Governments.BASE_ID.equals(data.id)) continue;
+                government(planet.getMarket(), data.id);
+                colonyValues(planet.getMarket());
+                DecivTracker.removeColony(planet.getMarket(), false);
+
+                float[] again = colonyValues(Colony.make(planet, 3));
+                for (int i = 0; i < names.length; i++) c.near(again[i], plain[i], 0.01f, names[i] + " of a colony founded after an abandoned " + data.name);
+            }
+            c.expect(!Global.getSector().getListenerManager().hasListenerOfClass(WarhammerSubIndustry.class), "no listener left from the abandoned forge world");
+
+            government(planet.getMarket(), "helldivers");
+            DecivTracker.removeColony(planet.getMarket(), false);
+            c.days(2f);
+        });
+        steps.add(c -> c.expect(true, "days pass after abandoning managed democracy"));
         return steps;
     }
 }
