@@ -33,6 +33,10 @@ public final class AcademyQueueChecks {
         return Global.getSector().getPlayerFleet().getCargo().getCredits().get();
     }
 
+    private static float elapsed(Ctx c) {
+        return Global.getSector().getClock().getElapsedDaysSince((Long) c.get("queue_time"));
+    }
+
     private static List<String> names(Academy academy, boolean admins) {
         List<String> names = new ArrayList<>();
         for (Academy.QueuedTraining queued : academy.getQueue(admins)) names.add(queued.person.getNameString());
@@ -117,12 +121,14 @@ public final class AcademyQueueChecks {
         steps.add(c -> {
             Academy academy = AcademyUiChecks.academy(c);
             c.expect(academy.getAdminInTraining() == find(c, "stored1") && academy.getAdminSkillsLeft() == 1, "admin goes on with the second skill");
+            c.put("queue_time", Global.getSector().getClock().getTimestamp());
             c.shot("academy-queue-admin-skill-message");
         });
         steps.add(c -> c.until(() -> AcademyUiChecks.academy(c).getAdminInTraining() == find(c, "admin1"), 8f, "next admin starts by itself"));
         steps.add(c -> {
             Academy academy = AcademyUiChecks.academy(c);
             c.expect(Academy.getAdminSkillCount(find(c, "stored1")) == (Integer) c.get("queue_skills") + 2 && academy.getAdminStorage().contains(find(c, "stored1")), "first admin has both skills and is stored");
+            c.near(elapsed(c), academy.getAdminTrainingDays(), 0.5f, "a skill takes the shown days");
             c.shot("academy-queue-admin-next-message");
         });
         steps.add(c -> c.until(() -> !AcademyUiChecks.academy(c).isTrainingAdmin() && !AcademyUiChecks.academy(c).isTrainingOfficer(), 16f, "both queues run out"));
@@ -149,10 +155,13 @@ public final class AcademyQueueChecks {
             c.expect(galatia.getOfficerStorage().contains(officers.get(2)), "removed officer stays stored");
             c.put("queue_remote", officers.get(1));
             c.put("queue_away", Global.getSector().getPlayerFleet().getContainingLocation() != galatia.getMarket().getContainingLocation());
+            c.put("queue_time", Global.getSector().getClock().getTimestamp());
             c.until(() -> galatia().getOfficerInTraining() == find(c, "remote"), 8f, "galatia starts the next officer with the player away");
         });
         steps.add(c -> {
             c.expect((Boolean) c.get("queue_away"), "player was in another system");
+            // the first day is a partial one
+            c.near(elapsed(c), galatia().getOfficerTrainingDays() - 0.5f, 0.6f, "a step takes the shown days");
             for (String key : Arrays.asList("stored1", "admin1", "trainee", "stored", "laststored", "selected", "remote")) c.data().remove("ie_check_queue_" + key);
         });
         return steps;

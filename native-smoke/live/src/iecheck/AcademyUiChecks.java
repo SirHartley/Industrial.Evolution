@@ -11,8 +11,8 @@ import com.fs.starfarer.api.fleet.FleetMemberType;
 import com.fs.starfarer.api.impl.campaign.events.OfficerManagerEvent;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Personalities;
+import com.fs.starfarer.api.ui.ButtonAPI;
 import com.fs.starfarer.api.util.Misc;
-import indevo.economy.plugins.RelicSpeedUpDialog;
 import indevo.ids.Ids;
 import indevo.ids.ItemIds;
 import indevo.industries.academy.industry.Academy;
@@ -86,8 +86,17 @@ public final class AcademyUiChecks {
         });
         UiViews.view(steps, "academy-accelerate-used", c -> {
             relics(c, 400f);
-            c.expect(RelicSpeedUpDialog.apply(academy(c).getTrainingSpeedUp(false)), "accelerate applied");
             open(c, new AcademyView(false, null, null));
+        }, (c, panel) -> {
+            // needs the open colony dialog, relics are paid on site only
+            int wait = academy(c).getQueueWait(false, null);
+            c.expect(clickAccelerate(panel.content()), "click Accelerate");
+            c.expect(academy(c).getQueueWait(false, null) < wait, "accelerate moves the queue up (" + wait + " -> " + academy(c).getQueueWait(false, null) + " days)");
+        });
+        UiViews.view(steps, "academy-queue-clicks", c -> open(c, new AcademyView(false, id(c, "laststored"), null)), (c, panel) -> {
+            Academy academy = academy(c);
+            c.expect(UiAudit.click(panel.content(), "Move to front") && academy.getQueue(false).get(0).person == person(c, "laststored"), "click Move to front");
+            c.expect(UiAudit.click(UiAudit.find().content(), "Remove from queue") && academy.getQueue(false).size() == 1, "click Remove from queue");
         });
         UiViews.view(steps, "academy-trainee-paused", c -> {
             academy(c).setDisrupted(30f);
@@ -267,6 +276,18 @@ public final class AcademyUiChecks {
             Global.getSector().getCharacterData().removeAdmin(admin);
         }
         c.market("a").setName("Ward");
+    }
+
+    // relic buttons draw their label beside an empty button, so this one goes by its size
+    private static boolean clickAccelerate(Object root) {
+        for (Object node : UiAudit.all(root)) {
+            if (node instanceof ButtonAPI b && (b.getText() == null || b.getText().isEmpty()) && b.isEnabled() && b.getCustomData() instanceof Runnable action
+                    && b.getPosition().getHeight() < 40f && b.getPosition().getWidth() > 200f) {
+                action.run();
+                return true;
+            }
+        }
+        return false;
     }
 
     static void open(Ctx c, AcademyView view) {
